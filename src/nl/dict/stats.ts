@@ -322,8 +322,12 @@ print("Friedman chi-square =", round(res.statistic, 4), " p =", round(res.pvalue
     { py: R`from statsmodels.stats.contingency_tables import mcnemar
 table = pd.crosstab({df}[{a}], {df}[{b}])
 print(table)
-print(mcnemar(table, exact=False, correction=True))`, r: R`tab <- table({df}[[{a}]], {df}[[{b}]]); print(tab); print(mcnemar.test(tab))` },
-    { slots: { a: "col", b: "col" }, pyPkgs: SMP }),
+print(mcnemar(table, exact=False, correction=True))`, r: R`tab <- table({df}[[{a}]], {df}[[{b}]]); print(tab); print(mcnemar.test(tab))`,
+      cpp: R`{ auto a = {df}.str({a}), b = {df}.str({b}); std::map<std::string, std::map<std::string, double>> t; std::vector<std::string> lv;
+  for (size_t i = 0; i < a.size(); ++i) { if (a[i].empty() || b[i].empty()) continue; t[a[i]][b[i]] += 1; lv.push_back(a[i]); lv.push_back(b[i]); } std::sort(lv.begin(), lv.end()); lv.erase(std::unique(lv.begin(), lv.end()), lv.end());
+  if (lv.size() != 2) { std::cout << "McNemar's test needs two categories\n"; } else { double bc = t[lv[0]][lv[1]], cb = t[lv[1]][lv[0]]; double chi = (bc + cb) > 0 ? (std::fabs(bc - cb) - 1) * (std::fabs(bc - cb) - 1) / (bc + cb) : 0;
+    std::cout << "discordant pairs: " << bc << " and " << cb << "\nMcNemar chi-square (continuity corrected) = " << chi << "  p = " << chisq_p_upper(chi, 1) << "\n"; } }` },
+    { cppNeeds: ["tests"], cppHelpers: ["mapinc"], slots: { a: "col", b: "col" }, pyPkgs: SMP }),
   P("fisher", "Comparing groups", ["fisher'?s? exact test (of|for|on) {a} (and|by) {b}"], "Fisher's exact test of treated and response",
     { py: R`table = pd.crosstab({df}[{a}], {df}[{b}])
 print(table)
@@ -331,8 +335,15 @@ if table.shape == (2, 2):
     odds, p = stats.fisher_exact(table)
     print("odds ratio =", round(odds, 4), " p =", round(p, 6))
 else:
-    print("p =", round(stats.fisher_exact(table.values).pvalue, 6))`, r: R`tab <- table({df}[[{a}]], {df}[[{b}]]); print(tab); print(fisher.test(tab))` },
-    { slots: { a: "col", b: "col" }, pyImports: SC, pyPkgs: SCP }),
+    print("p =", round(stats.fisher_exact(table.values).pvalue, 6))`, r: R`tab <- table({df}[[{a}]], {df}[[{b}]]); print(tab); print(fisher.test(tab))`,
+      cpp: R`{ auto a = {df}.str({a}), b = {df}.str({b}); std::vector<std::string> la, lb; for (size_t i = 0; i < a.size(); ++i) if (!a[i].empty() && !b[i].empty()) { la.push_back(a[i]); lb.push_back(b[i]); }
+  auto uniq = [](std::vector<std::string> v) { std::sort(v.begin(), v.end()); v.erase(std::unique(v.begin(), v.end()), v.end()); return v; }; auto ua = uniq(la), ub = uniq(lb);
+  if (ua.size() != 2 || ub.size() != 2) { std::cout << "C++ does Fisher's exact test for 2x2 tables; switch to Python or R for larger ones\n"; } else {
+    int n11 = 0, n12 = 0, n21 = 0, n22 = 0; for (size_t i = 0; i < la.size(); ++i) { bool r = la[i] == ua[0], c = lb[i] == ub[0]; (r ? (c ? n11 : n12) : (c ? n21 : n22))++; }
+    int r1 = n11 + n12, c1 = n11 + n21, n = n11 + n12 + n21 + n22; auto lc = [](int n, int k) { return std::lgamma(n + 1.0) - std::lgamma(k + 1.0) - std::lgamma(n - k + 1.0); };
+    auto pr = [&](int x) { return std::exp(lc(c1, x) + lc(n - c1, r1 - x) - lc(n, r1)); }; double obs = pr(n11), p = 0; for (int x = std::max(0, r1 + c1 - n); x <= std::min(r1, c1); ++x) if (pr(x) <= obs * (1 + 1e-7)) p += pr(x);
+    std::cout << n11 << " " << n12 << "\n" << n21 << " " << n22 << "\nodds ratio = " << (double)n11 * n22 / ((double)n12 * n21) << "  p = " << std::min(1.0, p) << "\n"; } }` },
+    { cppNeeds: ["table"], slots: { a: "col", b: "col" }, pyImports: SC, pyPkgs: SCP }),
   P("gof", "Comparing groups", ["chi(-| )?square goodness(-| )of(-| )fit (test )?(of|for) {y}", "are the categories of {y} equally common"], "Chi-square goodness of fit test of tissue",
     { py: R`counts = {df}[{y}].value_counts()
 print(counts)
@@ -575,8 +586,14 @@ km.plot_survival_function(); plt.savefig("survival.png", dpi=150); print("Saved 
 fit <- survfit(Surv({t:f}, {e:f}) ~ 1, data = {df})
 print(fit); print(summary(fit, times = pretty(c(0, max({df}[[{t}]], na.rm = TRUE)), 10)))
 png("survival.png", width = 1400, height = 1000, res = 200); plot(fit, xlab = "{t:txt}", ylab = "survival"); invisible(dev.off())
-cat("Saved plot to survival.png\n")` },
-    { slots: { t: "col", e: "col" }, pyImports: PLT, pyPkgs: ["lifelines", ...PLTP], rPkgs: ["survival"] }),
+cat("Saved plot to survival.png\n")`,
+      cpp: R`{ auto t = {df}.num({t}), e = {df}.num({e}); std::vector<std::pair<double, double>> d; for (size_t i = 0; i < t.size(); ++i) if (!std::isnan(t[i]) && !std::isnan(e[i])) d.push_back({t[i], e[i]}); std::sort(d.begin(), d.end());
+  double atrisk = d.size(), S = 1, median = NAN; std::cout << "time      at risk  events  survival\n";
+  for (size_t i = 0; i < d.size();) { size_t j = i; double ev = 0; while (j < d.size() && d[j].first == d[i].first) { ev += d[j].second; ++j; }
+    if (ev > 0) { S *= 1 - ev / atrisk; std::cout << std::left << std::setw(10) << d[i].first << std::right << std::setw(8) << atrisk << std::setw(8) << ev << std::setw(10) << std::fixed << std::setprecision(4) << S << std::defaultfloat << "\n"; if (std::isnan(median) && S <= 0.5) median = d[i].first; }
+    atrisk -= j - i; i = j; }
+  std::cout << "median survival: " << median << "\n"; }` },
+    { cppNeeds: ["table"], slots: { t: "col", e: "col" }, pyImports: PLT, pyPkgs: ["lifelines", ...PLTP], rPkgs: ["survival"] }),
   P("km_by", "Survival", ["(kaplan(-| )meier|survival curves?|survival analysis) (of|for) {t} (with|and) (event|status|death|censoring) {e} by {g}", "log(-| )rank test (of|for) {t} (with|and) (event|status) {e} by {g}"], "Kaplan-Meier of time with event status by group",
     { py: R`from lifelines import KaplanMeierFitter
 from lifelines.statistics import multivariate_logrank_test
