@@ -548,7 +548,11 @@ export const MATH: Entry[] = [
         `cat(sprintf("allele frequencies p = %.4f, q = %.4f; expected %.1f, %.1f, %.1f\\nchi-square = %.4f, p = %.4g\\n", p, q, e[1], e[2], e[3], chi2, {out}))`),
       cpp: L(`{ double n = (double)({aa}) + ({ab}) + ({bb}), q = ((double)({ab}) + 2.0 * ({bb})) / (2 * n), p = 1 - q; double e[3] = {n * p * p, 2 * n * p * q, n * q * q}, o[3] = {(double)({aa}), (double)({ab}), (double)({bb})};`,
         `  double chi2 = 0; for (int i = 0; i < 3; ++i) chi2 += (o[i] - e[i]) * (o[i] - e[i]) / e[i]; {out} = chisq_p_upper(chi2, 1);`,
-        `  std::cout << "allele frequencies p = " << p << ", q = " << q << "; chi-square = " << chi2 << ", p = " << {out} << "\\n"; }`) },
+        `  std::cout << "allele frequencies p = " << p << ", q = " << q << "; chi-square = " << chi2 << ", p = " << {out} << "\\n"; }`),
+      ps: L(`$hwN = {aa} + {ab} + {bb}; $hwQ = ({ab} + 2 * {bb}) / (2 * $hwN); $hwP = 1 - $hwQ`, `$hwE = @(($hwN * $hwP * $hwP), (2 * $hwN * $hwP * $hwQ), ($hwN * $hwQ * $hwQ)); $hwO = @({aa}, {ab}, {bb}); $chi2 = 0`,
+        `for ($i = 0; $i -lt 3; $i++) { $chi2 += [math]::Pow($hwO[$i] - $hwE[$i], 2) / $hwE[$i] }`, `$z = [math]::Sqrt($chi2 / 2); $t = 1 / (1 + 0.3275911 * $z)   # chi-square p with 1 df = erfc(sqrt(x/2)), Abramowitz-Stegun 7.1.26`,
+        `{out} = $t * (0.254829592 + $t * (-0.284496736 + $t * (1.421413741 + $t * (-1.453152027 + $t * 1.061405429)))) * [math]::Exp(-$z * $z)`,
+        `Write-Output ("allele frequencies p = {0:N4}, q = {1:N4}; chi-square = {2:N4}, p = {3:G4}" -f $hwP, $hwQ, $chi2, {out})`) },
     { cppNeeds: ["dist"] }),
 ];
 
