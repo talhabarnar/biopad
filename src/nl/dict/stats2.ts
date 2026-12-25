@@ -504,4 +504,16 @@ axis(2, at = c(yp, 0), labels = c(names, "random effects"), las = 1, cex.axis = 
   auto show = [&](const char* name, double est, double err) { std::cout << std::left << std::setw(36) << name << std::right << " " << est << "  (95% CI " << est - 1.96 * err << " to " << est + 1.96 * err << ", p = " << std::defaultfloat << 2 * (1 - norm_cdf(std::fabs(est / err))) << std::fixed << ")\n"; };
   show("fixed effect (inverse variance)", fixed, se_fixed); show("random effects (DerSimonian-Laird)", rnd, se_rnd); std::cout << std::defaultfloat << "(C++ prints the numbers; switch to Python or R for the forest plot)\n"; }` },
     { cppNeeds: ["tests"], slots: { es: "col", se: "col", lab: "col" }, optional: ["lab"], pyPkgs: ["scipy", "matplotlib"] }),
+  P("trend", "Describing", ["(mann(-| )kendall )?trend test (of|for) {y} (over|by|against|across) {x}", "is there a trend in {y} (over|by|across) {x}", "sen('s)? slope (of|for) {y} (over|by|against) {x}"], "Trend test of yield over age",
+    { py: R`from scipy import stats
+d = {df}[[{x}, {y}]].dropna().sort_values({x})
+tau = stats.kendalltau(d[{x}], d[{y}], method="asymptotic")
+xv, yv = d[{x}].astype(float).values, d[{y}].astype(float).values
+slopes = [(yv[j] - yv[i]) / (xv[j] - xv[i]) for i in range(len(xv)) for j in range(i + 1, len(xv)) if xv[j] != xv[i]]
+print(f"Kendall tau = {tau.statistic:.4f}, p = {tau.pvalue:.4g} (n = {len(d)}); Sen's slope = {np.median(slopes):.5g} per unit of {x:txt}")`,
+      r: R`d <- {df}[complete.cases({df}[c({x}, {y})]), ]; d <- d[order(d[[{x}]]), ]; xv <- as.numeric(d[[{x}]]); yv <- as.numeric(d[[{y}]])
+kt <- suppressWarnings(cor.test(xv, yv, method = "kendall", exact = FALSE, continuity = FALSE))
+ij <- which(upper.tri(matrix(0, length(xv), length(xv))), arr.ind = TRUE); dx <- xv[ij[, 2]] - xv[ij[, 1]]; sl <- (yv[ij[, 2]] - yv[ij[, 1]])[dx != 0] / dx[dx != 0]
+cat(sprintf("Kendall tau = %.4f, p = %.4g (n = %d); Sen's slope = %.5g per unit of {x:txt}\n", kt$estimate, kt$p.value, nrow(d), median(sl)))` },
+    { slots: { y: "col", x: "col" }, pyPkgs: ["scipy"] }),
 ];
