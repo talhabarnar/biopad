@@ -285,4 +285,35 @@ else:
 if (length(t) == 0) cat("no properly paired reads with an insert size\n") else cat(paste(c("pairs", "mean", "median", "sd", "min", "max"), c(length(t), round(mean(t), 1), median(t), round(sd(t), 1), min(t), max(t))), sep = "\n")`,
       ps: R`$t = @({df} | Where-Object { ([int]$_.FLAG -band 2) -and -not ([int]$_.FLAG -band 0x900) -and [long]$_.TLEN -gt 0 } | ForEach-Object { [long]$_.TLEN })
 if (-not $t.Count) { Write-Output 'no properly paired reads with an insert size' } else { $m = $t | Measure-Object -Average -Minimum -Maximum; Write-Output "pairs $($t.Count)"; Write-Output ("mean {0:N1}" -f $m.Average); Write-Output "min $($m.Minimum)"; Write-Output "max $($m.Maximum)" }` }),
+  G("coverage", ["(read )?(coverage|depth)( per (chromosome|reference))?", "(coverage|depth) (along|across|on) {c}", "how (well|deeply) (is|are) (the )?(genome|reference) covered"], "Coverage per chromosome",
+    { py: R`import matplotlib.pyplot as plt
+start, end = row_span({df})
+mapped = ({df}["FLAG"].astype(int) & 0x904) == 0 if "FLAG" in {df}.columns else pd.Series(True, index={df}.index)
+chrom = {df}[chrom_column({df})].astype(str)
+for name in sorted(chrom[mapped].unique()):
+    sel = mapped & (chrom == name)
+    s, e = start[sel].astype(int).values, end[sel].astype(int).values
+    depth = np.zeros(int(e.max()) + 1, dtype=np.int64)
+    np.add.at(depth, s, 1); np.add.at(depth, e, -1)
+    depth = np.cumsum(depth)[:-1]
+    span = depth[s.min():]
+    print(f"{name}: reads {sel.sum()}, region {s.min() + 1}-{e.max()}, mean depth {span.mean():.2f}, max {span.max()}, covered {100 * (span > 0).mean():.1f}%")
+    if name == "{c:txt}" or ("{c:txt}" == "" and name == sorted(chrom[mapped].unique())[0]):
+        plt.figure(figsize=(9, 3)); plt.plot(np.arange(s.min(), len(depth)) + 1, span, linewidth=0.8)
+        plt.xlabel(f"position on {name}"); plt.ylabel("depth"); plt.tight_layout(); plt.savefig("coverage.png", dpi=150); plt.close()
+        print("Saved plot of", name, "to coverage.png")`,
+      r: R`sp <- row_span({df}); chrom <- as.character({df}[[chrom_column({df})]])
+mapped <- if ("FLAG" %in% names({df})) bitwAnd(as.integer({df}$FLAG), 0x904L) == 0 else rep(TRUE, nrow({df}))
+first <- TRUE
+for (name in sort(unique(chrom[mapped]))) {
+  sel <- mapped & chrom == name; s <- sp$start[sel]; e <- sp$end[sel]
+  d <- numeric(max(e) + 1); for (i in seq_along(s)) { d[s[i] + 1] <- d[s[i] + 1] + 1; d[e[i] + 1] <- d[e[i] + 1] - 1 }
+  depth <- cumsum(d)[-length(d)]; span <- depth[(min(s) + 1):length(depth)]
+  cat(sprintf("%s: reads %d, region %d-%d, mean depth %.2f, max %d, covered %.1f%%\n", name, sum(sel), min(s) + 1, max(e), mean(span), max(span), 100 * mean(span > 0)))
+  if (name == "{c:txt}" || ("{c:txt}" == "" && first)) {
+    png("coverage.png", width = 1350, height = 450, res = 150); plot((min(s) + 1):length(depth), span, type = "l", xlab = paste("position on", name), ylab = "depth"); invisible(dev.off())
+    cat("Saved plot of", name, "to coverage.png\n") }
+  first <- FALSE
+}` },
+    { slots: { c: "var" }, optional: ["c"], pyHelpers: ["gcols"], rHelpers: ["gcols"], pyImports: ["import numpy as np", "import pandas as pd"] }),
 ];

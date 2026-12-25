@@ -124,7 +124,7 @@ export function render(entry: Entry, slots: Record<string, SlotVal>, out: string
   const text = tpl.replace(/\{(\w+)(?::(\w+))?\}/g, (all, name: string, mod?: string) => {
     if (name === "out") return env.lang === "ps" ? "$" + out : out;
     if (name === "df" && !slots.df) return env.table();
-    const v = slots[name]; if (!v) return all;
+    const v = slots[name]; if (!v) return entry.optional?.includes(name) ? "" : all;
     switch (v.k) {
       case "expr": return mod === "sym" ? env.sym(v.e) : mod === "txt" ? pretty(v.e) : mod === "raw" ? v.text : env.ex(v.e);
       case "list": return mod === "txt" ? v.text : env.list(v);
