@@ -42,7 +42,8 @@ The latest build from `main` is also available on the [Actions](https://github.c
 - Click **✎ English → Code** (or open/save a `.steps` file). Write one instruction per line; `#` lines are comments.
 - The code appears in the side panel as you type, one commented block per sentence. Clicking a sentence highlights its code; clicking code jumps back to the sentence.
 - **Pick the language** in the panel (Python, R or C++), or write it in the text: `Do it in R`, `Do it in C++`, `Do it in Python`. A sentence can also end with `… in R`.
-- **📖 Phrases** lists everything it understands, grouped; click one to add it to your text.
+- **📖 Dictionary** lists every sentence it understands (about 250, grouped and searchable); click one to add it to your text. The same list is in [DICTIONARY.md](DICTIONARY.md).
+- The dictionary is data: each entry is a sentence pattern with slots (numbers, formulas, lists, matrices, names) and the code for each language, in `src/nl/dict/`. New sentences are added there without touching the parser.
 - It is a fixed grammar, not AI: no thinking, no internet, and the same sentences always give the same code. A sentence it doesn't understand is underlined with suggested phrasings and becomes a `TODO` comment instead of a guess.
 
 What you can write:
@@ -57,6 +58,7 @@ What you can write:
 | Loops & conditions | `For i from 1 to 10, add i to total` · `Repeat 3 times: print "hello"` · `While x < 100, double x` · `If x > 10, print "big" otherwise print "small"` · `Sum of i^2 for i from 1 to 100` |
 | Calculus & algebra | `Define f(x) = x^2 + 3x` · `Take the derivative of x^3 + 2x` · `Second derivative of sin(x) * x` · `Derivative of f at x = 2` · `Integrate x^2 from 0 to 3` · `Integral of cos(x)` · `Solve x^2 - 5x + 6 = 0` · `Limit of sin(x)/x as x approaches 0` · `Simplify / Expand / Factor …` |
 | Matrices | `Let A be [[1, 2], [3, 4]]` · `Inverse of A` · `Determinant of A` · `Eigenvalues of A` · `Multiply A by B` · `Solve A x = b` |
+| More math (dictionary) | `15 percent of 80` · `percent change from 40 to 50` · `log base 2 of 1024` · `prime factors of 360` · `10 choose 3` · `convert 42 to binary` · `z-scores of 2, 4, 4, 5` · `90th percentile of …` · `95% confidence interval for the mean of …` · `dot product of [1, 2, 3] and [4, 5, 6]` · `area of a circle with radius 3` · `sine of 30 degrees` · `quadratic with a = 1, b = -3, c = 2` · `solve x + y = 10 and x - y = 2 together` · `partial derivative of x^2*y with respect to y` · `gradient of …` · `hessian of …` · `taylor series of exp(x) around x = 0 up to order 5` · `tangent line to x^3 - 2x at x = 1` · `critical points of x^3 - 3x` · `double integral of x*y for x from 0 to 1 and y from 0 to 2` · `solve dy/dx = x - y with y(0) = 1 to x = 2` · `newton's method for x^3 - 2x - 5 starting at 2` · `identity matrix of size 3` · `singular values of A` · `probability of exactly 3 successes in 10 trials with p = 0.5` · `probability below 130 with mean 100 and sd 15` · `p-value for t = 2.3 with 15 degrees of freedom` · `compound interest on 1000 at 5 percent for 10 years` · `convert 37 celsius to fahrenheit` · `modulus of 3 + 4i` |
 | Numbers | `Primes up to 100` · `First 15 fibonacci numbers` · `Is 97 prime` · `Generate 100 random numbers from a normal distribution with mean 5 and sd 2 called noise` · `Set the seed to 42` |
 | Plots & output | `Plot a histogram of gc` · `Plot reads against gc` · `Make a bar chart of counts by tissue` · `Plot sin(x) from 0 to 10` · `Save the result to "filtered.csv"` · `Print "done"` |
 

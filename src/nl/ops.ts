@@ -1,5 +1,7 @@
 // Sentence -> Op. Language-neutral steps that the Python / R / C++ writers turn into code.
 import { Expr, parseExpr, tryParse as tryParse0, wordsToMath, substitute } from "./expr";
+import { matchDict, BY_ID } from "./dict";
+import type { SlotVal } from "./dict/core";
 
 // English words that must never end up as variable names in a formula
 const NOT_VARS = new Set(["where", "when", "is", "are", "the", "of", "and", "or", "for", "with", "by", "be", "to", "it", "then", "that", "this", "if", "as", "at", "in", "on", "from", "into", "column", "file", "data", "numbers", "times", "even", "odd"]);
@@ -70,7 +72,9 @@ export type Op =
   | { t: "wilcox"; a: string; b?: string; group?: string; paired: boolean }
   | { t: "anova"; y: string; group: string }
   | { t: "chisq"; a: string; b: string }
-  | { t: "normal"; col: string };
+  | { t: "normal"; col: string }
+  // a sentence from the dictionary (dict/*.ts)
+  | { t: "dict"; id: string; slots: Record<string, SlotVal>; out: string };
 
 export interface PCtx {
   scalars: Set<string>; vectors: Set<string>; matrices: Set<string>; funcs: Map<string, { params: string[]; body: Expr }>;
@@ -261,6 +265,10 @@ export function parseSentence(raw: string, ctx: PCtx): ParseResult {
       return { op: { t: "read", file: name ?? undefined, ftype: type, glob: ft ? (ft[2] as string) : "*", all: /\b(all|each|every)\b/i.test(s) && !name, pandas: /\b(pandas|dataframe|data frame)\b/i.test(s), folder: name && pathIn(name) ? undefined : folderIn(s) ?? undefined } };
     }
   }
+
+  // ---- the sentence dictionary
+  const dm = matchDict(s, { parse: (x) => tryParse(x, F), vectors: ctx.vectors, matrices: ctx.matrices, scalars: ctx.scalars, hasTable: ctx.data === "rows" });
+  if (dm) return { op: { t: "dict", id: dm.entry.id, slots: dm.slots, out: dm.out } };
 
   // ---- statistics (before generic "show"/"calculate")
   m = /\b(spearman|pearson|kendall)?\s*(?:rank\s+)?(?:correlation|correlate|corr|cor)\b(?:\s+test)?\s*(?:coefficient\s*)?(?:between|of|for|on)?\s+(.+)$/i.exec(s) || /^(?:run|do|perform|calculate|compute)?\s*(?:a\s+|the\s+)?(spearman|pearson|kendall)\b(?:\s+(?:test|correlation|rank correlation))?\s+(?:on|between|of|for|with)\s+(.+)$/i.exec(s);
@@ -484,6 +492,7 @@ export function applyCtx(op: Op, ctx: PCtx) {
     case "read": ctx.data = op.all ? "tables" : op.ftype === "fasta" || op.ftype === "fastq" ? "seqs" : op.ftype === "text" ? "lines" : op.ftype === "json" ? "json" : "rows"; if (op.folder) ctx.hasFolder = true; break;
     case "example": ctx.data = "rows"; break;
     case "countby": ctx.counts = true; break;
+    case "dict": { const k = BY_ID.get(op.id)?.out; if (k === "scalar") ctx.scalars.add(op.out); if (k === "vector") ctx.vectors.add(op.out); if (k === "matrix") ctx.matrices.add(op.out); break; }
   }
 }
 export { wordsToMath };

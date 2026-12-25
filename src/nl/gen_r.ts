@@ -1,6 +1,8 @@
 import type { Op, Cond, ECond, PathSpec } from "./ops";
 import { Expr, emit, derive, vars } from "./expr";
 import { Backend, BlockOut, inlineFuncs } from "./gen_common";
+import { BY_ID } from "./dict";
+import { render, HELPERS, Env, SlotVal } from "./dict/core";
 
 const S = JSON.stringify;
 const q = (c: string) => (/^[A-Za-z.][\w.]*$/.test(c) ? c : "`" + c.replace(/`/g, "") + "`");
@@ -122,6 +124,14 @@ export class RGen implements Backend {
   funcs = new Map<string, { params: string[]; body: Expr }>(); vectors = new Set<string>(); matrices = new Set<string>();
 
   private help(h: string) { this.helpers.add(h); }
+  extra = new Map<string, string>();
+  private dictEnv(): Env {
+    return {
+      lang: "r", ex: (e) => this.e(e), sym: (e) => this.e(e), symDecl: () => [],
+      list: (v: SlotVal) => v.k !== "list" ? "c()" : v.ref ? v.ref : v.col ? `as.numeric(na.omit(as.numeric(${this.v}$${q(v.col)})))` : `c(${v.items!.map((e) => this.e(e)).join(", ")})`,
+      need: (kind, name) => { if (kind === "rPkg") this.lib(name); else if (kind === "rHelper") { if (HELP[name]) this.help(name); else this.extra.set(name, HELPERS.r[name]); } },
+    };
+  }
   private lib(p: string) { this.packages.add(p); this.libs.add(p); }
   private e(x: Expr) { const s = emit(x, "r"); if (/\b(gcd_|lcm_)\(/.test(s)) this.help("gcd"); return s; }
   private path(p: PathSpec) { if (p.kind === "abs") return S(p.value!.replace(/\\/g, "/")); if (p.kind === "cwd") return "getwd()"; this.help("home"); return p.kind === "home" ? "home_dir()" : `file.path(home_dir(), ${S(p.kind === "downloads" ? "Downloads" : p.kind === "desktop" ? "Desktop" : "Documents")})`; }
@@ -145,6 +155,7 @@ export class RGen implements Backend {
     const L: string[] = []; const v = this.v;
     switch (o.t) {
       case "lang": return { lines: [], note: "Code language: R" };
+      case "dict": { const ent = BY_ID.get(o.id)!; const r = render(ent, o.slots, o.out, this.dictEnv()); if (!Array.isArray(r)) return r; if (ent.out === "vector") this.vectors.add(o.out); if (ent.out === "matrix") this.matrices.add(o.out); return { lines: r }; }
       case "print": L.push(`cat(${S(o.text)}, "\\n")`); break;
       case "argv": L.push(`args <- commandArgs(trailingOnly = TRUE)`, `if (length(args) < 1) stop("Usage: Rscript script.R <file>")`, `path <- args[1]`); this.argv = true; break;
       case "ask": L.push(`cat(${S(o.prompt + ": ")})`, `${o.name} <- ${o.num ? "as.numeric(" : ""}readLines(if (interactive()) stdin() else file("stdin"), n = 1)${o.num ? ")" : ""}`); break;
@@ -340,6 +351,7 @@ export class RGen implements Backend {
       `}`);
     out.push("");
     for (const h of ["home", "gc", "revcomp", "translate", "read_fasta", "read_fastq", "read_vcf", "write_fasta", "primes", "isprime", "fib", "gcd", "demo", "solve", "limit"]) if (this.helpers.has(h)) out.push(...HELP[h].split("\n"), "");
+    for (const code of this.extra.values()) out.push(...code.split("\n"), "");
     const spans: [number, number][] = [];
     for (const b of blocks) {
       const start = out.length; out.push(`# ${b.header}`);

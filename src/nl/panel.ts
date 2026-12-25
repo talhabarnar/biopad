@@ -5,7 +5,8 @@ import { python } from "@codemirror/lang-python";
 import { cpp } from "@codemirror/lang-cpp";
 import { StreamLanguage } from "@codemirror/language";
 import { r as rMode } from "@codemirror/legacy-modes/mode/r";
-import { compile, Result, Target, LANG_NAMES, PHRASEBOOK } from "./engine";
+import { compile, Result, Target, LANG_NAMES, PHRASEBOOK, handLangs } from "./engine";
+import { dictionaryGroups, DICT } from "./dict";
 import { themeExt } from "../editor";
 import { isTauri, runCode } from "../platform";
 
@@ -39,13 +40,25 @@ export class StepsPanel {
     if (!this.view || !this.root.contains(this.view.dom)) {
       this.root.innerHTML = "";
       const bar = document.createElement("div"); bar.className = "nl-bar";
-      bar.innerHTML = `<select class="nl-lang" title="Code language (a sentence like &quot;Do it in R&quot; also switches it)"><option value="python">Python</option><option value="r">R</option><option value="cpp">C++</option></select><span class="nl-stat"></span><span class="sp"></span><button data-a="book" title="Sentences BioPad understands">📖 Phrases</button><button data-a="run" title="Run on this PC">▶ Run</button><button data-a="open" title="Open the code in a new tab">Open</button><button data-a="copy">Copy</button>`;
+      bar.innerHTML = `<select class="nl-lang" title="Code language (a sentence like &quot;Do it in R&quot; also switches it)"><option value="python">Python</option><option value="r">R</option><option value="cpp">C++</option></select><span class="nl-stat"></span><span class="sp"></span><button data-a="book" title="Every sentence BioPad understands, searchable">📖 Dictionary</button><button data-a="run" title="Run on this PC">▶ Run</button><button data-a="open" title="Open the code in a new tab">Open</button><button data-a="copy">Copy</button>`;
       bar.addEventListener("click", (e) => { const a = (e.target as HTMLElement).closest("button")?.getAttribute("data-a"); if (a) this.action(a); });
       const sel = bar.querySelector(".nl-lang") as HTMLSelectElement; sel.value = this.lang;
       sel.addEventListener("change", () => { this.lang = sel.value as Target; try { localStorage.setItem("biopad.stepsLang", this.lang); } catch { /* ignore */ } this.render(this.lastText); });
       this.book = document.createElement("div"); this.book.className = "nl-book"; this.book.hidden = true;
-      this.book.innerHTML = `<div class="nl-book-head">Click a sentence to add it. Words in it (file and column names, numbers) are yours to change.</div>` + PHRASEBOOK.map((g) => `<div class="nl-book-g"><b>${esc(g.title)}</b>${g.items.map((x) => `<span class="nl-ph" data-x="${esc(x)}">${esc(x)}</span>`).join("")}</div>`).join("");
+      const groups = [...PHRASEBOOK.map((g) => ({ title: g.title, items: g.items.map((x) => ({ example: x, patterns: [] as string[], langs: handLangs(x) })) })), ...dictionaryGroups()];
+      const total = groups.reduce((n, g) => n + g.items.length, 0);
+      this.book.innerHTML = `<div class="nl-book-head"><input class="nl-search" type="search" placeholder="Search ${total} sentences… (e.g. derivative, percent, matrix)"><span>Click one to add it. Change the numbers, names and formulas to yours. Hover to see other ways to say it.</span></div>` +
+        groups.map((g) => `<div class="nl-book-g"><b>${esc(g.title)}</b>${g.items.map((x) => `<span class="nl-ph" data-x="${esc(x.example)}" data-s="${esc((x.example + " " + x.patterns.join(" ") + " " + g.title).toLowerCase())}" title="${esc(x.patterns.length ? "Also: " + x.patterns.map(friendly).join("\n      ") + "\n" + x.langs : x.langs)}">${esc(x.example)}</span>`).join("")}</div>`).join("");
       this.book.addEventListener("click", (e) => { const x = (e.target as HTMLElement).closest(".nl-ph")?.getAttribute("data-x"); if (x) this.hooks.insert(x); });
+      const search = this.book.querySelector(".nl-search") as HTMLInputElement;
+      search.addEventListener("input", () => {
+        const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+        this.book!.querySelectorAll<HTMLElement>(".nl-book-g").forEach((g) => {
+          let any = false;
+          g.querySelectorAll<HTMLElement>(".nl-ph").forEach((ph) => { const hit = words.every((w) => ph.dataset.s!.includes(w)); ph.hidden = !hit; any ||= hit; });
+          g.hidden = !any;
+        });
+      });
       this.root.appendChild(bar); this.root.appendChild(this.book!);
       const host = document.createElement("div"); host.className = "nl-code"; this.root.appendChild(host);
       this.view = new EditorView({ parent: host, state: this.state(this.res.code, this.res.lang) }); this.shownLang = this.res.lang;
@@ -84,7 +97,7 @@ export class StepsPanel {
   private async action(a: string) {
     if (!this.res) return;
     const { code, lang, ext } = this.res; const name = LANG_NAMES[lang];
-    if (a === "book") { if (this.book) this.book.hidden = !this.book.hidden; return; }
+    if (a === "book") { if (this.book) { this.book.hidden = !this.book.hidden; if (!this.book.hidden) (this.book.querySelector(".nl-search") as HTMLInputElement)?.focus(); } return; }
     if (a === "copy") { await navigator.clipboard.writeText(code).catch(() => {}); this.hooks.toast(`${name} code copied`); }
     if (a === "open") this.hooks.openCode(code, ext, lang);
     if (a === "run") {
@@ -100,4 +113,7 @@ export class StepsPanel {
     }
   }
 }
+// pattern syntax -> something readable: {a} -> …, drop regex-ish marks
+const friendly = (p: string) => p.replace(/\{\w+\}/g, "…").replace(/\\(.)/g, "$1").replace(/\(([^()]*)\)\?/g, "[$1]").replace(/\?/g, "");
+void DICT;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

@@ -155,3 +155,7 @@ body.dropping #center::after { content: "Drop files to open"; position: absolute
 .nl-book-g b { width: 100%; font-weight: 600; margin-bottom: 2px; }
 .nl-ph { cursor: pointer; padding: 2px 7px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
 .nl-ph:hover { border-color: var(--accent); color: var(--accent); }
+.nl-book-head { display: flex; flex-direction: column; gap: 4px; position: sticky; top: -6px; background: var(--panel); padding: 4px 0 6px; z-index: 1; }
+.nl-search { font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); }
+.nl-book { max-height: 340px; }
+.nl-book-g[hidden], .nl-ph[hidden] { display: none; }

@@ -122,6 +122,8 @@ export const PHRASEBOOK: { title: string; items: string[] }[] = [
   ] },
 ];
 export const EXAMPLES = PHRASEBOOK.flatMap((g) => g.items);
+/** which languages a built-in phrase works in (C++ has no plots, computer algebra or built-in data sets) */
+export const handLangs = (example: string) => /\b(plot|chart|histogram|iris|simplify|expand|factor|integral of|json|excel)\b/i.test(example) ? "Py · R" : "Py · R · C++";
 
 // ---------------------------------------------------------------- splitting
 const VERBS = /^(let|set|define|solve|integrate|differentiate|derivative|run|do|fit|test|generate|double|halve|increase|decrease|multiply|divide|subtract|if|while|open|use|go|select|choose|pick|work|list|find|get|read|load|import|pull|take|parse|show|print|display|count|keep|filter|remove|drop|exclude|sort|order|calculate|compute|average|sum|plot|draw|make|create|save|write|export|ask|reverse|translate|add|say|repeat|for)\b/i;

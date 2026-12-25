@@ -1,0 +1,120 @@
+// The sentence dictionary: each entry is a sentence pattern with slots, plus code templates per language.
+// Adding a sentence = adding an entry; no parser changes needed.
+//
+// Pattern syntax:  "percent change from {a} to {b}"
+//   {name}        slot; its type comes from entry.slots[name] (default "expr")
+//   [word]  optional     (a|b|c)  alternatives (can nest)     x?  optional character or group     \\x  literal x
+// Every pattern also accepts a leading "calculate / compute / find / what is / show / give me / the …".
+// Slot types: expr (a formula), list (numbers "3, 5, 7", a list variable, or a table column), var (a name),
+//             mat (a matrix variable), int (whole number), num (number), text ("quoted").
+//
+// Template placeholders (per language):
+//   {a} formula in that language   {a:sym} SymPy formula (Python)   {a:txt} formula as plain text
+//   {xs} list/vector               {v} a name   {n} number   {s} quoted text   {out} the result's name
+import { Expr, emit, pretty } from "../expr";
+
+export type SlotType = "expr" | "list" | "var" | "mat" | "int" | "num" | "text" | "raw";
+export type Lang = "python" | "r" | "cpp";
+export interface Entry {
+  id: string; group: string;
+  patterns: string[];
+  slots?: Record<string, SlotType>;
+  defaults?: Record<string, string>;     // e.g. { v: "x" }
+  out?: "scalar" | "vector" | "matrix" | "none"; outName?: string;
+  example: string;                       // shown in the dictionary; must parse
+  py?: string; r?: string; cpp?: string;
+  /** code built from the slot values when a fixed template isn't enough (e.g. derivatives for C++) */
+  fn?: Partial<Record<Lang, (slots: Record<string, SlotVal>, env: Env) => string>>;
+  pyImports?: string[]; pyPkgs?: string[]; pyHelpers?: string[];
+  rPkgs?: string[]; rHelpers?: string[];
+  cppNeeds?: string[]; cppHelpers?: string[];
+  why?: string;                          // shown when a language can't do it
+}
+export type SlotVal =
+  | { k: "expr"; e: Expr; text: string }
+  | { k: "list"; items?: Expr[]; ref?: string; col?: string; text: string }
+  | { k: "var"; n: string }
+  | { k: "num"; v: number }
+  | { k: "text"; s: string };
+
+// ---------------------------------------------------------------- shared helper code that entries can ask for
+export const HELPERS: Record<Lang, Record<string, string>> = { python: {}, r: {}, cpp: {} };
+export function helper(lang: Lang, name: string, code: string) { HELPERS[lang][name] = code; }
+
+// ---------------------------------------------------------------- pattern compiler
+const LEAD = String.raw`^(?:(?:please\s+)?(?:calculate|compute|find|get|give me|show(?: me)?|print|tell me|work out|evaluate|determine|what(?:'s| is| are)|how (?:much|many) is|i want|do)\s+)?(?:the\s+|a\s+|an\s+)?`;
+const SLOT_RE: Record<SlotType, string> = { expr: "(.+?)", list: "(.+?)", var: "([A-Za-z_]\\w*)", mat: "([A-Za-z_]\\w*)", raw: "(.+?)", int: "(-?\\d+)", num: "(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)", text: `"([^"]*)"` };
+export interface Compiled { entry: Entry; re: RegExp; names: string[] }
+export function compile(entry: Entry): Compiled[] {
+  return entry.patterns.map((p) => {
+    const names: string[] = [];
+    let i = 0;
+    // recursive: ( ) groups, [ ] optional groups, | alternatives, ? after anything, \x literal, {slot}
+    const seq = (close: string): string => {
+      let out = "";
+      while (i < p.length) {
+        const c = p[i];
+        if (c === close) { i++; return out; }
+        if (c === "{") { const j = p.indexOf("}", i); const n = p.slice(i + 1, j); names.push(n); out += SLOT_RE[entry.slots?.[n] ?? "expr"]; i = j + 1; }
+        else if (c === "(") { i++; out += `(?:${seq(")")})`; }
+        else if (c === "[") { i++; out += `(?:${seq("]")}\\s*)?`; }
+        else if (c === "|") { out += "|"; i++; }
+        else if (c === "?") { out += "?"; i++; }
+        else if (c === "\\") { out += "\\s*" + esc(p[i + 1]) + "\\s*"; i += 2; }
+        else if (/\s/.test(c)) {
+          const prev = p[i - 1]; while (i < p.length && /\s/.test(p[i])) i++;
+          // a space between words needs real whitespace ("mod 3" must not match "modulo 3");
+          // before an optional part, next to punctuation or a backslash-literal, it may be absent
+          out += optionalAhead(p, i) || !/[\w}]/.test(prev ?? "") || !/[\w{(]/.test(p[i] ?? "") ? "\\s*" : "\\s+";
+        }
+        else { out += esc(c); i++; }
+      }
+      return out;
+    };
+    const src = seq("");
+    return { entry, re: new RegExp(LEAD + src + "$", "i"), names };
+  });
+}
+function optionalAhead(p: string, i: number): boolean {
+  if (p[i] === "[") return true;
+  if (p[i] !== "(") return false;
+  let d = 0; for (let j = i; j < p.length; j++) { if (p[j] === "(") d++; else if (p[j] === ")" && --d === 0) return p[j + 1] === "?"; }
+  return false;
+}
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// ---------------------------------------------------------------- slot rendering
+export interface Env {
+  lang: Lang;
+  ex(e: Expr): string;            // numeric formula in this language
+  sym(e: Expr): string;           // symbolic (Python: SymPy) formula
+  list(v: SlotVal): string;       // vector/list in this language
+  need(kind: "pyImport" | "pyPkg" | "pyHelper" | "rPkg" | "rHelper" | "cppNeed" | "cppHelper", name: string): void;
+  symDecl(es: Expr[]): string[];  // Python: declare SymPy symbols used
+}
+export function render(entry: Entry, slots: Record<string, SlotVal>, out: string, env: Env): string[] | { unsupported: string } {
+  const tpl = entry.fn?.[env.lang] ? entry.fn[env.lang]!(slots, env) : env.lang === "python" ? entry.py : env.lang === "r" ? entry.r : entry.cpp;
+  if (tpl == null) return { unsupported: entry.why ?? `This isn't available in ${env.lang === "cpp" ? "C++" : env.lang === "r" ? "R" : "Python"} yet. Switch the language to ${entry.py != null || entry.fn?.python ? "Python" : "R"}.` };
+  if (env.lang === "python") { entry.pyImports?.forEach((x) => env.need("pyImport", x)); entry.pyPkgs?.forEach((x) => env.need("pyPkg", x)); entry.pyHelpers?.forEach((x) => env.need("pyHelper", x)); }
+  if (env.lang === "r") { entry.rPkgs?.forEach((x) => env.need("rPkg", x)); entry.rHelpers?.forEach((x) => env.need("rHelper", x)); }
+  if (env.lang === "cpp") { entry.cppNeeds?.forEach((x) => env.need("cppNeed", x)); entry.cppHelpers?.forEach((x) => env.need("cppHelper", x)); }
+  let symLines: string[] = [];
+  if (env.lang === "python" && /\{\w+:sym\}/.test(tpl)) {
+    const es = Object.values(slots).filter((v): v is Extract<SlotVal, { k: "expr" }> => v.k === "expr").map((v) => v.e);
+    const vs = Object.entries(slots).filter(([, v]) => v.k === "var").map(([, v]) => ({ k: "var", n: (v as { n: string }).n } as Expr));
+    symLines = env.symDecl([...es, ...vs]);
+  }
+  const text = tpl.replace(/\{(\w+)(?::(\w+))?\}/g, (all, name: string, mod?: string) => {
+    if (name === "out") return out;
+    const v = slots[name]; if (!v) return all;
+    switch (v.k) {
+      case "expr": return mod === "sym" ? env.sym(v.e) : mod === "txt" ? pretty(v.e) : mod === "raw" ? v.text : env.ex(v.e);
+      case "list": return mod === "txt" ? v.text : env.list(v);
+      case "var": return v.n;
+      case "num": return String(v.v);
+      case "text": return JSON.stringify(v.s);
+    }
+  });
+  return [...symLines, ...text.split("\n")];
+}
+export const txt = (e: Expr) => emit(e, "text");

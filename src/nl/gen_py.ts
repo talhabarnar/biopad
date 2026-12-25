@@ -1,6 +1,8 @@
 import type { Op, Cond, ECond, PathSpec } from "./ops";
 import { Expr, emit } from "./expr";
 import { Backend, BlockOut, inlineFuncs, isIntConst, Unsupported } from "./gen_common";
+import { BY_ID } from "./dict";
+import { render, HELPERS, Env, SlotVal } from "./dict/core";
 
 const S = JSON.stringify;
 const HELP: Record<string, string> = {
@@ -120,7 +122,20 @@ export class PyGen implements Backend {
   data: DK = "none"; v = ""; unit = ""; folder: string | null = null; argv = false; counts: string | null = null;
   pandas = false; plotN = 0; funcs = new Map<string, { params: string[]; body: Expr }>(); symbols = new Set<string>();
   vectors = new Set<string>(); matrices = new Set<string>();
-  constructor(ops: Op[]) { this.pandas = ops.some((o) => PANDAS_OPS.has(o.t) || (o.t === "read" && o.pandas) || (o.t === "plot" && o.kind === "box")); }
+  extra = new Map<string, string>();
+  constructor(ops: Op[]) { this.pandas = ops.some((o) => PANDAS_OPS.has(o.t) || (o.t === "read" && o.pandas) || (o.t === "plot" && o.kind === "box") || (o.t === "dict" && Object.values(o.slots).some((v) => v.k === "list" && v.col))); }
+  private dictEnv(): Env {
+    return {
+      lang: "python", ex: (e) => this.e(e), sym: (e) => this.se(e), symDecl: (es) => this.syms(es),
+      list: (v: SlotVal) => {
+        if (v.k !== "list") return "[]";
+        if (v.ref) return v.ref;
+        if (v.col) { if (this.data === "df") return `${this.v}[${S(v.col)}].dropna().tolist()`; this.help("num"); return `[x for x in (num(r.get(${S(v.col)})) for r in ${this.v}) if x is not None]`; }
+        return `[${v.items!.map((e) => this.e(e)).join(", ")}]`;
+      },
+      need: (kind, name) => { if (kind === "pyImport") this.imp(name); else if (kind === "pyPkg") this.pkg(name); else if (kind === "pyHelper") { if (HELP[name]) this.help(name); else this.extra.set(name, HELPERS.python[name]); } },
+    };
+  }
 
   private imp(...x: string[]) { for (const i of x) this.imports.add(i); }
   private pkg(...x: string[]) { for (const i of x) this.packages.add(i); }
@@ -151,6 +166,7 @@ export class PyGen implements Backend {
     const L: string[] = []; const v = this.v;
     switch (o.t) {
       case "lang": return { lines: [], note: "Code language: Python" };
+      case "dict": { const ent = BY_ID.get(o.id)!; const r = render(ent, o.slots, o.out, this.dictEnv()); if (!Array.isArray(r)) return r; if (ent.out === "vector") this.vectors.add(o.out); if (ent.out === "matrix") this.matrices.add(o.out); return { lines: r }; }
       case "print": L.push(`print(${S(o.text)})`); break;
       case "argv": this.imp("import sys"); this.imp("from pathlib import Path"); L.push(`if len(sys.argv) < 2:`, `    sys.exit("Usage: python script.py <file>")`, `path = Path(sys.argv[1])`); this.argv = true; break;
       case "ask": L.push(o.num ? `${o.name} = float(input(${S(o.prompt + ": ")}))` : `${o.name} = input(${S(o.prompt + ": ")})`); break;
@@ -389,6 +405,7 @@ export class PyGen implements Backend {
     const imps = [...this.imports].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
     if (imps.length) out.push(...imps, "");
     for (const h of ["num", "gc", "revcomp", "translate", "read_fasta", "read_fastq", "read_vcf", "write_fasta", "primes", "isprime", "fib", "demo"]) if (this.helpers.has(h)) out.push(...HELP[h].split("\n"), "");
+    for (const code of this.extra.values()) out.push(...code.split("\n"), "");
     const spans: [number, number][] = [];
     for (const b of blocks) {
       const start = out.length; out.push(`# ${b.header}`);
