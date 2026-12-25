@@ -43,7 +43,7 @@ const SAFE_SYSTEM = new Map(Object.entries({
   for (const e of DICT) { if (seen.has(e.id)) { console.log("DUPLICATE dictionary id: " + e.id); process.exit(1); } seen.add(e.id); } }
 const cases = [];
 const PRE = { wide: "Keep only the columns sample, a and b\nConvert to long format keeping sample\n" };   // examples that need a prepared table
-const FASTQ = new Set(["mean_qual", "qual_filter", "trim"]);
+const FASTQ = new Set(["mean_qual", "qual_filter", "trim", "qual_per_pos"]);
 for (const e of SEQUENCES) cases.push({ name: "dict_" + e.id, text: (e.needsSeqs ? (FASTQ.has(e.id) ? 'Read "reads.fastq"\n' : 'Read "seqs.fasta"\n') : "") + e.example, id: e.id });
 const GFILE = { per_strand: "genes.gff3", by_type: "genes.gff3", keep_type: "genes.gff3", gff_attr: "genes.gff3", to_bed: "genes.gff3", interval_len: "regions.bed", merge_iv: "regions.bed", flagstat: "reads.sam", mapped_only: "reads.sam", primary_only: "reads.sam", mapq_min: "reads.sam", mapq_dist: "reads.sam", insert_size: "reads.sam" };
 for (const e of GENOMICS) cases.push({ name: "dict_" + e.id, text: `Read "${GFILE[e.id] || "variants.vcf"}"\n` + e.example, id: e.id });

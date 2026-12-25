@@ -257,6 +257,53 @@ for codon, n in sorted(codons.items()):
 t <- table(cod); print(data.frame(codon = names(t), amino_acid = translate_dna(names(t)), count = as.vector(t), per_1000 = round(1000 * as.vector(t) / sum(t), 1)))` },
     { pyImports: ["import collections"], pyHelpers: ["translate"], rHelpers: ["translate"] }),
 
+  Q("qual_per_pos", ["(mean )?quality (per|by|at each) (position|base|cycle)", "per(-| )base quality( plot)?"], "Quality per position",
+    { py: R`import matplotlib.pyplot as plt
+length = max(len(r["qual"]) for r in {df})
+sums, counts = [0] * length, [0] * length
+for r in {df}:
+    for i, ch in enumerate(r["qual"]):
+        sums[i] += ord(ch) - 33
+        counts[i] += 1
+means = [s / c if c else 0 for s, c in zip(sums, counts)]
+for i in range(0, length, max(1, length // 10)):
+    print(f"position {i + 1:>4}: mean quality {means[i]:.1f}")
+plt.figure(figsize=(8, 4))
+plt.plot(range(1, length + 1), means)
+plt.axhline(30, color="green", linestyle="--"); plt.axhline(20, color="orange", linestyle="--")
+plt.xlabel("position in read"); plt.ylabel("mean Phred quality"); plt.ylim(0, max(42, max(means) + 2))
+plt.tight_layout(); plt.savefig("quality_per_position.png", dpi=150); plt.close()
+print("Saved plot to quality_per_position.png")`,
+      r: R`q <- lapply({df}$qual, function(x) utf8ToInt(x) - 33); len <- max(lengths(q))
+means <- vapply(seq_len(len), function(i) mean(vapply(q, function(v) if (length(v) >= i) v[i] else NA_real_, 0), na.rm = TRUE), 0)
+for (i in seq(1, len, by = max(1, len %/% 10))) cat(sprintf("position %4d: mean quality %.1f\n", i, means[i]))
+png("quality_per_position.png", width = 1200, height = 600, res = 150); plot(means, type = "l", xlab = "position in read", ylab = "mean Phred quality", ylim = c(0, max(42, max(means) + 2)))
+abline(h = c(30, 20), lty = 2, col = c("darkgreen", "orange")); invisible(dev.off()); cat("Saved plot to quality_per_position.png\n")`,
+      cpp: R`{ std::vector<double> sum, cnt; for (auto& r : {df}) { if (r.qual.size() > sum.size()) { sum.resize(r.qual.size(), 0); cnt.resize(r.qual.size(), 0); } for (size_t i = 0; i < r.qual.size(); ++i) { sum[i] += r.qual[i] - 33; cnt[i] += 1; } }
+  for (size_t i = 0; i < sum.size(); i += std::max<size_t>(1, sum.size() / 10)) std::cout << "position " << i + 1 << ": mean quality " << std::fixed << std::setprecision(1) << sum[i] / cnt[i] << std::defaultfloat << "\n"; }` },
+    { why: "Read qualities come from FASTQ files: Python, R or C++." }),
+  Q("length_hist", ["(read|sequence) length (distribution|histogram)", "(histogram|distribution) of (the )?(read|sequence) lengths"], "Sequence length distribution",
+    { py: R`import matplotlib.pyplot as plt
+lengths = [len(r["seq"]) for r in {df}]
+print("lengths: min", min(lengths), " median", sorted(lengths)[len(lengths) // 2], " max", max(lengths))
+plt.figure(figsize=(7, 4)); plt.hist(lengths, bins=30)
+plt.xlabel("length"); plt.ylabel("sequences"); plt.tight_layout(); plt.savefig("length_distribution.png", dpi=150); plt.close()
+print("Saved plot to length_distribution.png")`,
+      r: R`len <- nchar({df}$seq); cat("lengths: min", min(len), " median", median(len), " max", max(len), "\n")
+png("length_distribution.png", width = 1050, height = 600, res = 150); hist(len, breaks = 30, main = "", xlab = "length", ylab = "sequences"); invisible(dev.off())
+cat("Saved plot to length_distribution.png\n")` }),
+  Q("gc_hist", ["gc (content )?(distribution|histogram)", "(histogram|distribution) of (the )?gc( content)?"], "GC content distribution",
+    { py: R`import matplotlib.pyplot as plt
+gc = [100 * gc_content(r["seq"]) for r in {df}]
+print(f"GC %: mean {sum(gc) / len(gc):.2f}, min {min(gc):.2f}, max {max(gc):.2f}")
+plt.figure(figsize=(7, 4)); plt.hist(gc, bins=30)
+plt.xlabel("GC %"); plt.ylabel("sequences"); plt.tight_layout(); plt.savefig("gc_distribution.png", dpi=150); plt.close()
+print("Saved plot to gc_distribution.png")`,
+      r: R`gc <- 100 * gc_content({df}$seq); cat(sprintf("GC %%: mean %.2f, min %.2f, max %.2f\n", mean(gc), min(gc), max(gc)))
+png("gc_distribution.png", width = 1050, height = 600, res = 150); hist(gc, breaks = 30, main = "", xlab = "GC %", ylab = "sequences"); invisible(dev.off())
+cat("Saved plot to gc_distribution.png\n")` },
+    { pyHelpers: ["gc"], rHelpers: ["gc"] }),
+
   // ============================================================ a sequence typed in the sentence
   ONE("one_revcomp", ["reverse complement of {s}"], "Reverse complement of ATGCGTTA",
     { py: R`print(reverse_complement({s}))`, r: R`cat(reverse_complement({s}), "\n")`, cpp: R`std::cout << reverse_complement({s}) << "\n";`, ps: R`Write-Output (Get-ReverseComplement {s})` },

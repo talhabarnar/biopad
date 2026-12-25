@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.10.0
+- **Read QC plots**: quality per position, length distribution, GC distribution.
 - **More statistics**: intraclass correlation (ICC 1,1 / 2,1 / 3,1), Fleiss' kappa, Cramér's V, eta and omega squared, regression diagnostic plots.
 - **Cleaning data**: missing-value counts, filling with mean / median / a value / forward, lower- and uppercase, trimming, replacing values, numbers from text, text to numbers, dates (convert, filter by date, year / month / weekday), unique values, row numbers.
 - **Lab calculations**: dilutions (C1V1 = C2V2), molarity, grams needed, buffer pH (Henderson–Hasselbalch), Michaelis–Menten rate, half-life and doubling time, hemocytometer counts, DNA copy number, A260 concentration (DNA, RNA, oligo), Beer–Lambert, rcf ↔ rpm, ligation insert mass, BMI. Python, R, C++ and PowerShell.
