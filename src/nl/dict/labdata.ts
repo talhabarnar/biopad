@@ -1,5 +1,5 @@
 // Analysing lab measurements in a table: qPCR (delta-delta Ct, efficiency) and dose-response curves (4-parameter logistic, IC50/EC50).
-import { Entry } from "./core";
+import { Entry, helper } from "./core";
 
 const R = String.raw;
 const L = (id: string, patterns: string[], example: string, code: Pick<Entry, "py" | "r"> & Partial<Pick<Entry, "cpp">>, more: Partial<Entry> = {}): Entry => ({
@@ -8,6 +8,35 @@ const L = (id: string, patterns: string[], example: string, code: Pick<Entry, "p
   pyImports: ["import pandas as pd", "import numpy as np"], pyPkgs: ["pandas", "numpy"], ...code, ...more,
 });
 
+helper("cpp", "curve_fit", R`// Levenberg-Marquardt least squares for a small model y = f(x, p); returns the parameters and their standard errors
+static std::pair<std::vector<double>, std::vector<double>> curve_fit(const std::function<double(double, const std::vector<double>&)>& f, const std::vector<double>& x, const std::vector<double>& y, std::vector<double> p) {
+    size_t n = x.size(), k = p.size(); double lambda = 1e-3;
+    auto sse = [&](const std::vector<double>& q) { double s = 0; for (size_t i = 0; i < n; ++i) { double r = y[i] - f(x[i], q); s += r * r; } return s; };
+    auto normal = [&](const std::vector<double>& q, std::vector<std::vector<double>>& A, std::vector<double>& g) {
+        A.assign(k, std::vector<double>(k, 0)); g.assign(k, 0);
+        for (size_t i = 0; i < n; ++i) { std::vector<double> J(k); double r = y[i] - f(x[i], q);
+            for (size_t j = 0; j < k; ++j) { std::vector<double> h = q; double d = 1e-6 * std::max(1.0, std::fabs(q[j])); h[j] += d; J[j] = (f(x[i], h) - f(x[i], q)) / d; }
+            for (size_t a = 0; a < k; ++a) { g[a] += J[a] * r; for (size_t b = 0; b < k; ++b) A[a][b] += J[a] * J[b]; } } };
+    auto solve = [&](std::vector<std::vector<double>> A, std::vector<double> b) {   // Gauss-Jordan; also used for the inverse
+        size_t m = b.size(); for (size_t c = 0; c < m; ++c) { size_t piv = c; for (size_t r = c + 1; r < m; ++r) if (std::fabs(A[r][c]) > std::fabs(A[piv][c])) piv = r;
+            std::swap(A[c], A[piv]); std::swap(b[c], b[piv]); for (size_t r = 0; r < m; ++r) if (r != c) { double t = A[r][c] / A[c][c]; for (size_t j = c; j < m; ++j) A[r][j] -= t * A[c][j]; b[r] -= t * b[c]; } }
+        for (size_t c = 0; c < m; ++c) b[c] /= A[c][c]; return b; };
+    double cur = sse(p);
+    for (int it = 0; it < 500; ++it) {
+        std::vector<std::vector<double>> A; std::vector<double> g; normal(p, A, g);
+        for (size_t j = 0; j < k; ++j) A[j][j] *= 1 + lambda;
+        std::vector<double> step = solve(A, g), q = p; for (size_t j = 0; j < k; ++j) q[j] += step[j];
+        double next = sse(q);
+        if (next < cur) { double gain = cur - next; p = q; cur = next; lambda /= 10; if (gain < 1e-12 * (1 + cur)) break; } else lambda *= 10;
+        if (lambda > 1e12) break;
+    }
+    std::vector<std::vector<double>> A; std::vector<double> g; normal(p, A, g);
+    double s2 = cur / (n - k); std::vector<double> se(k);
+    for (size_t j = 0; j < k; ++j) { std::vector<double> e(k, 0); e[j] = 1; se[j] = std::sqrt(s2 * solve(A, e)[j]); }
+    return {p, se};
+}`);
+
+helper("cpp", "fninc", "#include <functional>");
 export const LABDATA: Entry[] = [
   L("ddct", ["(delta(-| )delta ct|ddct|δδct|2\\^-ddct|relative expression) (of|for) {t} (normali(s|z)ed to|against|relative to|with reference) {r} by {g} (with|using) {c} as (the )?(control|reference|calibrator)( group)?"],
     "Delta delta Ct of target_ct normalized to gapdh_ct by group with control as the control",
@@ -25,8 +54,15 @@ print("fold change = 2^-ddCt against the mean dCt of {c:txt}; low/high use the d
 control <- mean(d$dCt[as.character(d[[{g}]]) == "{c:txt}"]); d$ddCt <- d$dCt - control; d$fold_change <- 2^(-d$ddCt)
 g <- factor(d[[{g}]]); s <- data.frame(n = tapply(d$dCt, g, length), mean_dCt = tapply(d$dCt, g, mean), sd_dCt = tapply(d$dCt, g, sd), mean_ddCt = tapply(d$ddCt, g, mean))
 s$fold_change <- 2^(-s$mean_ddCt); s$fold_low <- 2^(-(s$mean_ddCt + s$sd_dCt)); s$fold_high <- 2^(-(s$mean_ddCt - s$sd_dCt))
-print(round(s, 4)); cat("fold change = 2^-ddCt against the mean dCt of {c:txt}; low/high use the dCt standard deviation\n")` },
-    { slots: { t: "col", r: "col", g: "col", c: "var" } }),
+print(round(s, 4)); cat("fold change = 2^-ddCt against the mean dCt of {c:txt}; low/high use the dCt standard deviation\n")`,
+      cpp: R`{ auto g = {df}.str({g}); auto t = {df}.num({t}), r = {df}.num({r}); std::map<std::string, std::vector<double>> dct;
+  for (size_t i = 0; i < g.size(); ++i) if (!std::isnan(t[i]) && !std::isnan(r[i])) dct[g[i]].push_back(t[i] - r[i]);
+  double control = v_mean(dct["{c:txt}"]);
+  std::cout << std::left << std::setw(14) << "group" << std::right << std::setw(4) << "n" << std::setw(10) << "mean_dCt" << std::setw(9) << "sd_dCt" << std::setw(11) << "mean_ddCt" << std::setw(12) << "fold_change" << std::setw(10) << "fold_low" << std::setw(10) << "fold_high" << "\n" << std::fixed << std::setprecision(4);
+  for (auto& [name, v] : dct) { double m = v_mean(v), sd = v.size() > 1 ? v_sd(v) : 0, dd = m - control;
+    std::cout << std::left << std::setw(14) << name << std::right << std::setw(4) << v.size() << std::setw(10) << m << std::setw(9) << sd << std::setw(11) << dd << std::setw(12) << std::pow(2, -dd) << std::setw(10) << std::pow(2, -(dd + sd)) << std::setw(10) << std::pow(2, -(dd - sd)) << "\n"; }
+  std::cout << std::defaultfloat << "fold change = 2^-ddCt against the mean dCt of {c:txt}\n"; }` },
+    { cppNeeds: ["stats", "table"], cppHelpers: ["mapinc"], slots: { t: "col", r: "col", g: "col", c: "var" } }),
   L("pcr_eff", ["(pcr |amplification )?efficiency (from|of) {ct} (and|against|vs\\.?|by) {q}", "standard curve (of|for) {ct} (on|against|by) {q}"], "PCR efficiency from ct and conc",
     { py: R`d = {df}[[{ct}, {q}]].dropna()
 x = np.log10(d[{q}].astype(float)); y = d[{ct}].astype(float)
@@ -68,8 +104,15 @@ for (k in rownames(co)) cat(sprintf("%-11s %10.4f  (SE %.4f)\n", k, co[k, 1], co
 grid <- exp(seq(log(min(xv)), log(max(xv)), length.out = 200)); b <- coef(fit)
 png("dose_response.png", width = 975, height = 675, res = 150); plot(xv, yv, log = "x", pch = 19, cex = 0.6, xlab = "{x:txt}", ylab = "{y:txt}")
 lines(grid, b[["bottom"]] + (b[["top"]] - b[["bottom"]]) / (1 + (grid / b[["ec50"]])^b[["hill"]])); abline(v = b[["ec50"]], lty = 2, col = "grey"); invisible(dev.off())
-cat("Saved plot to dose_response.png\n")` },
-    { slots: { y: "col", x: "col" }, pyPkgs: ["pandas", "numpy", "scipy", "matplotlib"] }),
+cat("Saved plot to dose_response.png\n")`,
+      cpp: R`{ auto xv = {df}.num({x}), yv = {df}.num({y}); std::vector<double> x, y; for (size_t i = 0; i < xv.size(); ++i) if (!std::isnan(xv[i]) && !std::isnan(yv[i]) && xv[i] > 0) { x.push_back(xv[i]); y.push_back(yv[i]); }
+  std::vector<double> xs = x; std::sort(xs.begin(), xs.end()); double med = xs.size() % 2 ? xs[xs.size() / 2] : (xs[xs.size() / 2 - 1] + xs[xs.size() / 2]) / 2;
+  auto fit = curve_fit([](double d, const std::vector<double>& p) { return p[0] + (p[1] - p[0]) / (1 + std::pow(d / p[2], p[3])); }, x, y,
+                       {*std::min_element(y.begin(), y.end()), *std::max_element(y.begin(), y.end()), med, 1.0});
+  const char* names[] = {"bottom", "top", "IC50/EC50", "Hill slope"};
+  for (int j = 0; j < 4; ++j) std::cout << std::left << std::setw(11) << names[j] << std::right << std::fixed << std::setprecision(4) << std::setw(11) << fit.first[j] << "  (SE " << fit.second[j] << ")" << std::defaultfloat << "\n";
+  std::cout << "(C++ prints the fit; switch to Python or R for the plot)\n"; }` },
+    { cppNeeds: ["table"], cppHelpers: ["fninc", "curve_fit"], slots: { y: "col", x: "col" }, pyPkgs: ["pandas", "numpy", "scipy", "matplotlib"] }),
   L("std_curve", ["(fit a |use a )?standard curve (of|for) {y} (on|against|by) {x} and predict (the )?unknowns?", "predict (the )?unknowns? from a standard curve of {y} (on|against|by) {x}"], "Standard curve of absorbance on conc and predict the unknowns",
     { py: R`std = {df}.dropna(subset=[{x}, {y}])
 slope, intercept = np.polyfit(std[{x}].astype(float), std[{y}].astype(float), 1)
@@ -100,8 +143,14 @@ print(f"specific growth rate = {rate:.4f} per unit of {x:txt}; doubling time = {
       r: R`d <- {df}[complete.cases({df}[c({x}, {y})]) & {df}[[{y}]] > 0, ]; d <- d[order(d[[{x}]]), ]; t <- as.numeric(d[[{x}]]); ly <- log(as.numeric(d[[{y}]]))
 w <- min(4, nrow(d)); slopes <- sapply(seq_len(nrow(d) - w + 1), function(i) coef(lm(ly[i:(i + w - 1)] ~ t[i:(i + w - 1)]))[[2]]); i <- which.max(slopes); rate <- slopes[i]
 cat(sprintf("steepest exponential phase: {x:txt} %g to %g\n", t[i], t[i + w - 1]))
-cat(sprintf("specific growth rate = %.4f per unit of {x:txt}; doubling time = %.4f\n", rate, log(2) / rate))` },
-    { slots: { y: "col", x: "col" } }),
+cat(sprintf("specific growth rate = %.4f per unit of {x:txt}; doubling time = %.4f\n", rate, log(2) / rate))`,
+      cpp: R`{ auto tv = {df}.num({x}), yv = {df}.num({y}); std::vector<std::pair<double, double>> d; for (size_t i = 0; i < tv.size(); ++i) if (!std::isnan(tv[i]) && yv[i] > 0) d.push_back({tv[i], std::log(yv[i])});
+  std::sort(d.begin(), d.end()); size_t w = std::min<size_t>(4, d.size()); double best = -INFINITY; size_t at = 0;
+  for (size_t i = 0; i + w <= d.size(); ++i) { double mx = 0, my = 0; for (size_t j = i; j < i + w; ++j) { mx += d[j].first; my += d[j].second; } mx /= w; my /= w;
+    double sxy = 0, sxx = 0; for (size_t j = i; j < i + w; ++j) { sxy += (d[j].first - mx) * (d[j].second - my); sxx += (d[j].first - mx) * (d[j].first - mx); } if (sxy / sxx > best) { best = sxy / sxx; at = i; } }
+  std::cout << "steepest exponential phase: {x:txt} " << d[at].first << " to " << d[at + w - 1].first << "\n" << std::fixed << std::setprecision(4)
+            << "specific growth rate = " << best << " per unit of {x:txt}; doubling time = " << std::log(2.0) / best << std::defaultfloat << "\n"; }` },
+    { cppNeeds: ["table"], slots: { y: "col", x: "col" } }),
   L("mm_fit", ["(fit )?michaelis(-| )menten (kinetics |curve |fit )?(of|for) {v} (by|on|against|vs\\.?) {s}", "(vmax and km|km and vmax) (of|for|from) {v} (by|on|against) {s}"], "Michaelis-Menten fit of rate by substrate",
     { py: R`from scipy.optimize import curve_fit
 d = {df}[[{s}, {v}]].dropna()
@@ -112,8 +161,12 @@ se = np.sqrt(np.diag(cov))
 print(f"Vmax = {p[0]:.4f} (SE {se[0]:.4f}), Km = {p[1]:.4f} (SE {se[1]:.4f})")`,
       r: R`d <- {df}[complete.cases({df}[c({s}, {v})]), ]; sv <- as.numeric(d[[{s}]]); vv <- as.numeric(d[[{v}]])
 fit <- nls(vv ~ vmax * sv / (km + sv), start = list(vmax = max(vv), km = median(sv))); co <- summary(fit)$coefficients
-cat(sprintf("Vmax = %.4f (SE %.4f), Km = %.4f (SE %.4f)\n", co["vmax", 1], co["vmax", 2], co["km", 1], co["km", 2]))` },
-    { slots: { v: "col", s: "col" }, pyPkgs: ["pandas", "numpy", "scipy"] }),
+cat(sprintf("Vmax = %.4f (SE %.4f), Km = %.4f (SE %.4f)\n", co["vmax", 1], co["vmax", 2], co["km", 1], co["km", 2]))`,
+      cpp: R`{ auto sv = {df}.num({s}), vv = {df}.num({v}); std::vector<double> x, y; for (size_t i = 0; i < sv.size(); ++i) if (!std::isnan(sv[i]) && !std::isnan(vv[i])) { x.push_back(sv[i]); y.push_back(vv[i]); }
+  std::vector<double> xs = x; std::sort(xs.begin(), xs.end());
+  auto fit = curve_fit([](double s, const std::vector<double>& p) { return p[0] * s / (p[1] + s); }, x, y, {*std::max_element(y.begin(), y.end()), xs[xs.size() / 2]});
+  std::cout << std::fixed << std::setprecision(4) << "Vmax = " << fit.first[0] << " (SE " << fit.second[0] << "), Km = " << fit.first[1] << " (SE " << fit.second[1] << ")" << std::defaultfloat << "\n"; }` },
+    { cppNeeds: ["table"], cppHelpers: ["fninc", "curve_fit"], slots: { v: "col", s: "col" }, pyPkgs: ["pandas", "numpy", "scipy"] }),
   L("pct_control", ["(normali(s|z)e|express) {y} (to|as (a )?percent(age)? of) (the )?(mean of )?{g} {c}( as (a )?percent(age)?)?"], "Normalize a to group control as percent",
     { py: R`ref = {df}.loc[{df}[{g}].astype(str) == "{c:txt}", {y}].mean()
 {df}["{y:txt}_pct_of_{c:txt}"] = 100 * {df}[{y}] / ref
