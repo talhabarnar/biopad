@@ -54,8 +54,16 @@ cat(sprintf("Welch's ANOVA: F = %.4f, df = %.0f, %.2f, p = %.4g\n", res$statisti
   std::vector<double> w, m; for (auto& [name, v] : g) { double mu = v_mean(v), var = v_var(v); w.push_back(v.size() / var); m.push_back(mu); sw += w.back(); swm += w.back() * mu; }
   double mw = swm / sw, a = 0, b = 0; for (size_t i = 0; i < g.size(); ++i) { a += w[i] * (m[i] - mw) * (m[i] - mw); double t = 1 - w[i] / sw; b += t * t / (g[i].second.size() - 1); }
   double F = (a / (k - 1)) / (1 + 2 * (k - 2) / (k * k - 1) * b), df2 = (k * k - 1) / (3 * b);
-  std::cout << "Welch's ANOVA: F = " << std::fixed << std::setprecision(4) << F << ", df = " << std::setprecision(0) << k - 1 << ", " << std::setprecision(2) << df2 << std::defaultfloat << std::setprecision(4) << ", p = " << f_p_upper(F, k - 1, df2) << "\n"; }` },
-    { cppNeeds: ["tests"], slots: { y: "col", g: "col" }, pyPkgs: ["statsmodels"] }),
+  std::cout << "Welch's ANOVA: F = " << std::fixed << std::setprecision(4) << F << ", df = " << std::setprecision(0) << k - 1 << ", " << std::setprecision(2) << df2 << std::defaultfloat << std::setprecision(4) << ", p = " << f_p_upper(F, k - 1, df2) << "\n"; }`,
+      ps: R`$grp = [ordered]@{}; foreach ($row in {df}) { $v = ConvertTo-Number $row.({y}); $k = [string]$row.({g}); if ($null -eq $v -or $k -eq '') { continue }; if (-not $grp.Contains($k)) { $grp[$k] = [System.Collections.Generic.List[double]]::new() }; $grp[$k].Add($v) }
+function Get-Mean($v) { ($v | Measure-Object -Average).Average }
+function Get-Var($v) { $mu = Get-Mean $v; (($v | ForEach-Object { ($_ - $mu) * ($_ - $mu) } | Measure-Object -Sum).Sum) / ($v.Count - 1) }
+$kk = $grp.Count; $sw = 0; $swm = 0; $wts = @{}; $mus = @{}
+foreach ($k in $grp.Keys) { $mus[$k] = Get-Mean $grp[$k]; $wts[$k] = $grp[$k].Count / (Get-Var $grp[$k]); $sw += $wts[$k]; $swm += $wts[$k] * $mus[$k] }
+$mw = $swm / $sw; $aa = 0; $bb = 0; foreach ($k in $grp.Keys) { $aa += $wts[$k] * [math]::Pow($mus[$k] - $mw, 2); $bb += [math]::Pow(1 - $wts[$k] / $sw, 2) / ($grp[$k].Count - 1) }
+$f = ($aa / ($kk - 1)) / (1 + 2 * ($kk - 2) / ($kk * $kk - 1) * $bb); $df2 = ($kk * $kk - 1) / (3 * $bb)
+Write-Output ("Welch's ANOVA: F = {0:N4}, df = {1}, {2:N2}, p = {3:G4}" -f $f, ($kk - 1), $df2, (Get-FP $f ($kk - 1) $df2))` },
+    { psHelpers: ["num", "pdist"], cppNeeds: ["tests"], slots: { y: "col", g: "col" }, pyPkgs: ["statsmodels"] }),
   P("rm_anova", "Comparing groups", ["repeated(-| )measures anova (of|for|across) {cols}", "within(-| )subjects? anova (of|for) {cols}"], "Repeated measures ANOVA of q1, q2 and q3",
     { py: R`from statsmodels.stats.anova import AnovaRM
 d = {df}[{cols}].dropna().reset_index(drop=True)
@@ -417,8 +425,15 @@ cat(sprintf("eta squared = %.4f, omega squared = %.4f\n", ssb / sst, (ssb - (k -
   for (auto& [name, v] : g) for (double x : v) { grand += x; n += 1; } grand /= n;
   for (auto& [name, v] : g) { double m = 0; for (double x : v) m += x; m /= v.size(); ssb += v.size() * (m - grand) * (m - grand); for (double x : v) sst += (x - grand) * (x - grand); }
   double k = g.size(), ssw = sst - ssb;
-  std::cout << std::fixed << std::setprecision(4) << "eta squared = " << ssb / sst << ", omega squared = " << (ssb - (k - 1) * ssw / (n - k)) / (sst + ssw / (n - k)) << std::defaultfloat << "\n"; }` },
-    { cppNeeds: ["tests"], slots: { y: "col", g: "col" } }),
+  std::cout << std::fixed << std::setprecision(4) << "eta squared = " << ssb / sst << ", omega squared = " << (ssb - (k - 1) * ssw / (n - k)) / (sst + ssw / (n - k)) << std::defaultfloat << "\n"; }`,
+      ps: R`$grp = [ordered]@{}; foreach ($row in {df}) { $v = ConvertTo-Number $row.({y}); $k = [string]$row.({g}); if ($null -eq $v -or $k -eq '') { continue }; if (-not $grp.Contains($k)) { $grp[$k] = [System.Collections.Generic.List[double]]::new() }; $grp[$k].Add($v) }
+function Get-Mean($v) { ($v | Measure-Object -Average).Average }
+function Get-Var($v) { $mu = Get-Mean $v; (($v | ForEach-Object { ($_ - $mu) * ($_ - $mu) } | Measure-Object -Sum).Sum) / ($v.Count - 1) }
+$all = @($grp.Values | ForEach-Object { $_ }); $grand = Get-Mean $all; $ssb = 0; $sst = 0
+foreach ($k in $grp.Keys) { $mu = Get-Mean $grp[$k]; $ssb += $grp[$k].Count * ($mu - $grand) * ($mu - $grand) }; foreach ($x in $all) { $sst += ($x - $grand) * ($x - $grand) }
+$kk = $grp.Count; $nn = $all.Count; $ssw = $sst - $ssb
+Write-Output ("eta squared = {0:N4}, omega squared = {1:N4}" -f ($ssb / $sst), (($ssb - ($kk - 1) * $ssw / ($nn - $kk)) / ($sst + $ssw / ($nn - $kk))))` },
+    { psHelpers: ["num", "pdist"], cppNeeds: ["tests"], slots: { y: "col", g: "col" } }),
   P("reg_diag", "Models", ["(regression )?diagnostic plots (of|for) {y} on {xs}", "residual plots (of|for) {y} on {xs}", "check the regression of {y} on {xs}"], "Diagnostic plots of a on b and c",
     { py: R`import statsmodels.api as sm
 from scipy import stats

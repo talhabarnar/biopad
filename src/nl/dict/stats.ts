@@ -112,7 +112,8 @@ function Get-BetaI([double]$a, [double]$b, [double]$x) {
 }
 function Get-ChiSqP([double]$x, [double]$df) { return Get-GammaQ ($df / 2) ($x / 2) }
 function Get-FP([double]$f, [double]$d1, [double]$d2) { if ($f -le 0) { return 1.0 }; return Get-BetaI ($d2 / 2) ($d1 / 2) ($d2 / ($d2 + $d1 * $f)) }
-function Get-TP([double]$t, [double]$df) { return Get-BetaI ($df / 2) 0.5 ($df / ($df + $t * $t)) }`);
+function Get-TP([double]$t, [double]$df) { return Get-BetaI ($df / 2) 0.5 ($df / ($df + $t * $t)) }
+function Get-NormCdf([double]$z) { $q = 0.5 * (Get-GammaQ 0.5 ($z * $z / 2)); if ($z -lt 0) { return $q }; return 1 - $q }`);
 
 helper("r", "describe_cols", R`describe_cols <- function(d) {
   # n, mean, sd, min, max, skewness and kurtosis (sample-adjusted, like most statistics packages)
