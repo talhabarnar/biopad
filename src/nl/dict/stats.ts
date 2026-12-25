@@ -42,6 +42,21 @@ static void tukey_hsd(std::vector<std::pair<std::string, std::vector<double>>> g
         std::cout << std::left << std::setw(24) << (g[b].first + " - " + g[a].first) << std::right << std::setw(12) << d << std::setw(12); double pv = 1 - ptukey(q, k, df); if (pv < 1e-10) std::cout << "<1e-10"; else std::cout << pv; std::cout << "\n"; }
 }`);
 
+helper("cpp", "glm_ss", R`// residual sum of squares of y ~ X (X already holds the intercept column) by the normal equations
+static double rss_of(const Mat& X, const std::vector<double>& y) {
+    size_t n = X.size(), p = X[0].size(); Mat XtX(p, std::vector<double>(p, 0)); std::vector<double> Xty(p, 0);
+    for (size_t i = 0; i < n; ++i) for (size_t a = 0; a < p; ++a) { Xty[a] += X[i][a] * y[i]; for (size_t b = 0; b < p; ++b) XtX[a][b] += X[i][a] * X[i][b]; }
+    Mat inv = inverse(XtX); std::vector<double> beta(p, 0); for (size_t a = 0; a < p; ++a) for (size_t b = 0; b < p; ++b) beta[a] += inv[a][b] * Xty[b];
+    double r = 0; for (size_t i = 0; i < n; ++i) { double f = 0; for (size_t a = 0; a < p; ++a) f += X[i][a] * beta[a]; r += (y[i] - f) * (y[i] - f); } return r;
+}
+// dummy columns (treatment coding, first level dropped) of a text column
+static std::vector<std::vector<double>> dummies(const std::vector<std::string>& g) {
+    std::vector<std::string> lv = g; std::sort(lv.begin(), lv.end()); lv.erase(std::unique(lv.begin(), lv.end()), lv.end());
+    std::vector<std::vector<double>> out(g.size()); for (size_t i = 0; i < g.size(); ++i) for (size_t l = 1; l < lv.size(); ++l) out[i].push_back(g[i] == lv[l] ? 1.0 : 0.0); return out;
+}
+static Mat join_cols(const std::vector<std::vector<std::vector<double>>>& blocks, size_t n) { Mat X(n); for (size_t i = 0; i < n; ++i) { X[i].push_back(1.0); for (auto& b : blocks) X[i].insert(X[i].end(), b[i].begin(), b[i].end()); } return X; }
+static void ss_row(const std::string& name, double ss, double df, double mse, double dfe) { double F = ss / df / mse; std::cout << std::left << std::setw(22) << name << std::right << std::setw(6) << df << std::setw(14) << ss << std::setw(12) << F << std::setw(14) << f_p_upper(F, df, dfe) << "\n"; }`);
+
 helper("r", "describe_cols", R`describe_cols <- function(d) {
   # n, mean, sd, min, max, skewness and kurtosis (sample-adjusted, like most statistics packages)
   out <- t(sapply(d, function(x) {
@@ -339,15 +354,30 @@ print(pairwise_tukeyhsd(d[{y}], d[{g}].astype(str)))`, r: R`print(TukeyHSD(aov({
   P("anova2", "Comparing groups", ["two(-| )way anova (of|for) {y} by {a} and {b}", "factorial anova (of|for) {y} by {a} and {b}"], "Two-way ANOVA of yield by fertilizer and water",
     { py: R`model = smf.ols('{y:f} ~ C({a:f}) * C({b:f})', data={df}).fit()
 print(sm.stats.anova_lm(model, typ=1))  # sequential sums of squares, the same as R's summary(aov())`,
-      r: R`print(summary(aov({y:f} ~ factor({a:f}) * factor({b:f}), data = {df})))  # sequential sums of squares` },
-    { slots: { y: "col", a: "col", b: "col" }, pyImports: SM, pyPkgs: SMP }),
+      r: R`print(summary(aov({y:f} ~ factor({a:f}) * factor({b:f}), data = {df})))  # sequential sums of squares`,
+      cpp: R`{ auto y0 = {df}.num({y}); auto a0 = {df}.str({a}), b0 = {df}.str({b}); std::vector<double> y; std::vector<std::string> A, B;
+  for (size_t i = 0; i < y0.size(); ++i) if (!std::isnan(y0[i]) && !a0[i].empty() && !b0[i].empty()) { y.push_back(y0[i]); A.push_back(a0[i]); B.push_back(b0[i]); }
+  size_t n = y.size(); auto da = dummies(A), db = dummies(B); std::vector<std::vector<double>> dab(n); for (size_t i = 0; i < n; ++i) for (double u : da[i]) for (double v : db[i]) dab[i].push_back(u * v);
+  double m = v_mean(y), tss = 0; for (double v : y) tss += (v - m) * (v - m);
+  double r1 = rss_of(join_cols({da}, n), y), r2 = rss_of(join_cols({da, db}, n), y), r3 = rss_of(join_cols({da, db, dab}, n), y);
+  double dfa = da[0].size(), dfb = db[0].size(), dfab = dab[0].size(), dfe = n - 1 - dfa - dfb - dfab, mse = r3 / dfe;
+  std::cout << std::left << std::setw(22) << "term" << std::right << std::setw(6) << "df" << std::setw(14) << "sum sq" << std::setw(12) << "F" << std::setw(14) << "p" << "\n";
+  ss_row("{a:txt}", tss - r1, dfa, mse, dfe); ss_row("{b:txt}", r1 - r2, dfb, mse, dfe); ss_row("{a:txt}:{b:txt}", r2 - r3, dfab, mse, dfe);
+  std::cout << std::left << std::setw(22) << "residuals" << std::right << std::setw(6) << dfe << std::setw(14) << r3 << "\n(sequential sums of squares, like R's aov)\n"; }` },
+    { cppNeeds: ["mat", "tests"], cppHelpers: ["glm_ss"], slots: { y: "col", a: "col", b: "col" }, pyImports: SM, pyPkgs: SMP }),
   P("ancova", "Comparing groups", ["ancova (of|for) {y} by {g} (controlling for|adjusting for|with (the )?covariate) {c}", "analysis of covariance (of|for) {y} by {g} (controlling for|with covariate) {c}"], "ANCOVA of a by group controlling for b",
     { py: R`model = smf.ols('{y:f} ~ {c:f} + C({g:f})', data={df}).fit()
 print(sm.stats.anova_lm(model, typ=2))  # each term adjusted for the other
 print(model.params.round(4))`, r: R`model <- lm({y:f} ~ {c:f} + factor({g:f}), data = {df})
 print(drop1(model, test = "F"))  # each term adjusted for the other
-print(round(coef(model), 4))` },
-    { slots: { y: "col", g: "col", c: "col" }, pyImports: SM, pyPkgs: SMP }),
+print(round(coef(model), 4))`,
+      cpp: R`{ auto y0 = {df}.num({y}), c0 = {df}.num({c}); auto g0 = {df}.str({g}); std::vector<double> y; std::vector<std::vector<double>> cv; std::vector<std::string> G;
+  for (size_t i = 0; i < y0.size(); ++i) if (!std::isnan(y0[i]) && !std::isnan(c0[i]) && !g0[i].empty()) { y.push_back(y0[i]); cv.push_back({c0[i]}); G.push_back(g0[i]); }
+  size_t n = y.size(); auto dg = dummies(G); double full = rss_of(join_cols({cv, dg}, n), y), noG = rss_of(join_cols({cv}, n), y), noC = rss_of(join_cols({dg}, n), y);
+  double dfg = dg[0].size(), dfe = n - 2 - dfg, mse = full / dfe;
+  std::cout << std::left << std::setw(22) << "term" << std::right << std::setw(6) << "df" << std::setw(14) << "sum sq" << std::setw(12) << "F" << std::setw(14) << "p" << "\n";
+  ss_row("{c:txt}", noC - full, 1, mse, dfe); ss_row("{g:txt}", noG - full, dfg, mse, dfe); std::cout << std::left << std::setw(22) << "residuals" << std::right << std::setw(6) << dfe << std::setw(14) << full << "\n(each term adjusted for the other)\n"; }` },
+    { cppNeeds: ["mat", "tests"], cppHelpers: ["glm_ss"], slots: { y: "col", g: "col", c: "col" }, pyImports: SM, pyPkgs: SMP }),
   P("kruskal", "Comparing groups", ["kruskal(-| )wallis (test )?(of|for) {y} by {g}"], "Kruskal-Wallis test of a by group",
     { py: R`res = stats.kruskal(*[g[{y}].dropna() for _, g in {df}.groupby({g})])
 print("Kruskal-Wallis H =", round(res.statistic, 4), " p =", round(res.pvalue, 6))`, r: R`print(kruskal.test({y:f} ~ factor({g:f}), data = {df}))`,
