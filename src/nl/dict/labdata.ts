@@ -2,7 +2,7 @@
 import { Entry, helper } from "./core";
 
 const R = String.raw;
-const L = (id: string, patterns: string[], example: string, code: Pick<Entry, "py" | "r"> & Partial<Pick<Entry, "cpp">>, more: Partial<Entry> = {}): Entry => ({
+const L = (id: string, patterns: string[], example: string, code: Pick<Entry, "py" | "r"> & Partial<Pick<Entry, "cpp" | "ps">>, more: Partial<Entry> = {}): Entry => ({
   id, group: "Lab data analysis", patterns, example, out: "none", needsTable: true,
   why: "This analysis is available in Python and R. Switch the language in the panel.",
   pyImports: ["import pandas as pd", "import numpy as np"], pyPkgs: ["pandas", "numpy"], ...code, ...more,
@@ -61,8 +61,16 @@ print(round(s, 4)); cat("fold change = 2^-ddCt against the mean dCt of {c:txt}; 
   std::cout << std::left << std::setw(14) << "group" << std::right << std::setw(4) << "n" << std::setw(10) << "mean_dCt" << std::setw(9) << "sd_dCt" << std::setw(11) << "mean_ddCt" << std::setw(12) << "fold_change" << std::setw(10) << "fold_low" << std::setw(10) << "fold_high" << "\n" << std::fixed << std::setprecision(4);
   for (auto& [name, v] : dct) { double m = v_mean(v), sd = v.size() > 1 ? v_sd(v) : 0, dd = m - control;
     std::cout << std::left << std::setw(14) << name << std::right << std::setw(4) << v.size() << std::setw(10) << m << std::setw(9) << sd << std::setw(11) << dd << std::setw(12) << std::pow(2, -dd) << std::setw(10) << std::pow(2, -(dd + sd)) << std::setw(10) << std::pow(2, -(dd - sd)) << "\n"; }
-  std::cout << std::defaultfloat << "fold change = 2^-ddCt against the mean dCt of {c:txt}\n"; }` },
-    { cppNeeds: ["stats", "table"], cppHelpers: ["mapinc"], slots: { t: "col", r: "col", g: "col", c: "var" } }),
+  std::cout << std::defaultfloat << "fold change = 2^-ddCt against the mean dCt of {c:txt}\n"; }`,
+      ps: R`$groups = @{}
+foreach ($row in {df}) { $tv = ConvertTo-Number $row.({t}); $rv = ConvertTo-Number $row.({r}); if ($null -eq $tv -or $null -eq $rv) { continue }; $k = [string]$row.({g}); if (-not $groups.ContainsKey($k)) { $groups[$k] = [System.Collections.Generic.List[double]]::new() }; $groups[$k].Add($tv - $rv) }
+$control = ($groups['{c:txt}'] | Measure-Object -Average).Average
+Write-Output ("{0,-14}{1,4}{2,10}{3,9}{4,11}{5,12}" -f 'group', 'n', 'mean_dCt', 'sd_dCt', 'mean_ddCt', 'fold_change')
+foreach ($k in ($groups.Keys | Sort-Object)) { $v = $groups[$k]; $m = ($v | Measure-Object -Average).Average
+    $sd = if ($v.Count -gt 1) { [math]::Sqrt((($v | ForEach-Object { ($_ - $m) * ($_ - $m) } | Measure-Object -Sum).Sum) / ($v.Count - 1)) } else { 0 }
+    Write-Output ("{0,-14}{1,4}{2,10:N4}{3,9:N4}{4,11:N4}{5,12:N4}" -f $k, $v.Count, $m, $sd, ($m - $control), [math]::Pow(2, -($m - $control))) }
+Write-Output 'fold change = 2^-ddCt against the mean dCt of {c:txt}' ` },
+    { psHelpers: ["num"], cppNeeds: ["stats", "table"], cppHelpers: ["mapinc"], slots: { t: "col", r: "col", g: "col", c: "var" } }),
   L("pcr_eff", ["(pcr |amplification )?efficiency (from|of) {ct} (and|against|vs\\.?|by) {q}", "standard curve (of|for) {ct} (on|against|by) {q}"], "PCR efficiency from ct and conc",
     { py: R`d = {df}[[{ct}, {q}]].dropna()
 x = np.log10(d[{q}].astype(float)); y = d[{ct}].astype(float)
@@ -77,8 +85,14 @@ cat(sprintf("efficiency = %.2f%%  (90-110%% is usually acceptable)\n", 100 * (10
   double mx = 0, my = 0; for (size_t i = 0; i < x.size(); ++i) { mx += x[i]; my += y[i]; } mx /= x.size(); my /= y.size();
   double sxy = 0, sxx = 0, syy = 0; for (size_t i = 0; i < x.size(); ++i) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) * (x[i] - mx); syy += (y[i] - my) * (y[i] - my); }
   double slope = sxy / sxx; std::cout << std::fixed << std::setprecision(4) << "slope = " << slope << ", intercept = " << my - slope * mx << ", R^2 = " << sxy * sxy / (sxx * syy) << "\n"
-  << std::setprecision(2) << "efficiency = " << 100 * (std::pow(10, -1 / slope) - 1) << "%  (90-110% is usually acceptable)" << std::defaultfloat << "\n"; }` },
-    { slots: { ct: "col", q: "col" }, cppNeeds: ["table"] }),
+  << std::setprecision(2) << "efficiency = " << 100 * (std::pow(10, -1 / slope) - 1) << "%  (90-110% is usually acceptable)" << std::defaultfloat << "\n"; }`,
+      ps: R`$pts = @(foreach ($row in {df}) { $c = ConvertTo-Number $row.({ct}); $q = ConvertTo-Number $row.({q}); if ($null -ne $c -and $null -ne $q -and $q -gt 0) { ,@([math]::Log10($q), $c) } })
+$n = $pts.Count; $mx = ($pts | ForEach-Object { $_[0] } | Measure-Object -Average).Average; $my = ($pts | ForEach-Object { $_[1] } | Measure-Object -Average).Average
+$sxy = 0; $sxx = 0; $syy = 0; foreach ($p in $pts) { $sxy += ($p[0] - $mx) * ($p[1] - $my); $sxx += ($p[0] - $mx) * ($p[0] - $mx); $syy += ($p[1] - $my) * ($p[1] - $my) }
+$slope = $sxy / $sxx
+Write-Output ("slope = {0:N4}, intercept = {1:N4}, R^2 = {2:N4}" -f $slope, ($my - $slope * $mx), ($sxy * $sxy / ($sxx * $syy)))
+Write-Output ("efficiency = {0:N2}%  (90-110% is usually acceptable)" -f (100 * ([math]::Pow(10, -1 / $slope) - 1)))` },
+    { psHelpers: ["num"], slots: { ct: "col", q: "col" }, cppNeeds: ["table"] }),
   L("dose_response", ["dose(-| )response (curve|fit) (of|for) {y} (by|on|against|vs\\.?) {x}", "(ic50|ec50|4pl|four(-| )parameter logistic)( fit| curve)? (of|for) {y} (by|on|against|vs\\.?) {x}"], "Dose-response curve of response by dose",
     { py: R`from scipy.optimize import curve_fit
 import matplotlib.pyplot as plt
@@ -174,6 +188,10 @@ print("mean of {c:txt}:", round(ref, 4))
 print({df}.groupby({g})["{y:txt}_pct_of_{c:txt}"].agg(["mean", "std", "size"]).round(2).to_string())`,
       r: R`ref <- mean({df}[[{y}]][as.character({df}[[{g}]]) == "{c:txt}"], na.rm = TRUE); {df}[["{y:txt}_pct_of_{c:txt}"]] <- 100 * {df}[[{y}]] / ref
 cat("mean of {c:txt}:", round(ref, 4), "\n"); v <- {df}[["{y:txt}_pct_of_{c:txt}"]]; g <- {df}[[{g}]]
-print(round(data.frame(mean = tapply(v, g, mean, na.rm = TRUE), sd = tapply(v, g, sd, na.rm = TRUE), n = tapply(v, g, length)), 2))` },
-    { slots: { y: "col", g: "col", c: "var" } }),
+print(round(data.frame(mean = tapply(v, g, mean, na.rm = TRUE), sd = tapply(v, g, sd, na.rm = TRUE), n = tapply(v, g, length)), 2))`,
+      ps: R`$ref = (@({df} | Where-Object { [string]$_.({g}) -eq '{c:txt}' } | ForEach-Object { ConvertTo-Number $_.({y}) } | Where-Object { $null -ne $_ }) | Measure-Object -Average).Average
+foreach ($row in {df}) { $v = ConvertTo-Number $row.({y}); $row | Add-Member -NotePropertyName '{y:txt}_pct_of_{c:txt}' -NotePropertyValue $(if ($null -ne $v) { 100 * $v / $ref } else { $null }) -Force }
+Write-Output ("mean of {c:txt}: {0:N4}" -f $ref)
+{df} | Group-Object { $_.({g}) } | Sort-Object Name | ForEach-Object { $m = ($_.Group | ForEach-Object { $_.'{y:txt}_pct_of_{c:txt}' } | Where-Object { $null -ne $_ } | Measure-Object -Average); Write-Output ("{0,-12} mean {1,8:N2}  n {2}" -f $_.Name, $m.Average, $m.Count) }` },
+    { psHelpers: ["num"], slots: { y: "col", g: "col", c: "var" } }),
 ];
