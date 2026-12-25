@@ -231,6 +231,17 @@ function rStats(c: string, ctx: Ctx): R | null {
   if ((m = /^boxplot\(\s*(\w+)\s*~\s*(\w+)/.exec(c))) return { sentence: `Box plot of ${m[1]} by ${m[2]} with points` };
   if ((m = /^(?:print\()?fisher\.test\(\s*table\(\s*\w+\$(\w+)\s*,\s*\w+\$(\w+)/.exec(c))) return { sentence: `Fisher's exact test of ${m[1]} and ${m[2]}` };
   if ((m = /^(?:print\()?oneway\.test\(\s*(\w+)\s*~\s*(\w+)/.exec(c))) return { sentence: `Welch ANOVA of ${m[1]} by ${m[2]}` };
+  if (/^(?:\w+\s*<-\s*)?ggplot\(/.test(c)) {
+    const aes = /aes\(([^)]*)\)/.exec(c)?.[1] ?? ""; const arg = (k: string, pos: number) => new RegExp(String.raw`\b${k}\s*=\s*(\w+)`).exec(aes)?.[1] ?? (aes.split(",").map((x) => x.trim())[pos]?.match(/^\w+$/)?.[0]);
+    const x = arg("x", 0), y = arg("y", 1), col = arg("colou?r", 9) ?? arg("fill", 9);
+    if (/geom_boxplot/.test(c) && x && y) return { sentence: `Box plot of ${y} by ${x} with points` };
+    if (/geom_violin/.test(c) && x && y) return { sentence: `Violin plot of ${y} by ${x}` };
+    if (/geom_histogram/.test(c) && x) return { sentence: `Plot a histogram of ${x}` };
+    if (/geom_density/.test(c) && x) return col ? { sentence: `Density plot of ${x} by ${col}` } : { sentence: `Plot a histogram of ${x}` };
+    if (/geom_point/.test(c) && x && y) return col ? { sentence: `Scatter plot of ${y} against ${x} colored by ${col}` } : /geom_smooth\([^)]*lm/.test(c) ? { sentence: `Scatter plot of ${y} against ${x} with a regression line` } : { sentence: `Plot ${y} against ${x}` };
+    if (/geom_line/.test(c) && x && y) return { sentence: `Line plot of ${y} over ${x}` };
+  }
+  if (/^ggsave\(/.test(c)) return { skip: true, note: "Saves the plot (the sentence above already does)." };
   return null;
 }
 
@@ -582,7 +593,7 @@ export function stepsForTranslation(code: string, lang: SrcLang): { steps: strin
   const steps: string[] = []; let translated = 0, kept = 0;
   for (const l of lines) {
     if (l.sentence) { steps.push(l.sentence); translated++; }
-    else if (l.note && /^(Uses |Plot\/display|Plot device|PowerShell setting|Setup line|The program starts|Saves the plot|Prints the model)/.test(l.note)) continue;
+    else if (l.note && /^(Uses |Plot\/display|Plot device|PowerShell setting|Setup line|The program starts|Saves the plot|Prints the model|Saves the plot)/.test(l.note)) continue;
     else if (l.note && l.code.startsWith("#") || l.code.startsWith("//")) steps.push(`Note: ${l.code.replace(/^(#+|\/\/+)\s*/, "")}`);
     else { steps.push(`Note: not translated: ${l.code}`); kept++; }
   }

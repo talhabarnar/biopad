@@ -1,0 +1,7 @@
+library(ggplot2)
+df <- read.csv("big.csv")
+p <- ggplot(df, aes(x = group, y = a)) + geom_boxplot()
+ggsave("box.png", p)
+ggplot(df, aes(b, a, colour = group)) + geom_point()
+ggplot(df, aes(x = gc)) + geom_histogram(bins = 30)
+ggplot(df, aes(x = b, y = a)) + geom_point() + geom_smooth(method = "lm")
