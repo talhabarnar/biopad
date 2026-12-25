@@ -199,7 +199,12 @@ print(table({df}[["{y:txt}_group"]]))`,
   std::vector<double> br; for (int k = 0; k <= {k}; ++k) br.push_back(q((double)k / {k})); br.erase(std::unique(br.begin(), br.end()), br.end());
   {df}.cols.push_back("{y:txt}_group"); std::map<int, int> count;
   for (size_t i = 0; i < x.size(); ++i) { std::string g; if (!std::isnan(x[i])) { int b = 1; while (b < (int)br.size() - 1 && x[i] > br[b]) ++b; g = std::to_string(b); count[b]++; } {df}.rows[i].push_back(g); }
-  for (auto& [b, n] : count) std::cout << b << "\t" << n << "\n"; }` }, { cppNeeds: ["table"], cppHelpers: ["mapinc"], slots: { y: "col", k: "int" } }),
+  for (auto& [b, n] : count) std::cout << b << "\t" << n << "\n"; }`,
+      ps: R`$vals = @({df} | ForEach-Object { ConvertTo-Number $_.({y}) } | Where-Object { $null -ne $_ } | Sort-Object)
+function Get-Q7($v, $p) { $h = ($v.Count - 1) * $p; $lo = [math]::Floor($h); $hi = [math]::Ceiling($h); return $v[$lo] + ($h - $lo) * ($v[$hi] - $v[$lo]) }
+$br = @(0..{k} | ForEach-Object { Get-Q7 $vals ($_ / {k}) } | Select-Object -Unique)
+foreach ($row in {df}) { $v = ConvertTo-Number $row.({y}); $grpNo = $null; if ($null -ne $v) { $grpNo = 1; while ($grpNo -lt $br.Count - 1 -and $v -gt $br[$grpNo]) { $grpNo++ } }; $row | Add-Member -NotePropertyName '{y:txt}_group' -NotePropertyValue $grpNo -Force }
+{df} | Group-Object '{y:txt}_group' | Sort-Object Name | ForEach-Object { Write-Output "$($_.Name)$([char]9)$($_.Count)" }` }, { psHelpers: ["num"], cppNeeds: ["table"], cppHelpers: ["mapinc"], slots: { y: "col", k: "int" } }),
   P("rank", "Preparing data", ["rank {y}", "(add|compute) ranks (of|for) {y}"], "Rank reads",
     { py: R`{df}["{y:txt}_rank"] = {df}[{y}].rank()
 print({df}[[{y}, "{y:txt}_rank"]].head())`, r: R`{df}[["{y:txt}_rank"]] <- rank({df}[[{y}]], na.last = "keep")
@@ -435,7 +440,7 @@ function Get-Mean($v) { ($v | Measure-Object -Average).Average }
 function Get-Var($v) { $mu = Get-Mean $v; (($v | ForEach-Object { ($_ - $mu) * ($_ - $mu) } | Measure-Object -Sum).Sum) / ($v.Count - 1) }
 $all = @($grp.Values | ForEach-Object { $_ }); $grand = Get-Mean $all; $ssb = 0; $ssw = 0
 foreach ($k in ($grp.Keys | Sort-Object)) { $v = $grp[$k]; $mu = Get-Mean $v; $ssb += $v.Count * ($mu - $grand) * ($mu - $grand); foreach ($x in $v) { $ssw += ($x - $mu) * ($x - $mu) }; Write-Output ("{0}  n = {1}  mean = {2:G6}" -f $k, $v.Count, $mu) }
-$kk = $grp.Count; $nn = $all.Count; $f = ($ssb / ($kk - 1)) / ($ssw / ($nn - $kk))
+if ($grp.Count -lt 2) { throw "ANOVA needs at least 2 groups with numbers" }; $kk = $grp.Count; $nn = $all.Count; $f = ($ssb / ($kk - 1)) / ($ssw / ($nn - $kk))
 Write-Output ("one-way ANOVA: F = {0:G6}  df = {1}, {2}  p = {3:G6}  eta squared = {4:G4}" -f $f, ($kk - 1), ($nn - $kk), (Get-FP $f ($kk - 1) ($nn - $kk)), ($ssb / ($ssb + $ssw)))
 Write-Output '(switch to Python, R or C++ for the Tukey post hoc tests)' ` },
     { psHelpers: ["num", "pdist"], cppNeeds: ["tests"], cppHelpers: ["tukey"], slots: { y: "col", g: "col" }, pyImports: SM, pyPkgs: SMP }),
