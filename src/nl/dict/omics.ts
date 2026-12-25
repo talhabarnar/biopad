@@ -292,6 +292,26 @@ cat(sprintf("PERMANOVA on Bray-Curtis by {g:txt}: pseudo-F = %.4f, R^2 = %.4f, p
     { slots: { g: "var", design: "path", k: "int" }, defaults: { k: "999" } }),
 );
 
+OMICS.push(
+  O("var_heatmap", ["(clustered )?heatmap of the {n} most variable (genes|rows|features|taxa)", "heatmap of the top {n} (genes|rows|features)( by variance)?"], "Heatmap of the 30 most variable genes",
+    { py: R`import seaborn as sns
+import matplotlib.pyplot as plt
+m = numeric_matrix({df})
+logged = m.values.min() >= 0 and m.values.max() > 50
+m = np.log2(m + 1) if logged else m
+top = m.loc[m.var(axis=1).sort_values(ascending=False).index[:{n}]]
+z = top.sub(top.mean(axis=1), axis=0).div(top.std(axis=1).replace(0, 1), axis=0)
+g = sns.clustermap(z, cmap="RdBu_r", center=0, figsize=(7, max(4, 0.2 * len(z) + 2)), yticklabels=len(z) <= 60)
+g.savefig("variable_heatmap.png", dpi=150); plt.close()
+print("rows scaled to z-scores" + (" after log2(x + 1)" if logged else "") + "; saved variable_heatmap.png")`,
+      r: R`library(pheatmap)
+m <- numeric_matrix({df}); if (min(m) >= 0 && max(m) > 50) m <- log2(m + 1)
+top <- m[order(apply(m, 1, var), decreasing = TRUE)[seq_len(min({n}, nrow(m)))], , drop = FALSE]
+pheatmap(top, scale = "row", color = colorRampPalette(c("steelblue", "white", "firebrick"))(100), show_rownames = nrow(top) <= 60, filename = "variable_heatmap.png", width = 7, height = max(4, 0.2 * nrow(top) + 2))
+cat("rows scaled to z-scores; saved variable_heatmap.png\n")` },
+    { slots: { n: "int" }, pyImports: ["import numpy as np", "import pandas as pd"], pyPkgs: ["numpy", "pandas", "seaborn", "matplotlib"], rPkgs: ["pheatmap"] }),
+);
+
 // ---------------------------------------------------------------- results tables and gene sets
 const D = (id: string, patterns: string[], example: string, code: Pick<Entry, "py" | "r">, more: Partial<Entry> = {}): Entry =>
   ({ id, group: "Genes & multiple testing", patterns, example, out: "none", needsTable: true, why: WHY, pyImports: ["import numpy as np", "import pandas as pd"], pyPkgs: ["numpy", "pandas"], ...code, ...more });
