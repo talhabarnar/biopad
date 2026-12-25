@@ -357,7 +357,7 @@ genes = genes[genes["type"].isin(["gene"])] if (genes["type"] == "gene").any() e
 name = None
 for key in ("Name", "gene_name", "gene_id", "ID"):          # the first of these the file has
     found = genes["attributes"].str.extract(r'(?:^|;)\s*' + key + r'[= ]"?([^";]+)', expand=False)
-    name = found if name is None else name.fillna(found)
+    name = found if name is None else name.where(name.notna(), found)
 genes = genes.assign(name=name.fillna(genes["start"].astype(str)))
 start, end = row_span({df})
 chrom = {df}[chrom_column({df})].astype(str).values
@@ -375,4 +375,40 @@ sp <- row_span({df}); chrom <- as.character({df}[[chrom_column({df})]])
 {df}$gene <- vapply(seq_along(chrom), function(i) { g <- genes[as.character(genes$seqid) == chrom[i] & genes$start - 1 < sp$end[i] & genes$end > sp$start[i], ]; paste(g$name, collapse = ",") }, "")
 cat(sum({df}$gene != ""), "of", nrow({df}), "rows overlap a gene\n"); print(head(sort(table(unlist(strsplit({df}$gene[{df}$gene != ""], ","))), decreasing = TRUE), 15))` },
     { slots: { gff: "path" }, pyHelpers: ["gcols", "read_gff"], rHelpers: ["gcols", "read_gff"], pyImports: ["import pandas as pd", "import gzip"] }),
+  G("nearest_gene", ["(nearest|closest) genes? (to|for) (each|every|the) (peaks?|intervals?|variants?|rows?) (from|in|using) {gff}", "distance (of|from) (each|every|the) (peaks?|intervals?|variants?) to the (nearest|closest) (gene|tss) (from|in|using) {gff}"], "Nearest gene to each peak from \"genes.gff3\"",
+    { py: R`genes = read_gff({gff})
+genes = genes[genes["type"] == "gene"] if (genes["type"] == "gene").any() else genes
+name = None
+for key in ("Name", "gene_name", "gene_id", "ID"):          # the first of these the file has
+    found = genes["attributes"].str.extract(r'(?:^|;)\s*' + key + r'[= ]"?([^";]+)', expand=False)
+    name = found if name is None else name.where(name.notna(), found)
+genes = genes.assign(name=name.fillna(genes["start"].astype(str)))
+genes = genes.assign(tss=np.where(genes["strand"] == "-", genes["end"], genes["start"]))
+start, end = row_span({df})
+mid = ((start + end) // 2).values
+chrom = {df}[chrom_column({df})].astype(str).values
+near, dist = [], []
+for c, m in zip(chrom, mid):
+    g = genes[genes["seqid"].astype(str) == c]
+    if g.empty:
+        near.append(""); dist.append(np.nan); continue
+    d = m - g["tss"].values
+    k = int(np.argmin(np.abs(d)))
+    sign = -1 if g["strand"].values[k] == "-" else 1
+    near.append(g["name"].values[k]); dist.append(int(sign * d[k]))
+{df} = {df}.assign(nearest_gene=near, distance_to_tss=dist)
+print({df}[[chrom_column({df}), "nearest_gene", "distance_to_tss"]].head(15).to_string(index=False))
+within = ({df}["distance_to_tss"].abs() <= 1000).sum()
+print(within, "of", len({df}), "rows lie within 1 kb of a TSS (negative = upstream)")`,
+      r: R`genes <- read_gff({gff}); if (any(genes$type == "gene")) genes <- genes[genes$type == "gene", ]
+genes$name <- NA_character_
+for (key in c("Name", "gene_name", "gene_id", "ID")) { m <- regmatches(genes$attributes, regexec(paste0('(^|;)\\s*', key, '[= ]"?([^";]+)'), genes$attributes)); v <- vapply(m, function(x) if (length(x)) x[3] else NA_character_, ""); genes$name <- ifelse(is.na(genes$name), v, genes$name) }
+genes$tss <- ifelse(genes$strand == "-", genes$end, genes$start)
+sp <- row_span({df}); mid <- (sp$start + sp$end) %/% 2; chrom <- as.character({df}[[chrom_column({df})]])
+res <- lapply(seq_along(chrom), function(i) { g <- genes[as.character(genes$seqid) == chrom[i], ]; if (!nrow(g)) return(list("", NA))
+  d <- mid[i] - g$tss; k <- which.min(abs(d)); list(g$name[k], if (g$strand[k] == "-") -d[k] else d[k]) })
+{df}$nearest_gene <- vapply(res, function(x) x[[1]], ""); {df}$distance_to_tss <- vapply(res, function(x) as.numeric(x[[2]]), 0)
+print(head({df}[c(chrom_column({df}), "nearest_gene", "distance_to_tss")], 15), row.names = FALSE)
+cat(sum(abs({df}$distance_to_tss) <= 1000, na.rm = TRUE), "of", nrow({df}), "rows lie within 1 kb of a TSS (negative = upstream)\n")` },
+    { slots: { gff: "path" }, pyHelpers: ["gcols", "read_gff"], rHelpers: ["gcols", "read_gff"], pyImports: ["import pandas as pd", "import numpy as np", "import gzip"] }),
 ];
