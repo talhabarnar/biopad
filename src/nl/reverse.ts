@@ -6,7 +6,7 @@ import { tryParse, pretty, Expr, vars } from "./expr";
 export type SrcLang = "python" | "r" | "powershell" | "cpp";
 export interface Line { sentence?: string; note?: string; code: string; depth: number }
 interface Stmt { code: string; body?: Stmt[]; orelse?: Stmt[]; line: number }
-interface Ctx { lang: SrcLang; table: string | null; lists: Set<string>; funcs: Set<string> }
+interface Ctx { lang: SrcLang; table: string | null; lists: Set<string>; funcs: Set<string>; seqs?: string }
 
 // ---------------------------------------------------------------- statement trees
 function pyTree(src: string): Stmt[] {
@@ -170,6 +170,29 @@ function pyListIdiom(c: string, ctx: Ctx): R | null {
   return null;
 }
 
+// ---------------------------------------------------------------- sequence libraries (Biopython, Biostrings)
+function bioPython(c: string, ctx: Ctx): R | null {
+  let m = /^(\w+)\s*=\s*list\(\s*SeqIO\.parse\(\s*(["'])([^"']+)\2\s*,\s*(["'])(fasta|fastq)\4\s*\)\s*\)$/.exec(c);
+  if (m) { ctx.table = m[1]; ctx.seqs = m[1]; return { sentence: `Read ${q(m[3])}` }; }
+  m = /^SeqIO\.write\(\s*(\w+)\s*,\s*(["'])([^"']+)\2/.exec(c); if (m) return { sentence: `Save the result to ${q(m[3])}` };
+  m = /^(\w+)\s*=\s*\[\s*(\w+)\s+for\s+(\w+)\s+in\s+\1\s+if\s+len\(\s*\3\.seq\s*\)\s*(>=|>|<=|<)\s*(\d+)\s*\]$/.exec(c);
+  if (m && m[2] === m[3]) return { sentence: `Keep sequences ${m[4].startsWith(">") ? "longer" : "shorter"} than ${m[4].endsWith("=") ? (+m[5] + (m[4] === ">=" ? -1 : 1)) : m[5]}` };
+  if (/\.reverse_complement\(\)/.test(c) && /\bfor\b/.test(c)) return { sentence: "Reverse complement each sequence" };
+  if (/\bgc_fraction\(|\bGC\(/.test(c) && /\bfor\b/.test(c)) return { sentence: "Calculate the GC content of each sequence" };
+  if (/\.seq\.translate\(/.test(c) && /\bfor\b/.test(c)) return { sentence: "Translate each sequence" };
+  return null;
+}
+function bioconductor(c: string, ctx: Ctx): R | null {
+  let m = /^(\w+)\s*<-\s*(?:Biostrings::)?read(?:DNA|RNA|AA)StringSet\(\s*(["'])([^"']+)\2/.exec(c); if (m) { ctx.table = m[1]; ctx.seqs = m[1]; return { sentence: `Read ${q(m[3])}` }; }
+  m = /^(\w+)\s*<-\s*(?:Biostrings::)?readFastq\(|^(\w+)\s*<-\s*(?:ShortRead::)?readFastq\(\s*(["'])([^"']+)\3/.exec(c); if (m && m[4]) { ctx.seqs = m[2]; return { sentence: `Read ${q(m[4])}` }; }
+  m = /^(?:Biostrings::)?writeXStringSet\(\s*\w+\s*,\s*(?:filepath\s*=\s*)?(["'])([^"']+)\1/.exec(c); if (m) return { sentence: `Save the result to ${q(m[2])}` };
+  m = /^(\w+)\s*<-\s*(?:Biostrings::)?reverseComplement\(\s*\1\s*\)$/.exec(c); if (m) return { sentence: "Reverse complement each sequence" };
+  m = /letterFrequency\(\s*\w+\s*,\s*(["'])(GC|CG)\1/.exec(c); if (m) return { sentence: "Calculate the GC content of each sequence" };
+  m = /^(\w+)\s*<-\s*(?:Biostrings::)?translate\(\s*\w+\s*\)$/.exec(c); if (m) return { sentence: "Translate each sequence" };
+  m = /^(\w+)\s*<-\s*\1\[\s*(?:Biostrings::)?width\(\s*\1\s*\)\s*(>|>=|<|<=)\s*(\d+)\s*\]$/.exec(c); if (m) return { sentence: `Keep sequences ${m[2].startsWith(">") ? "longer" : "shorter"} than ${m[2] === ">=" ? +m[3] - 1 : m[2] === "<=" ? +m[3] + 1 : m[3]}` };
+  return null;
+}
+
 // ---------------------------------------------------------------- table idioms (pandas, dplyr, base R)
 const unq = (x: string) => x.trim().replace(/^["'`]|["'`]$/g, "");
 const splitArgs = (s: string): string[] => { const out: string[] = []; let d = 0, cur = "", qch = ""; for (const ch of s) { if (qch) { cur += ch; if (ch === qch) qch = ""; continue; } if (ch === '"' || ch === "'") { qch = ch; cur += ch; continue; } if ("([{".includes(ch)) d++; if (")]}".includes(ch)) d--; if (ch === "," && d === 0) { out.push(cur.trim()); cur = ""; } else cur += ch; } if (cur.trim()) out.push(cur.trim()); return out; };
@@ -272,6 +295,7 @@ function stmt(st: Stmt, ctx: Ctx): R {
     m = /\[(["'])([^"']+)\1\]\.value_counts\(\)/.exec(c); if (m) return { sentence: `Frequencies of ${m[2]}` };
     m = /\.groupby\(\s*(["'])([^"']+)\1\s*\)\.size\(\)/.exec(c); if (m) return { sentence: `Count rows by ${m[2]}` };
     { const r = pandasIdiom(c); if (r) return r; }
+    { const r = bioPython(c, ctx); if (r) return r; }
     { const r = pyListIdiom(c, ctx); if (r) return r; }
     m = /\.groupby\(\s*(["'])([^"']+)\1\s*\)\[\s*\[?(.+?)\]?\s*\]\.mean\(\)/.exec(c); if (m) return { sentence: `Means of ${cols(m[3].split(",").map((x) => x.trim().replace(/["']/g, "")))} by ${m[2]}` };
     m = /\[(["'])([^"']+)\1\]\.(mean|median|sum|max|min|std|var)\(\)/.exec(c);
@@ -304,7 +328,7 @@ function stmt(st: Stmt, ctx: Ctx): R {
   }
   if (L === "r") {
     if (/^(library|require|suppressMessages|set\.seed)\(/.test(c)) { const s = /^set\.seed\((\d+)\)/.exec(c); return s ? { sentence: `Set the seed to ${s[1]}` } : { note: `Uses the ${c.replace(/^\w+\(([^)]*)\).*/, "$1")} package.`, skip: true }; }
-    { const r = dplyrPipeline(c) ?? rIdiom(c) ?? rListIdiom(c, ctx); if (r) return r; }
+    { const r = dplyrPipeline(c) ?? rIdiom(c) ?? rListIdiom(c, ctx) ?? bioconductor(c, ctx); if (r) return r; }
     m = /^(\w+)\s*<-\s*\1\[\s*\1\$(\w+)\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*,\s*\]$/.exec(c) || /^(\w+)\s*<-\s*subset\(\s*\1\s*,\s*(\w+)\s*(>=|<=|==|!=|>|<)\s*(.+?)\)$/.exec(c);
     if (m) return { sentence: `Keep rows where ${m[2]} ${m[3] === "==" ? "is" : m[3]} ${strArg(m[4]) ?? m[4]}` };
     m = /^(\w+)\s*<-\s*\1\[order\(\s*(-)?\s*\1\$(\w+)(\s*,\s*decreasing\s*=\s*TRUE)?\)\s*,\s*\]$/.exec(c); if (m) return { sentence: `Sort by ${m[3]}${m[2] || m[4] ? " descending" : ""}` };
