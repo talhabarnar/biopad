@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.15.0
-- **More C++**: quantile groups, partial correlation, VIF, full t-test and ANOVA reports, Tukey HSD (its own studentized range distribution, matching R), two-way ANOVA, ANCOVA, standardized regression, Poisson regression (IRLS), principal component analysis (Jacobi eigen decomposition), Ward hierarchical clustering, Kaplan-Meier by group with the log-rank test, Cox regression (Efron ties, matching R exactly).
+- **More C++**: quantile groups, partial correlation, VIF, full t-test and ANOVA reports, Tukey HSD (its own studentized range distribution, matching R), two-way ANOVA, ANCOVA, standardized regression, Poisson regression (IRLS), principal component analysis (Jacobi eigen decomposition), Ward hierarchical clustering, Kaplan-Meier by group with the log-rank test, Cox regression (Efron ties, matching R exactly), p-value adjustment, hypergeometric test.
 
 ## 0.14.0
 - **More C++**: cleaning sentences, missing-row and column handling, ranks, z-scores, Kruskal-Wallis, Friedman, goodness of fit, binomial test, Cronbach's alpha, Levene's test, McNemar, Fisher's exact (2x2), Kaplan-Meier, computed columns.

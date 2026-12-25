@@ -4,7 +4,7 @@
 import { Entry } from "./core";
 
 const R = String.raw;
-const M = (id: string, group: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r">, more: Partial<Entry> = {}): Entry => ({
+const M = (id: string, group: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r"> & Partial<Pick<Entry, "cpp">>, more: Partial<Entry> = {}): Entry => ({
   id, group, patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", needsTable: true,
   why: "This is available in Python and R. Switch the language in the panel.", ...code, ...more,
   pyImports: ["import pandas as pd", ...(more.pyImports ?? [])], pyPkgs: ["pandas", ...(more.pyPkgs ?? [])],
@@ -217,6 +217,13 @@ print({df}[[{p}, "{p:txt}_adj"]].sort_values("{p:txt}_adj").head(10))`; },
       r: (s) => { const m = meth(s); return R`{df}[["{p:txt}_adj"]] <- p.adjust({df}[[{p}]], method = "${m.r}")
 cat(sum({df}[["{p:txt}_adj"]] < 0.05, na.rm = TRUE), "of", sum(!is.na({df}[[{p}]])), "below 0.05 after ${m.name} correction\n")
 print(head({df}[order({df}[["{p:txt}_adj"]]), c({p}, "{p:txt}_adj")], 10))`; },
+      cpp: (s) => { const m = meth(s); return R`{ auto p = {df}.num({p}); std::vector<size_t> ok; for (size_t i = 0; i < p.size(); ++i) if (!std::isnan(p[i])) ok.push_back(i); size_t m = ok.size(); std::vector<double> adj(p.size(), NAN);
+  std::vector<size_t> o = ok; std::sort(o.begin(), o.end(), [&](size_t a, size_t b) { return p[a] < p[b]; }); std::string how = "${m.r}";
+  if (how == "bonferroni") for (size_t i : ok) adj[i] = std::min(1.0, p[i] * m);
+  else if (how == "holm") { double run = 0; for (size_t r = 0; r < m; ++r) { run = std::max(run, std::min(1.0, (m - r) * p[o[r]])); adj[o[r]] = run; } }
+  else { double run = 1; for (size_t r = m; r-- > 0;) { run = std::min(run, std::min(1.0, p[o[r]] * m / (r + 1))); adj[o[r]] = run; } }
+  {df}.cols.push_back("{p:txt}_adj"); size_t below = 0; for (size_t i = 0; i < p.size(); ++i) { std::ostringstream os; if (!std::isnan(adj[i])) { os << std::setprecision(8) << adj[i]; below += adj[i] < 0.05; } {df}.rows[i].push_back(os.str()); }
+  std::cout << below << " of " << m << " below 0.05 after ${m.name} correction\n"; }`; },
     } }),
   M("hypergeom", "Genes & multiple testing", ["hypergeometric test with {k} (genes )?in common,? {n} (genes )?in the (set|pathway),? {m} (genes )?in (my|the) list,? (and|out of) {N} (genes )?(in total|total)", "enrichment of {k} overlapping genes with a set of {n}, a list of {m} and {N} genes in total"], "Hypergeometric test with 12 genes in common, 150 in the set, 300 in my list and 20000 in total",
     { py: R`k, n, m, N = {k}, {n}, {m}, {N}
@@ -224,7 +231,10 @@ p = stats.hypergeom.sf(k - 1, N, n, m)
 print("expected overlap:", round(n * m / N, 2), " observed:", k, " fold enrichment:", round(k / (n * m / N), 2), " p =", p)`,
       r: R`k <- {k}; n <- {n}; m <- {m}; N <- {N}
 p <- phyper(k - 1, n, N - n, m, lower.tail = FALSE)
-cat("expected overlap:", round(n * m / N, 2), " observed:", k, " fold enrichment:", round(k / (n * m / N), 2), " p =", p, "\n")` },
+cat("expected overlap:", round(n * m / N, 2), " observed:", k, " fold enrichment:", round(k / (n * m / N), 2), " p =", p, "\n")`,
+      cpp: R`{ int k = {k}, n = {n}, m = {m}, N = {N}; auto lc = [](double a, double b) { return std::lgamma(a + 1) - std::lgamma(b + 1) - std::lgamma(a - b + 1); }; double p = 0;
+  for (int x = k; x <= std::min(n, m); ++x) p += std::exp(lc(n, x) + lc(N - n, m - x) - lc(N, m));
+  std::cout << "expected overlap: " << (double)n * m / N << "  observed: " << k << "  fold enrichment: " << k / ((double)n * m / N) << "  p = " << p << "\n"; }` },
     { slots: { k: "int", n: "int", m: "int", N: "int" }, needsTable: false, pyImports: ["from scipy import stats"], pyPkgs: ["scipy"] }),
   M("deseq", "Genes & multiple testing", ["differential expression (of|for|from) {counts} with (the )?(groups|conditions|samples) (from|in) {design} (column|by|using) {g}"], "Differential expression of \"counts.csv\" with groups from \"design.csv\" column condition",
     { py: R`from pydeseq2.dds import DeseqDataSet
