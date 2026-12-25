@@ -690,8 +690,21 @@ tree <- hclust(dist(scale({df}[rows, cols])), method = "ward.D2")
 {df}$cluster <- NA; {df}$cluster[rows] <- cutree(tree, {k})
 print(table({df}$cluster))
 png("dendrogram.png", width = 1800, height = 800, res = 200); plot(tree, labels = FALSE, main = ""); invisible(dev.off())
-cat("Saved plot to dendrogram.png\n")` },
-    { slots: { cols: "cols", k: "int" }, pyImports: PLT, pyPkgs: ["scipy", ...PLTP] }),
+cat("Saved plot to dendrogram.png\n")`,
+      cpp: R`{ std::vector<std::string> names = {cols}; std::vector<std::vector<double>> c; for (auto& nm : names) c.push_back({df}.num(nm));
+  std::vector<size_t> idx; std::vector<std::vector<double>> pts; for (size_t i = 0; i < c[0].size(); ++i) { std::vector<double> r; bool ok = true; for (auto& v : c) { if (std::isnan(v[i])) ok = false; r.push_back(v[i]); } if (ok) { idx.push_back(i); pts.push_back(r); } }
+  size_t n = pts.size(), k = names.size(); for (size_t j = 0; j < k; ++j) { std::vector<double> col; for (auto& p : pts) col.push_back(p[j]); double m = v_mean(col), sd = v_sd(col); for (auto& p : pts) p[j] = (p[j] - m) / sd; }
+  // Ward linkage with the Lance-Williams update on squared distances
+  std::vector<std::vector<double>> D(n, std::vector<double>(n, 0)); for (size_t a = 0; a < n; ++a) for (size_t b = 0; b < n; ++b) { double s = 0; for (size_t j = 0; j < k; ++j) s += std::pow(pts[a][j] - pts[b][j], 2); D[a][b] = s; }
+  std::vector<int> size(n, 1), alive(n, 1), label(n); for (size_t i = 0; i < n; ++i) label[i] = (int)i;
+  for (size_t clusters = n; clusters > (size_t){k}; --clusters) { double best = INFINITY; size_t A = 0, B = 0;
+    for (size_t a = 0; a < n; ++a) if (alive[a]) for (size_t b = a + 1; b < n; ++b) if (alive[b] && D[a][b] < best) { best = D[a][b]; A = a; B = b; }
+    for (size_t x = 0; x < n; ++x) if (alive[x] && x != A && x != B) { double na = size[A], nb = size[B], nx = size[x]; D[A][x] = D[x][A] = ((na + nx) * D[A][x] + (nb + nx) * D[B][x] - nx * D[A][B]) / (na + nb + nx); }
+    size[A] += size[B]; alive[B] = 0; for (auto& l : label) if (l == (int)B) l = (int)A; }
+  std::map<int, int> number; std::vector<int> cl(n); for (size_t i = 0; i < n; ++i) { if (!number.count(label[i])) { int nn = (int)number.size() + 1; number[label[i]] = nn; } cl[i] = number[label[i]]; }
+  {df}.cols.push_back("cluster"); for (auto& r : {df}.rows) r.push_back(""); for (size_t i = 0; i < n; ++i) {df}.rows[idx[i]].back() = std::to_string(cl[i]);
+  std::map<int, int> sizes; for (int x : cl) sizes[x]++; for (auto& [cnum, nn] : sizes) std::cout << "cluster " << cnum << ": " << nn << " rows\n"; std::cout << "(Ward linkage on z-scores; C++ prints the clusters, Python or R also draw the dendrogram)\n"; }` },
+    { cppNeeds: ["table", "stats"], cppHelpers: ["mapinc"], slots: { cols: "cols", k: "int" }, pyImports: PLT, pyPkgs: ["scipy", ...PLTP] }),
   P("lda", "Scales & dimensions", ["(linear )?discriminant analysis (of|for) {g} (from|using|with|on) {cols}"], "Discriminant analysis of species from sepal_length, sepal_width and petal_length",
     { py: R`from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 d = {df}[[{g}] + {cols}].dropna()
