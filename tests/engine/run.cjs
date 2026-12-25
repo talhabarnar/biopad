@@ -49,7 +49,7 @@ for (const e of SEQUENCES) cases.push({ name: "dict_" + e.id, text: (e.needsSeqs
 const GFILE = { per_strand: "genes.gff3", by_type: "genes.gff3", keep_type: "genes.gff3", gff_attr: "genes.gff3", to_bed: "genes.gff3", interval_len: "regions.bed", merge_iv: "regions.bed", flagstat: "reads.sam", mapped_only: "reads.sam", primary_only: "reads.sam", mapq_min: "reads.sam", mapq_dist: "reads.sam", insert_size: "reads.sam", coverage: "reads.sam" };
 for (const e of GENOMICS) cases.push({ name: "dict_" + e.id, text: `Read "${GFILE[e.id] || "variants.vcf"}"\n` + e.example, id: e.id });
 const OFILE = { tsne_plot: "big.csv", umap_plot: "big.csv", sig_genes: "de.csv", ma_plot: "de.csv", ora: "de.csv", limma: "" };
-const LFILE = { ddct: "qpcr.csv", pcr_eff: "stdcurve.csv", dose_response: "dose.csv" };
+const LFILE = { ddct: "qpcr.csv", pcr_eff: "stdcurve.csv", dose_response: "dose.csv", std_curve: "elisa.csv", growth_rate: "growth.csv", mm_fit: "mm.csv", pct_control: "big.csv" };
 for (const e of LABDATA) cases.push({ name: "dict_" + e.id, text: `Read "${LFILE[e.id]}"\n` + e.example, id: e.id });
 for (const e of CLEAN) cases.push({ name: "dict_" + e.id, text: 'Read "clean.csv"\n' + e.example, id: e.id });
 for (const e of OMICS) cases.push({ name: "dict_" + e.id, text: (OFILE[e.id] === "" ? "" : `Read "${OFILE[e.id] || "counts.csv"}"\n`) + (e.id === "ora" ? "Keep the significant genes with padj below 0.05\n" : "") + e.example, id: e.id });

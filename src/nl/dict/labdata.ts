@@ -70,4 +70,57 @@ png("dose_response.png", width = 975, height = 675, res = 150); plot(xv, yv, log
 lines(grid, b[["bottom"]] + (b[["top"]] - b[["bottom"]]) / (1 + (grid / b[["ec50"]])^b[["hill"]])); abline(v = b[["ec50"]], lty = 2, col = "grey"); invisible(dev.off())
 cat("Saved plot to dose_response.png\n")` },
     { slots: { y: "col", x: "col" }, pyPkgs: ["pandas", "numpy", "scipy", "matplotlib"] }),
+  L("std_curve", ["(fit a |use a )?standard curve (of|for) {y} (on|against|by) {x} and predict (the )?unknowns?", "predict (the )?unknowns? from a standard curve of {y} (on|against|by) {x}"], "Standard curve of absorbance on conc and predict the unknowns",
+    { py: R`std = {df}.dropna(subset=[{x}, {y}])
+slope, intercept = np.polyfit(std[{x}].astype(float), std[{y}].astype(float), 1)
+r2 = np.corrcoef(std[{x}].astype(float), std[{y}].astype(float))[0, 1] ** 2
+print(f"standard curve: {y:txt} = {slope:.5f} * {x:txt} + {intercept:.5f}  (R^2 = {r2:.4f}, {len(std)} standards)")
+unknown = {df}[{df}[{x}].isna() & {df}[{y}].notna()]
+{df}.loc[unknown.index, "{x:txt}_predicted"] = (unknown[{y}].astype(float) - intercept) / slope
+print({df}.loc[unknown.index].to_string())
+lo, hi = std[{x}].min(), std[{x}].max()
+outside = {df}.loc[unknown.index, "{x:txt}_predicted"].pipe(lambda v: ((v < lo) | (v > hi)).sum())
+if outside:
+    print(outside, "unknowns fall outside the standards' range", lo, "to", hi)`,
+      r: R`std <- {df}[!is.na({df}[[{x}]]) & !is.na({df}[[{y}]]), ]; f <- lm(std[[{y}]] ~ std[[{x}]]); b <- coef(f)
+cat(sprintf("standard curve: {y:txt} = %.5f * {x:txt} + %.5f  (R^2 = %.4f, %d standards)\n", b[[2]], b[[1]], summary(f)$r.squared, nrow(std)))
+u <- is.na({df}[[{x}]]) & !is.na({df}[[{y}]]); {df}[["{x:txt}_predicted"]] <- NA; {df}[["{x:txt}_predicted"]][u] <- ({df}[[{y}]][u] - b[[1]]) / b[[2]]
+print({df}[u, ]); p <- {df}[["{x:txt}_predicted"]][u]; out <- sum(p < min(std[[{x}]]) | p > max(std[[{x}]]))
+if (out > 0) cat(out, "unknowns fall outside the standards' range", min(std[[{x}]]), "to", max(std[[{x}]]), "\n")` },
+    { slots: { y: "col", x: "col" } }),
+  L("growth_rate", ["(growth rate|doubling time) (of|from) {y} (over|by|against) {x}", "exponential growth (rate )?of {y} (over|by) {x}"], "Growth rate of od over time",
+    { py: R`d = {df}[[{x}, {y}]].dropna().sort_values({x})
+d = d[d[{y}] > 0]
+t, lny = d[{x}].astype(float).values, np.log(d[{y}].astype(float).values)
+window = min(4, len(d))
+best = max(range(len(d) - window + 1), key=lambda i: np.polyfit(t[i:i + window], lny[i:i + window], 1)[0])
+rate = np.polyfit(t[best:best + window], lny[best:best + window], 1)[0]
+print(f"steepest exponential phase: {x:txt} {t[best]:g} to {t[best + window - 1]:g}")
+print(f"specific growth rate = {rate:.4f} per unit of {x:txt}; doubling time = {np.log(2) / rate:.4f}")`,
+      r: R`d <- {df}[complete.cases({df}[c({x}, {y})]) & {df}[[{y}]] > 0, ]; d <- d[order(d[[{x}]]), ]; t <- as.numeric(d[[{x}]]); ly <- log(as.numeric(d[[{y}]]))
+w <- min(4, nrow(d)); slopes <- sapply(seq_len(nrow(d) - w + 1), function(i) coef(lm(ly[i:(i + w - 1)] ~ t[i:(i + w - 1)]))[[2]]); i <- which.max(slopes); rate <- slopes[i]
+cat(sprintf("steepest exponential phase: {x:txt} %g to %g\n", t[i], t[i + w - 1]))
+cat(sprintf("specific growth rate = %.4f per unit of {x:txt}; doubling time = %.4f\n", rate, log(2) / rate))` },
+    { slots: { y: "col", x: "col" } }),
+  L("mm_fit", ["(fit )?michaelis(-| )menten (kinetics |curve |fit )?(of|for) {v} (by|on|against|vs\\.?) {s}", "(vmax and km|km and vmax) (of|for|from) {v} (by|on|against) {s}"], "Michaelis-Menten fit of rate by substrate",
+    { py: R`from scipy.optimize import curve_fit
+d = {df}[[{s}, {v}]].dropna()
+sv, vv = d[{s}].astype(float).values, d[{v}].astype(float).values
+mm = lambda s, vmax, km: vmax * s / (km + s)
+p, cov = curve_fit(mm, sv, vv, p0=[vv.max(), float(np.median(sv))])
+se = np.sqrt(np.diag(cov))
+print(f"Vmax = {p[0]:.4f} (SE {se[0]:.4f}), Km = {p[1]:.4f} (SE {se[1]:.4f})")`,
+      r: R`d <- {df}[complete.cases({df}[c({s}, {v})]), ]; sv <- as.numeric(d[[{s}]]); vv <- as.numeric(d[[{v}]])
+fit <- nls(vv ~ vmax * sv / (km + sv), start = list(vmax = max(vv), km = median(sv))); co <- summary(fit)$coefficients
+cat(sprintf("Vmax = %.4f (SE %.4f), Km = %.4f (SE %.4f)\n", co["vmax", 1], co["vmax", 2], co["km", 1], co["km", 2]))` },
+    { slots: { v: "col", s: "col" }, pyPkgs: ["pandas", "numpy", "scipy"] }),
+  L("pct_control", ["(normali(s|z)e|express) {y} (to|as (a )?percent(age)? of) (the )?(mean of )?{g} {c}( as (a )?percent(age)?)?"], "Normalize a to group control as percent",
+    { py: R`ref = {df}.loc[{df}[{g}].astype(str) == "{c:txt}", {y}].mean()
+{df}["{y:txt}_pct_of_{c:txt}"] = 100 * {df}[{y}] / ref
+print("mean of {c:txt}:", round(ref, 4))
+print({df}.groupby({g})["{y:txt}_pct_of_{c:txt}"].agg(["mean", "std", "size"]).round(2).to_string())`,
+      r: R`ref <- mean({df}[[{y}]][as.character({df}[[{g}]]) == "{c:txt}"], na.rm = TRUE); {df}[["{y:txt}_pct_of_{c:txt}"]] <- 100 * {df}[[{y}]] / ref
+cat("mean of {c:txt}:", round(ref, 4), "\n"); v <- {df}[["{y:txt}_pct_of_{c:txt}"]]; g <- {df}[[{g}]]
+print(round(data.frame(mean = tapply(v, g, mean, na.rm = TRUE), sd = tapply(v, g, sd, na.rm = TRUE), n = tapply(v, g, length)), 2))` },
+    { slots: { y: "col", g: "col", c: "var" } }),
 ];

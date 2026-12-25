@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.11.0
-- **Lab data analysis**: qPCR delta-delta Ct, PCR efficiency from a standard curve, dose-response curves (4PL, IC50/EC50).
+- **Lab data analysis**: qPCR delta-delta Ct, PCR efficiency from a standard curve, dose-response curves (4PL, IC50/EC50), standard curves with unknowns, growth rate and doubling time, Michaelis-Menten fits, percent of control.
 - **Coverage** of SAM/BED tables per chromosome with a depth plot.
 
 ## 0.10.0
