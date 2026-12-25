@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0
+- **Proteins**: molecular weight, isoelectric point, GRAVY and amino acid composition.
+- **Restriction digests** of loaded sequences with 20 common enzymes.
+
 ## 0.12.0
 - Sample sizes for two proportions and for a correlation; primer check; PowerShell Hardy-Weinberg; C++ meta-analysis; lab calculations sample; Windows PowerShell 5.1 alignment fix; R packages cached in the test runs.
 - **Meta-analysis** (inverse-variance fixed effect, DerSimonian-Laird random effects, Q, I², forest plot) and **survival at a time point** by group.

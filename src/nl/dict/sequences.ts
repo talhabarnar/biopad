@@ -409,6 +409,56 @@ foreach ($r in {df}) { $s = $r.seq.ToUpper(); $cuts = [System.Collections.Generi
     }])) as Entry["fn"],
     pyImports: ["import re"],
   },
+  Q("protein_stats", ["(protein (statistics|properties|parameters)|molecular weight and (isoelectric point|pi)) (of|for) (each|every|the) (protein|sequence)s?", "isoelectric points? (of|for) (each|every|the) (protein|sequence)s?"], "Protein statistics of each sequence",
+    { py: R`MASS = {"A": 71.0788, "R": 156.1875, "N": 114.1038, "D": 115.0886, "C": 103.1388, "E": 129.1155, "Q": 128.1307, "G": 57.0519, "H": 137.1411, "I": 113.1594, "L": 113.1594, "K": 128.1741, "M": 131.1926, "F": 147.1766, "P": 97.1167, "S": 87.0782, "T": 101.1051, "W": 186.2132, "Y": 163.1760, "V": 99.1326}
+KD = {"A": 1.8, "R": -4.5, "N": -3.5, "D": -3.5, "C": 2.5, "E": -3.5, "Q": -3.5, "G": -0.4, "H": -3.2, "I": 4.5, "L": 3.8, "K": -3.9, "M": 1.9, "F": 2.8, "P": -1.6, "S": -0.8, "T": -0.7, "W": -0.9, "Y": -1.3, "V": 4.2}
+PKA = {"Nterm": 7.5, "Cterm": 3.55, "K": 10.0, "R": 12.0, "H": 5.98, "D": 4.05, "E": 4.45, "C": 9.0, "Y": 10.0}   # ExPASy / Bjellqvist values
+def charge(seq, ph):
+    pos = 1 / (1 + 10 ** (ph - PKA["Nterm"])) + sum(seq.count(a) / (1 + 10 ** (ph - PKA[a])) for a in "KRH")
+    neg = 1 / (1 + 10 ** (PKA["Cterm"] - ph)) + sum(seq.count(a) / (1 + 10 ** (PKA[a] - ph)) for a in "DECY")
+    return pos - neg
+def isoelectric(seq):
+    lo, hi = 0.0, 14.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if charge(seq, mid) > 0 else (lo, mid)
+    return (lo + hi) / 2
+print(f"{'id':<16}{'length':>8}{'MW (Da)':>12}{'pI':>8}{'GRAVY':>8}")
+for r in {df}:
+    p = "".join(c for c in r["seq"].upper().rstrip("*") if c in MASS)
+    mw = sum(MASS[c] for c in p) + 18.015
+    print(f"{r['id']:<16}{len(p):>8}{mw:>12.1f}{isoelectric(p):>8.2f}{sum(KD[c] for c in p) / len(p):>8.3f}")`,
+      r: R`MASS <- c(A = 71.0788, R = 156.1875, N = 114.1038, D = 115.0886, C = 103.1388, E = 129.1155, Q = 128.1307, G = 57.0519, H = 137.1411, I = 113.1594, L = 113.1594, K = 128.1741, M = 131.1926, F = 147.1766, P = 97.1167, S = 87.0782, T = 101.1051, W = 186.2132, Y = 163.1760, V = 99.1326); KD <- c(A = 1.8, R = -4.5, N = -3.5, D = -3.5, C = 2.5, E = -3.5, Q = -3.5, G = -0.4, H = -3.2, I = 4.5, L = 3.8, K = -3.9, M = 1.9, F = 2.8, P = -1.6, S = -0.8, T = -0.7, W = -0.9, Y = -1.3, V = 4.2)
+PKA <- c(Nterm = 7.5, Cterm = 3.55, K = 10.0, R = 12.0, H = 5.98, D = 4.05, E = 4.45, C = 9.0, Y = 10.0)   # ExPASy / Bjellqvist values
+charge <- function(n, ph) 1 / (1 + 10^(ph - PKA[["Nterm"]])) + sum(n[c("K", "R", "H")] / (1 + 10^(ph - PKA[c("K", "R", "H")]))) -
+  1 / (1 + 10^(PKA[["Cterm"]] - ph)) - sum(n[c("D", "E", "C", "Y")] / (1 + 10^(PKA[c("D", "E", "C", "Y")] - ph)))
+cat(sprintf("%-16s%8s%12s%8s%8s\n", "id", "length", "MW (Da)", "pI", "GRAVY"))
+for (i in seq_len(nrow({df}))) {
+  a <- strsplit(sub("\\*$", "", toupper({df}$seq[i])), "")[[1]]; a <- a[a %in% names(MASS)]
+  n <- setNames(sapply(names(MASS), function(x) sum(a == x)), names(MASS)); lo <- 0; hi <- 14
+  for (k in 1:60) { mid <- (lo + hi) / 2; if (charge(n, mid) > 0) lo <- mid else hi <- mid }
+  cat(sprintf("%-16s%8d%12.1f%8.2f%8.3f\n", {df}$id[i], length(a), sum(MASS[a]) + 18.015, (lo + hi) / 2, mean(KD[a])))
+}`,
+      cpp: R`{ std::map<char, double> mass = {{'A', 71.0788}, {'R', 156.1875}, {'N', 114.1038}, {'D', 115.0886}, {'C', 103.1388}, {'E', 129.1155}, {'Q', 128.1307}, {'G', 57.0519}, {'H', 137.1411}, {'I', 113.1594}, {'L', 113.1594}, {'K', 128.1741}, {'M', 131.1926}, {'F', 147.1766}, {'P', 97.1167}, {'S', 87.0782}, {'T', 101.1051}, {'W', 186.2132}, {'Y', 163.1760}, {'V', 99.1326}}, kd = {{'A', 1.8}, {'R', -4.5}, {'N', -3.5}, {'D', -3.5}, {'C', 2.5}, {'E', -3.5}, {'Q', -3.5}, {'G', -0.4}, {'H', -3.2}, {'I', 4.5}, {'L', 3.8}, {'K', -3.9}, {'M', 1.9}, {'F', 2.8}, {'P', -1.6}, {'S', -0.8}, {'T', -0.7}, {'W', -0.9}, {'Y', -1.3}, {'V', 4.2}};
+  auto charge = [](const std::map<char, int>& n, double ph) { auto c = [&](char a) { auto it = n.find(a); return it == n.end() ? 0.0 : (double)it->second; };
+    double pos = 1 / (1 + std::pow(10, ph - 7.5)) + c('K') / (1 + std::pow(10, ph - 10.0)) + c('R') / (1 + std::pow(10, ph - 12.0)) + c('H') / (1 + std::pow(10, ph - 5.98));
+    double neg = 1 / (1 + std::pow(10, 3.55 - ph)) + c('D') / (1 + std::pow(10, 4.05 - ph)) + c('E') / (1 + std::pow(10, 4.45 - ph)) + c('C') / (1 + std::pow(10, 9.0 - ph)) + c('Y') / (1 + std::pow(10, 10.0 - ph));
+    return pos - neg; };
+  std::cout << std::left << std::setw(16) << "id" << std::right << std::setw(8) << "length" << std::setw(12) << "MW (Da)" << std::setw(8) << "pI" << std::setw(8) << "GRAVY" << "\n";
+  for (auto& r : {df}) { std::map<char, int> n; double mw = 18.015, g = 0; int len = 0;
+    for (char ch : r.seq) { char a = (char)std::toupper((unsigned char)ch); if (!mass.count(a)) continue; n[a]++; mw += mass[a]; g += kd[a]; ++len; }
+    double lo = 0, hi = 14; for (int k = 0; k < 60; ++k) { double mid = (lo + hi) / 2; if (charge(n, mid) > 0) lo = mid; else hi = mid; }
+    std::cout << std::left << std::setw(16) << r.id << std::right << std::setw(8) << len << std::fixed << std::setprecision(1) << std::setw(12) << mw << std::setprecision(2) << std::setw(8) << (lo + hi) / 2 << std::setprecision(3) << std::setw(8) << g / len << std::defaultfloat << "\n"; } }` },
+    { cppHelpers: ["mapinc"] }),
+  Q("aa_comp", ["amino acid (composition|counts|frequencies)( of (the|each) (proteins?|sequences?))?"], "Amino acid composition of the proteins",
+    { py: R`counts = collections.Counter("".join(r["seq"].upper().rstrip("*") for r in {df}))
+total = sum(counts.values())
+for aa, n in sorted(counts.items(), key=lambda x: -x[1]):
+    print(f"{aa} {n:>8} {100 * n / total:6.2f}%")`,
+      r: R`a <- strsplit(sub("\\*$", "", toupper(paste({df}$seq, collapse = ""))), "")[[1]]; t <- sort(table(a), decreasing = TRUE)
+print(data.frame(amino_acid = names(t), count = as.vector(t), percent = round(100 * as.vector(t) / sum(t), 2)), row.names = FALSE)` },
+    { pyImports: ["import collections"] }),
+
   // ============================================================ a sequence typed in the sentence
   ONE("one_revcomp", ["reverse complement of {s}"], "Reverse complement of ATGCGTTA",
     { py: R`print(reverse_complement({s}))`, r: R`cat(reverse_complement({s}), "\n")`, cpp: R`std::cout << reverse_complement({s}) << "\n";`, ps: R`Write-Output (Get-ReverseComplement {s})` },
