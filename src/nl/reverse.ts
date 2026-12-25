@@ -6,7 +6,7 @@ import { tryParse, pretty, Expr, vars } from "./expr";
 export type SrcLang = "python" | "r" | "powershell" | "cpp";
 export interface Line { sentence?: string; note?: string; code: string; depth: number }
 interface Stmt { code: string; body?: Stmt[]; orelse?: Stmt[]; line: number }
-interface Ctx { lang: SrcLang; table: string | null; lists: Set<string>; funcs: Set<string>; seqs?: string }
+interface Ctx { lang: SrcLang; table: string | null; lists: Set<string>; funcs: Set<string>; seqs?: string; models?: Map<string, { y: string; g: string }> }
 
 // ---------------------------------------------------------------- statement trees
 function pyTree(src: string): Stmt[] {
@@ -202,6 +202,38 @@ function psListIdiom(c: string, ctx: Ctx): R | null {
   m = /^\[array\]::Reverse\(\s*\$(\w+)\s*\)$/i.exec(c); if (m && ctx.lists.has(m[1])) return { sentence: `Reverse ${m[1]}` };
   return null;
 }
+// ---------------------------------------------------------------- common statistics calls written by hand
+const COL = String.raw`\w+\[\s*["'](\w+)["']\s*\]`;
+function pyStats(c: string): R | null {
+  const b = /^print\((.*)\)$/.exec(c)?.[1] ?? c.replace(/^\w+(?:\s*,\s*\w+)*\s*=\s*/, "");
+  let m: RegExpExecArray | null;
+  if (/^\w+\.summary\(\)$/.test(b) || /^plt\.savefig\(/.test(c)) return { skip: true, note: "Prints the model summary or saves the plot (the sentence above already does)." };
+  if ((m = new RegExp(String.raw`^stats\.(ttest_ind|mannwhitneyu)\(\s*\w+\[\s*\w+\[\s*["'](\w+)["']\s*\]\s*==\s*[^\]]+\]\s*\[\s*["'](\w+)["']\s*\]`).exec(b))) return { sentence: `${m[1] === "ttest_ind" ? "T-test" : "Mann-Whitney test"} of ${m[3]} by ${m[2]}` };
+  if ((m = new RegExp(String.raw`^stats\.(kruskal|f_oneway)\(\s*\*\s*\[\s*\w+\[\s*["'](\w+)["']\s*\]\s+for\s+\w+\s*,\s*\w+\s+in\s+\w+\.groupby\(\s*["'](\w+)["']\s*\)\s*\]\s*\)$`).exec(b))) return { sentence: `${m[1] === "kruskal" ? "Kruskal-Wallis test" : "ANOVA"} of ${m[2]} by ${m[3]}` };
+  if ((m = new RegExp(String.raw`^stats\.shapiro\(\s*${COL}`).exec(b))) return { sentence: `Test whether ${m[1]} is normally distributed` };
+  if ((m = new RegExp(String.raw`^stats\.chi2_contingency\(\s*pd\.crosstab\(\s*${COL}\s*,\s*${COL}`).exec(b))) return { sentence: `Chi-square test of ${m[1]} and ${m[2]}` };
+  if ((m = new RegExp(String.raw`^pd\.crosstab\(\s*${COL}\s*,\s*${COL}\s*\)$`).exec(b))) return { sentence: `Crosstab of ${m[1]} by ${m[2]}` };
+  const kw = (name: string) => new RegExp(String.raw`\b${name}\s*=\s*["'](\w+)["']`).exec(b)?.[1];
+  if (/^sns\.(boxplot|violinplot)\(/.test(b) && kw("x") && kw("y")) return { sentence: `${/violin/.test(b) ? "Violin plot" : "Box plot"} of ${kw("y")} by ${kw("x")}${/violin/.test(b) ? "" : " with points"}` };
+  if (/^sns\.histplot\(/.test(b)) { const x = kw("x") ?? new RegExp(String.raw`^sns\.histplot\(\s*${COL}`).exec(b)?.[1]; if (x) return { sentence: `Plot a histogram of ${x}` }; }
+  if (/^sns\.scatterplot\(/.test(b) && kw("x") && kw("y")) return { sentence: kw("hue") ? `Scatter plot of ${kw("y")} against ${kw("x")} colored by ${kw("hue")}` : `Plot ${kw("y")} against ${kw("x")}` };
+  return null;
+}
+function rStats(c: string, ctx: Ctx): R | null {
+  let m: RegExpExecArray | null;
+  const models = (ctx.models ??= new Map());
+  if ((m = /^(\w+)\s*<-\s*aov\(\s*(\w+)\s*~\s*(?:factor\()?(\w+)\)?\s*,/.exec(c))) models.set(m[1], { y: m[2], g: m[3] });
+  if ((m = /^(?:print\()?TukeyHSD\(\s*(\w+)/.exec(c)) && models.has(m[1])) { const x = models.get(m[1])!; return { sentence: `One-way ANOVA of ${x.y} by ${x.g} with post hoc tests` }; }
+  if (/^(?:print\()?summary\(\s*\w+\s*\)\)?$/.test(c) && !/summary\(\s*df\s*\)/.test(c)) return { skip: true, note: "Prints the model summary (the sentence above already does)." };
+  if (/^str\(\s*\w+\s*\)$/.test(c)) return { sentence: "Show the column names" };
+  if ((m = /^(?:print\()?table\(\s*\w+\$(\w+)\s*,\s*\w+\$(\w+)\s*\)\)?$/.exec(c))) return { sentence: `Crosstab of ${m[1]} by ${m[2]}` };
+  if ((m = /^(?:print\()?kruskal\.test\(\s*(\w+)\s*~\s*(\w+)/.exec(c))) return { sentence: `Kruskal-Wallis test of ${m[1]} by ${m[2]}` };
+  if ((m = /^boxplot\(\s*(\w+)\s*~\s*(\w+)/.exec(c))) return { sentence: `Box plot of ${m[1]} by ${m[2]} with points` };
+  if ((m = /^(?:print\()?fisher\.test\(\s*table\(\s*\w+\$(\w+)\s*,\s*\w+\$(\w+)/.exec(c))) return { sentence: `Fisher's exact test of ${m[1]} and ${m[2]}` };
+  if ((m = /^(?:print\()?oneway\.test\(\s*(\w+)\s*~\s*(\w+)/.exec(c))) return { sentence: `Welch ANOVA of ${m[1]} by ${m[2]}` };
+  return null;
+}
+
 // ---------------------------------------------------------------- table idioms (pandas, dplyr, base R)
 const unq = (x: string) => x.trim().replace(/^["'`]|["'`]$/g, "");
 const splitArgs = (s: string): string[] => { const out: string[] = []; let d = 0, cur = "", qch = ""; for (const ch of s) { if (qch) { cur += ch; if (ch === qch) qch = ""; continue; } if (ch === '"' || ch === "'") { qch = ch; cur += ch; continue; } if ("([{".includes(ch)) d++; if (")]}".includes(ch)) d--; if (ch === "," && d === 0) { out.push(cur.trim()); cur = ""; } else cur += ch; } if (cur.trim()) out.push(cur.trim()); return out; };
@@ -303,7 +335,7 @@ function stmt(st: Stmt, ctx: Ctx): R {
     m = /\.to_csv\(\s*(["'])([^"']+)\1/.exec(c); if (m) return { sentence: `Save the result to ${q(m[2])}` };
     m = /\[(["'])([^"']+)\1\]\.value_counts\(\)/.exec(c); if (m) return { sentence: `Frequencies of ${m[2]}` };
     m = /\.groupby\(\s*(["'])([^"']+)\1\s*\)\.size\(\)/.exec(c); if (m) return { sentence: `Count rows by ${m[2]}` };
-    { const r = pandasIdiom(c); if (r) return r; }
+    { const r = pandasIdiom(c) ?? pyStats(c); if (r) return r; }
     { const r = bioPython(c, ctx); if (r) return r; }
     { const r = pyListIdiom(c, ctx); if (r) return r; }
     m = /\.groupby\(\s*(["'])([^"']+)\1\s*\)\[\s*\[?(.+?)\]?\s*\]\.mean\(\)/.exec(c); if (m) return { sentence: `Means of ${cols(m[3].split(",").map((x) => x.trim().replace(/["']/g, "")))} by ${m[2]}` };
@@ -337,7 +369,7 @@ function stmt(st: Stmt, ctx: Ctx): R {
   }
   if (L === "r") {
     if (/^(library|require|suppressMessages|set\.seed)\(/.test(c)) { const s = /^set\.seed\((\d+)\)/.exec(c); return s ? { sentence: `Set the seed to ${s[1]}` } : { note: `Uses the ${c.replace(/^\w+\(([^)]*)\).*/, "$1")} package.`, skip: true }; }
-    { const r = dplyrPipeline(c) ?? rIdiom(c) ?? rListIdiom(c, ctx) ?? bioconductor(c, ctx); if (r) return r; }
+    { const r = dplyrPipeline(c) ?? rIdiom(c) ?? rListIdiom(c, ctx) ?? bioconductor(c, ctx) ?? rStats(c, ctx); if (r) return r; }
     m = /^(\w+)\s*<-\s*\1\[\s*\1\$(\w+)\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*,\s*\]$/.exec(c) || /^(\w+)\s*<-\s*subset\(\s*\1\s*,\s*(\w+)\s*(>=|<=|==|!=|>|<)\s*(.+?)\)$/.exec(c);
     if (m) return { sentence: `Keep rows where ${m[2]} ${m[3] === "==" ? "is" : m[3]} ${strArg(m[4]) ?? m[4]}` };
     m = /^(\w+)\s*<-\s*\1\[order\(\s*(-)?\s*\1\$(\w+)(\s*,\s*decreasing\s*=\s*TRUE)?\)\s*,\s*\]$/.exec(c); if (m) return { sentence: `Sort by ${m[3]}${m[2] || m[4] ? " descending" : ""}` };
@@ -550,7 +582,7 @@ export function stepsForTranslation(code: string, lang: SrcLang): { steps: strin
   const steps: string[] = []; let translated = 0, kept = 0;
   for (const l of lines) {
     if (l.sentence) { steps.push(l.sentence); translated++; }
-    else if (l.note && /^(Uses |Plot\/display|Plot device|PowerShell setting|Setup line|The program starts|Saves the plot)/.test(l.note)) continue;
+    else if (l.note && /^(Uses |Plot\/display|Plot device|PowerShell setting|Setup line|The program starts|Saves the plot|Prints the model)/.test(l.note)) continue;
     else if (l.note && l.code.startsWith("#") || l.code.startsWith("//")) steps.push(`Note: ${l.code.replace(/^(#+|\/\/+)\s*/, "")}`);
     else { steps.push(`Note: not translated: ${l.code}`); kept++; }
   }
