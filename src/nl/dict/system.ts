@@ -1,13 +1,40 @@
 // Files, folders, running programs, the system and the network — in PowerShell and Python (and R where it is natural).
 // Paths can be written with or without quotes: copy "C:\data\a.csv" to D:\backup
-import { Entry } from "./core";
+import { Entry, helper } from "./core";
 
 const R = String.raw;
-const S = (id: string, group: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "ps" | "r">, more: Partial<Entry> = {}): Entry =>
+const S = (id: string, group: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "ps" | "r"> & Partial<Pick<Entry, "cpp">>, more: Partial<Entry> = {}): Entry =>
   ({ id, group, patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", why: "This is available in PowerShell and Python.", ...code, ...more });
 const PY_OS = ["import os", "import shutil", "from pathlib import Path"];
 const P = (x: string) => `Path(${x}).expanduser()`;
 
+
+helper("cpp", "fsutil", String.raw`#include <fstream>
+#include <sstream>
+#include <chrono>
+#include <map>
+namespace fs = std::filesystem;
+static bool glob_match(const std::string& pat, const std::string& s) {
+    // * and ? wildcards, case-insensitive like Windows
+    size_t p = 0, i = 0, star = std::string::npos, mark = 0;
+    auto eq = [](char a, char b) { return std::tolower((unsigned char)a) == std::tolower((unsigned char)b); };
+    while (i < s.size()) {
+        if (p < pat.size() && (pat[p] == '?' || eq(pat[p], s[i]))) { ++p; ++i; }
+        else if (p < pat.size() && pat[p] == '*') { star = p++; mark = i; }
+        else if (star != std::string::npos) { p = star + 1; i = ++mark; }
+        else return false;
+    }
+    while (p < pat.size() && pat[p] == '*') ++p;
+    return p == pat.size();
+}
+static std::vector<fs::path> files_under(const fs::path& dir, bool recursive = true) {
+    std::vector<fs::path> out; std::error_code ec;
+    if (recursive) { for (auto it = fs::recursive_directory_iterator(dir, fs::directory_options::skip_permission_denied, ec); it != fs::recursive_directory_iterator(); it.increment(ec)) if (!ec && it->is_regular_file(ec)) out.push_back(it->path()); }
+    else for (auto& e : fs::directory_iterator(dir, ec)) if (e.is_regular_file(ec)) out.push_back(e.path());
+    std::sort(out.begin(), out.end()); return out;
+}
+static std::string human_size(double b) { const char* u[] = {"B", "KB", "MB", "GB", "TB"}; int k = 0; while (b >= 1024 && k < 4) { b /= 1024; ++k; } std::ostringstream o; o << std::fixed << std::setprecision(k ? 1 : 0) << b << " " << u[k]; return o.str(); }
+static std::vector<std::string> read_lines(const fs::path& f) { std::ifstream in(f, std::ios::binary); std::vector<std::string> v; std::string l; while (std::getline(in, l)) { if (!l.empty() && l.back() == '\r') l.pop_back(); v.push_back(l); } return v; }`);
 export const SYSTEM: Entry[] = [
   // ============================================================ Files & folders
   S("fs_copy", "Files & folders", ["copy {src} (to|into) {dst}"], "copy \"results.csv\" to \"D:\\backup\"",
@@ -20,28 +47,34 @@ else:
     shutil.copy2(src, dst)
 print("Copied", src, "to", dst)`,
       r: R`ok <- file.copy({src}, {dst}, recursive = TRUE, overwrite = TRUE)
-cat(if (all(ok)) "Copied" else "Could not copy", {src}, "to", {dst}, "\n")` }, { slots: { src: "path", dst: "path" }, pyImports: PY_OS }),
+cat(if (all(ok)) "Copied" else "Could not copy", {src}, "to", {dst}, "\n")`,
+      cpp: R`{ fs::path src = {src}, dst = {dst}; if (fs::is_directory(dst)) dst /= src.filename();
+  fs::copy(src, dst, fs::copy_options::recursive | fs::copy_options::overwrite_existing); std::cout << "Copied " << src.string() << " to " << dst.string() << "\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { src: "path", dst: "path" }, pyImports: PY_OS }),
   S("fs_move", "Files & folders", ["move {src} (to|into) {dst}"], "move \"old_runs\" to \"D:\\archive\"",
     { ps: R`Move-Item -Path {src} -Destination {dst} -Force
 Write-Output "Moved {src:txt} to {dst:txt}"`, py: R`shutil.move(str(${P("{src}")}), str(${P("{dst}")}))
 print("Moved", {src}, "to", {dst})`, r: R`ok <- file.rename({src}, file.path({dst}, basename({src})))
-cat(if (ok) "Moved" else "Could not move", {src}, "\n")` }, { slots: { src: "path", dst: "path" }, pyImports: PY_OS }),
+cat(if (ok) "Moved" else "Could not move", {src}, "\n")`,
+      cpp: R`{ fs::path src = {src}, dst = {dst}; if (fs::is_directory(dst)) dst /= src.filename(); fs::rename(src, dst); std::cout << "Moved " << src.string() << " to " << dst.string() << "\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { src: "path", dst: "path" }, pyImports: PY_OS }),
   S("fs_rename", "Files & folders", ["rename (the )?(file|folder) {src} to {dst}"], "rename the file \"run1.fastq\" to \"sample1.fastq\"",
     { ps: R`Rename-Item -Path {src} -NewName {dst}
 Write-Output "Renamed {src:txt} to {dst:txt}"`, py: R`p = ${P("{src}")}
 p.rename(p.with_name({dst}))
-print("Renamed", p.name, "to", {dst})`, r: R`file.rename({src}, file.path(dirname({src}), {dst}))` }, { slots: { src: "path", dst: "path" }, pyImports: PY_OS }),
+print("Renamed", p.name, "to", {dst})`, r: R`file.rename({src}, file.path(dirname({src}), {dst}))`,
+      cpp: R`{ fs::path src = {src}, dst = {dst}; if (!dst.has_parent_path()) dst = src.parent_path() / dst; fs::rename(src, dst); std::cout << "Renamed " << src.string() << " to " << dst.string() << "\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { src: "path", dst: "path" }, pyImports: PY_OS }),
   S("fs_delete", "Files & folders", ["delete (the )?(file|folder)? {p}", "remove (the )?(file|folder) {p}"], "delete the file \"temp.txt\"",
     { ps: R`Remove-Item -Path {p} -Recurse
 Write-Output "Deleted {p:txt}"`, py: R`p = ${P("{p}")}
 shutil.rmtree(p) if p.is_dir() else p.unlink()
 print("Deleted", p)`, r: R`unlink({p}, recursive = TRUE)
-cat("Deleted", {p}, "\n")` }, { slots: { p: "path" }, pyImports: PY_OS }),
+cat("Deleted", {p}, "\n")`,
+      cpp: R`{ fs::path p = {p}; auto n = fs::remove_all(p); std::cout << (n ? "Deleted " : "Nothing to delete at ") << p.string() << "\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { p: "path" }, pyImports: PY_OS }),
   S("fs_mkdir", "Files & folders", ["(create|make) (a |the )?(new )?(folder|directory) {p}", "new folder {p}"], "create a folder \"results\\plots\"",
     { ps: R`New-Item -ItemType Directory -Path {p} -Force | Out-Null
 Write-Output "Folder ready: {p:txt}"`, py: R`${P("{p}")}.mkdir(parents=True, exist_ok=True)
 print("Folder ready:", {p})`, r: R`dir.create({p}, recursive = TRUE, showWarnings = FALSE)
-cat("Folder ready:", {p}, "\n")` }, { slots: { p: "path" }, pyImports: PY_OS }),
+cat("Folder ready:", {p}, "\n")`,
+      cpp: R`{ fs::path p = {p}; fs::create_directories(p); std::cout << "Folder ready: " << fs::absolute(p).string() << "\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { p: "path" }, pyImports: PY_OS }),
   S("fs_zip", "Files & folders", ["(zip|compress) {p} (into|to|as) {z}"], "zip \"results\" into \"results.zip\"",
     { ps: R`Compress-Archive -Path {p} -DestinationPath {z} -Force
 Write-Output "Created {z:txt}"`, py: R`src = ${P("{p}")}
@@ -82,7 +115,9 @@ size = sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if p.is_dir() 
 print(p, ":", round(size / 1024 ** 2, 2), "MB (", size, "bytes )")`,
       r: R`p <- {p}
 size <- if (dir.exists(p)) sum(file.info(list.files(p, recursive = TRUE, full.names = TRUE, all.files = TRUE))$size) else file.size(p)
-cat(p, ":", round(size / 1024^2, 2), "MB (", size, "bytes )\n")` }, { slots: { p: "path" }, pyImports: PY_OS }),
+cat(p, ":", round(size / 1024^2, 2), "MB (", size, "bytes )\n")`,
+      cpp: R`{ fs::path p = {p}; std::uintmax_t total = 0; size_t n = 0; if (fs::is_directory(p)) { for (auto& f : files_under(p)) { std::error_code ec; total += fs::file_size(f, ec); ++n; } } else { total = fs::file_size(p); n = 1; }
+  std::cout << p.string() << ": " << human_size((double)total) << " in " << n << " file(s)\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { p: "path" }, pyImports: PY_OS }),
   S("fs_find", "Files & folders", ["find (all )?files (named|called|matching) {pat} in {d}", "find (all )?files (named|called|matching) {pat}", "search for files (named|matching) {pat} in {d}"], "find files named \"*.bam\" in \"D:\\runs\"",
     { ps: R`$found = @(Get-ChildItem -Path {d} -Filter {pat} -Recurse -File -ErrorAction SilentlyContinue)
 $found | Select-Object FullName, @{n = 'MB'; e = { [math]::Round($_.Length / 1MB, 2) } }, LastWriteTime | Format-Table -AutoSize | Out-String -Width 220 | Write-Output
@@ -90,7 +125,8 @@ Write-Output "$($found.Count) file(s)"`, py: R`found = sorted(${P("{d}")}.rglob(
 for f in found:
     print(f, round(f.stat().st_size / 1024 ** 2, 2), "MB")
 print(len(found), "file(s)")`, r: R`found <- list.files({d}, pattern = glob2rx({pat}), recursive = TRUE, full.names = TRUE)
-print(found); cat(length(found), "file(s)\n")` }, { slots: { pat: "path", d: "path" }, defaults: { d: "." }, pyImports: PY_OS }),
+print(found); cat(length(found), "file(s)\n")`,
+      cpp: R`{ size_t n = 0; for (auto& f : files_under({d})) if (glob_match({pat}, f.filename().string())) { std::cout << f.string() << "\n"; ++n; } std::cout << n << " file(s) found\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { pat: "path", d: "path" }, defaults: { d: "." }, pyImports: PY_OS }),
   S("fs_large", "Files & folders", ["(find|list|show) files (larger|bigger) than {n} ?(gb|mb|kb) in {d}", "(find|list|show) files (larger|bigger) than {n} ?(gb|mb|kb)"], "find files larger than 500 MB in \"D:\\\"",
     {}, { slots: { n: "num", d: "path" }, defaults: { d: "." }, pyImports: PY_OS, fn: {
       ps: (s) => { const u = unit(s); return R`Get-ChildItem -Path {d} -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt {n} * 1${u} } | Sort-Object Length -Descending |
@@ -107,7 +143,9 @@ Get-ChildItem -Path {d} -Recurse -File -ErrorAction SilentlyContinue | Where-Obj
       py: R`since = time.time() - {k} * 86400
 recent = sorted((f for f in ${P("{d}")}.rglob("*") if f.is_file() and f.stat().st_mtime > since), key=lambda f: -f.stat().st_mtime)
 for f in recent:
-    print(time.strftime("%Y-%m-%d %H:%M", time.localtime(f.stat().st_mtime)), f)` }, { slots: { k: "int", d: "path" }, defaults: { d: "." }, pyImports: [...PY_OS, "import time"] }),
+    print(time.strftime("%Y-%m-%d %H:%M", time.localtime(f.stat().st_mtime)), f)`,
+      cpp: R`{ auto cutoff = fs::file_time_type::clock::now() - std::chrono::hours(24 * {k}); size_t n = 0;
+  for (auto& f : files_under({d})) { std::error_code ec; auto t = fs::last_write_time(f, ec); if (!ec && t >= cutoff) { std::cout << f.string() << "\n"; ++n; } } std::cout << n << " file(s) changed in the last {k} days\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { k: "int", d: "path" }, defaults: { d: "." }, pyImports: [...PY_OS, "import time"] }),
   S("fs_count", "Files & folders", ["count (the )?files in {d}", "how many files (are )?in {d}"], "count the files in \"D:\\runs\"",
     { ps: R`$files = @(Get-ChildItem -Path {d} -Recurse -File -ErrorAction SilentlyContinue)
 Write-Output "$($files.Count) files"
@@ -116,17 +154,23 @@ $files | Group-Object Extension | Sort-Object Count -Descending | Select-Object 
 print(len(files), "files")
 for ext, n in collections.Counter(f.suffix.lower() for f in files).most_common(15):
     print(" ", ext or "(none)", n)`, r: R`files <- list.files({d}, recursive = TRUE)
-cat(length(files), "files\n"); print(head(sort(table(tools::file_ext(files)), decreasing = TRUE), 15))` }, { slots: { d: "path" }, pyImports: [...PY_OS, "import collections"] }),
+cat(length(files), "files\n"); print(head(sort(table(tools::file_ext(files)), decreasing = TRUE), 15))`,
+      cpp: R`{ auto files = files_under({d}); std::map<std::string, size_t> by; for (auto& f : files) by[f.extension().string().empty() ? "(none)" : f.extension().string()]++;
+  std::cout << files.size() << " files\n"; for (auto& [e, n] : by) std::cout << "  " << e << "\t" << n << "\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { d: "path" }, pyImports: [...PY_OS, "import collections"] }),
   S("fs_folders", "Files & folders", ["list (the )?(folders|directories|subfolders) in {d}"], "list the folders in \"D:\\projects\"",
     { ps: R`Get-ChildItem -Path {d} -Directory | Select-Object Name, LastWriteTime | Format-Table -AutoSize | Out-String | Write-Output`, py: R`for d in sorted(p for p in ${P("{d}")}.iterdir() if p.is_dir()):
-    print(d.name)`, r: R`print(list.dirs({d}, recursive = FALSE, full.names = FALSE))` }, { slots: { d: "path" }, pyImports: PY_OS }),
+    print(d.name)`, r: R`print(list.dirs({d}, recursive = FALSE, full.names = FALSE))`,
+      cpp: R`{ std::vector<std::string> v; for (auto& e : fs::directory_iterator({d})) if (e.is_directory()) v.push_back(e.path().filename().string()); std::sort(v.begin(), v.end()); for (auto& x : v) std::cout << x << "\n"; std::cout << v.size() << " folder(s)\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { d: "path" }, pyImports: PY_OS }),
   S("fs_grep", "Files & folders", ["search for {text} in (all )?(the )?{glob} files( in {d})?", "find {text} in (all )?(the )?{glob} files( in {d})?"], "search for \"BRCA1\" in all *.txt files",
     { ps: R`Get-ChildItem -Path {d} -Filter {glob} -Recurse -File | Select-String -SimpleMatch {text} | ForEach-Object { "{0}:{1}: {2}" -f $_.Path, $_.LineNumber, $_.Line.Trim() } | Write-Output`,
       py: R`for f in sorted(${P("{d}")}.rglob({glob})):
     with open(f, encoding="utf-8", errors="replace") as fh:
         for n, line in enumerate(fh, 1):
             if {text} in line:
-                print(f, n, line.strip(), sep=":")` }, { slots: { text: "text", glob: "path", d: "path" }, defaults: { d: "." }, pyImports: PY_OS }),
+                print(f, n, line.strip(), sep=":")`,
+      cpp: R`{ size_t hits = 0; for (auto& f : files_under({d})) { if (!glob_match({glob}, f.filename().string())) continue; auto lines = read_lines(f);
+    for (size_t i = 0; i < lines.size(); ++i) if (lines[i].find({text}) != std::string::npos) { std::cout << f.string() << ":" << i + 1 << ": " << lines[i] << "\n"; ++hits; } }
+  std::cout << hits << " matching line(s)\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { text: "text", glob: "path", d: "path" }, defaults: { d: "." }, pyImports: PY_OS }),
   S("fs_replace", "Files & folders", ["replace {a} with {b} in {f}"], "replace \"chr\" with \"\" in \"calls.bed\"",
     { ps: R`$text = [System.IO.File]::ReadAllText((Resolve-Path {f}))
 $n = ([regex]::Matches($text, [regex]::Escape({a}))).Count
@@ -135,17 +179,22 @@ Write-Output "$n replacement(s) in {f:txt}"`, py: R`p = ${P("{f}")}
 text = p.read_text(encoding="utf-8")
 print(text.count({a}), "replacement(s) in", p)
 p.write_text(text.replace({a}, {b}), encoding="utf-8")`, r: R`lines <- readLines({f}, warn = FALSE)
-writeLines(gsub({a}, {b}, lines, fixed = TRUE), {f}); cat("done\n")` }, { slots: { a: "text", b: "text", f: "path" }, pyImports: PY_OS }),
+writeLines(gsub({a}, {b}, lines, fixed = TRUE), {f}); cat("done\n")`,
+      cpp: R`{ fs::path f = {f}; std::ifstream in(f, std::ios::binary); std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()); in.close();
+  std::string a = {a}, b = {b}; size_t n = 0; if (!a.empty()) for (size_t p = text.find(a); p != std::string::npos; p = text.find(a, p + b.size())) { text.replace(p, a.size(), b); ++n; }
+  std::ofstream(f, std::ios::binary) << text; std::cout << n << " replacement(s) in " << f.string() << "\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { a: "text", b: "text", f: "path" }, pyImports: PY_OS }),
   S("fs_prefix", "Files & folders", ["(add|put) (the )?prefix {pre} to (all )?(the )?{glob} files( in {d})?", "rename all {glob} files (with|adding) (the )?prefix {pre}"], "add the prefix \"run1_\" to all *.fastq files",
     { ps: R`Get-ChildItem -Path {d} -Filter {glob} -File | ForEach-Object { Rename-Item $_.FullName -NewName ({pre} + $_.Name); Write-Output "$($_.Name) -> $({pre} + $_.Name)" }`,
       py: R`for f in sorted(${P("{d}")}.glob({glob})):
     f.rename(f.with_name({pre} + f.name))
-    print(f.name, "->", {pre} + f.name)` }, { slots: { pre: "text", glob: "path", d: "path" }, defaults: { d: "." }, pyImports: PY_OS }),
+    print(f.name, "->", {pre} + f.name)`,
+      cpp: R`{ size_t n = 0; for (auto& f : files_under({d}, false)) if (glob_match({glob}, f.filename().string())) { fs::rename(f, f.parent_path() / (std::string({pre}) + f.filename().string())); ++n; } std::cout << n << " file(s) renamed\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { pre: "text", glob: "path", d: "path" }, defaults: { d: "." }, pyImports: PY_OS }),
   S("fs_ext", "Files & folders", ["change the extension of (all )?{glob} files to {ext}( in {d})?"], "change the extension of all *.txt files to \".tsv\"",
     { ps: R`Get-ChildItem -Path {d} -Filter {glob} -File | ForEach-Object { Rename-Item $_.FullName -NewName ($_.BaseName + {ext}); Write-Output "$($_.Name) -> $($_.BaseName + {ext})" }`,
       py: R`for f in sorted(${P("{d}")}.glob({glob})):
     f.rename(f.with_suffix({ext}))
-    print(f.name, "->", f.with_suffix({ext}).name)` }, { slots: { glob: "path", ext: "text", d: "path" }, defaults: { d: "." }, pyImports: PY_OS }),
+    print(f.name, "->", f.with_suffix({ext}).name)`,
+      cpp: R`{ size_t n = 0; for (auto& f : files_under({d}, false)) if (glob_match({glob}, f.filename().string())) { auto g = f; g.replace_extension({ext}); fs::rename(f, g); ++n; } std::cout << n << " file(s) renamed\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { glob: "path", ext: "text", d: "path" }, defaults: { d: "." }, pyImports: PY_OS }),
   S("fs_hash", "Files & folders", ["(md5|sha256|sha1|sha512) (hash|checksum|sum) of {f}", "(hash|checksum) of {f}"], "sha256 checksum of \"reads.fastq.gz\"",
     {}, { slots: { f: "path" }, pyImports: [...PY_OS, "import hashlib"], fn: {
       ps: (s) => `$hasher = [System.Security.Cryptography.${algo(s)}]::Create(); $stream = [System.IO.File]::OpenRead((Resolve-Path {f}))
@@ -161,19 +210,24 @@ print("${algo(s)}", h.hexdigest(), {f})`,
     { ps: R`function Get-Sha256($p) { $h = [System.Security.Cryptography.SHA256]::Create(); $s = [System.IO.File]::OpenRead((Resolve-Path $p)); try { -join ($h.ComputeHash($s) | ForEach-Object { $_.ToString('x2') }) } finally { $s.Close() } }
 $h1 = Get-Sha256 {a}; $h2 = Get-Sha256 {b}
 if ($h1 -eq $h2) { Write-Output 'The files are identical' } else { Write-Output 'The files differ' }`, py: R`print("The files are identical" if filecmp.cmp(${P("{a}")}, ${P("{b}")}, shallow=False) else "The files differ")`,
-      r: R`cat(if (identical(tools::md5sum({a})[[1]], tools::md5sum({b})[[1]])) "The files are identical" else "The files differ", "\n")` }, { slots: { a: "path", b: "path" }, pyImports: [...PY_OS, "import filecmp"] }),
+      r: R`cat(if (identical(tools::md5sum({a})[[1]], tools::md5sum({b})[[1]])) "The files are identical" else "The files differ", "\n")`,
+      cpp: R`{ std::ifstream a({a}, std::ios::binary), b({b}, std::ios::binary); std::string x((std::istreambuf_iterator<char>(a)), std::istreambuf_iterator<char>()), y((std::istreambuf_iterator<char>(b)), std::istreambuf_iterator<char>());
+  std::cout << (x == y ? "The files are identical" : "The files differ") << " (" << x.size() << " and " << y.size() << " bytes)\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { a: "path", b: "path" }, pyImports: [...PY_OS, "import filecmp"] }),
   S("fs_lines", "Files & folders", ["(how many lines (are )?in|line count of|count (the )?lines (in|of)) {f}"], "how many lines in \"reads.fastq\"",
     { ps: R`$n = 0; foreach ($line in [System.IO.File]::ReadLines((Resolve-Path {f}))) { $n++ }
 Write-Output "$n lines"`, py: R`with open(${P("{f}")}, "rb") as fh:
     n = sum(block.count(b"\n") for block in iter(lambda: fh.read(16 * 1024 * 1024), b""))
-print(n, "lines")`, r: R`cat(length(readLines({f}, warn = FALSE)), "lines\n")` }, { slots: { f: "path" }, pyImports: PY_OS }),
+print(n, "lines")`, r: R`cat(length(readLines({f}, warn = FALSE)), "lines\n")`,
+      cpp: R`{ std::ifstream in({f}, std::ios::binary); size_t n = 0; std::string l; while (std::getline(in, l)) ++n; std::cout << n << " lines\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { f: "path" }, pyImports: PY_OS }),
   S("fs_head", "Files & folders", ["(show the )?first {k} lines (of|in) {f}", "head of {f}"], "first 8 lines of \"reads.fastq\"",
     { ps: R`Get-Content -Path {f} -TotalCount {k}`, py: R`with open(${P("{f}")}, encoding="utf-8", errors="replace") as fh:
     for line, _ in zip(fh, range({k})):
-        print(line, end="")`, r: R`writeLines(readLines({f}, n = {k}, warn = FALSE))` }, { slots: { k: "int", f: "path" }, defaults: { k: "10" }, pyImports: PY_OS }),
+        print(line, end="")`, r: R`writeLines(readLines({f}, n = {k}, warn = FALSE))`,
+      cpp: R`{ std::ifstream in({f}, std::ios::binary); std::string l; for (int i = 0; i < {k} && std::getline(in, l); ++i) { if (!l.empty() && l.back() == '\r') l.pop_back(); std::cout << l << "\n"; } }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { k: "int", f: "path" }, defaults: { k: "10" }, pyImports: PY_OS }),
   S("fs_tail", "Files & folders", ["(show the )?last {k} lines (of|in) {f}", "tail of {f}"], "last 5 lines of \"run.log\"",
     { ps: R`Get-Content -Path {f} -Tail {k}`, py: R`with open(${P("{f}")}, encoding="utf-8", errors="replace") as fh:
-    print("".join(collections.deque(fh, maxlen={k})), end="")`, r: R`x <- readLines({f}, warn = FALSE); writeLines(tail(x, {k}))` }, { slots: { k: "int", f: "path" }, defaults: { k: "10" }, pyImports: [...PY_OS, "import collections"] }),
+    print("".join(collections.deque(fh, maxlen={k})), end="")`, r: R`x <- readLines({f}, warn = FALSE); writeLines(tail(x, {k}))`,
+      cpp: R`{ auto lines = read_lines({f}); for (size_t i = lines.size() > (size_t){k} ? lines.size() - {k} : 0; i < lines.size(); ++i) std::cout << lines[i] << "\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { k: "int", f: "path" }, defaults: { k: "10" }, pyImports: [...PY_OS, "import collections"] }),
   S("fs_watch", "Files & folders", ["(follow|watch) (the file )?{f}"], "watch \"run.log\"",
     { ps: R`Get-Content -Path {f} -Tail 10 -Wait`, py: R`with open(${P("{f}")}, encoding="utf-8", errors="replace") as fh:
     fh.seek(0, 2)
@@ -194,10 +248,12 @@ print("Backed up to", target)` }, { slots: { src: "path", dst: "path" }, pyImpor
   S("fs_open", "Files & folders", ["open (the )?(file|folder)? {p} (in|with) (the default app|explorer|its app)", "show {p} in explorer"], "open \"report.pdf\" with the default app",
     { ps: R`Invoke-Item {p}`, py: R`os.startfile(${P("{p}")})  # Windows; on a Mac use subprocess.run(["open", path])` }, { slots: { p: "path" }, pyImports: PY_OS }),
   S("fs_pwd", "Files & folders", ["(show|print|what is) the current (folder|directory)", "where am i"], "show the current folder",
-    { ps: R`Get-Location`, py: R`print(os.getcwd())`, r: R`print(getwd())` }, { pyImports: PY_OS }),
+    { ps: R`Get-Location`, py: R`print(os.getcwd())`, r: R`print(getwd())`,
+      cpp: R`std::cout << fs::current_path().string() << "\n";` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], pyImports: PY_OS }),
   S("fs_cd", "Files & folders", ["(change|switch) (the current )?(folder|directory) to {p}", "cd (to )?{p}"], "change folder to \"D:\\runs\"",
     { ps: R`Set-Location -Path {p}`, py: R`os.chdir(${P("{p}")})
-print(os.getcwd())`, r: R`setwd({p}); print(getwd())` }, { slots: { p: "path" }, pyImports: PY_OS }),
+print(os.getcwd())`, r: R`setwd({p}); print(getwd())`,
+      cpp: R`fs::current_path({p}); std::cout << "Now in " << fs::current_path().string() << "\n";` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { p: "path" }, pyImports: PY_OS }),
   S("fs_download", "Files & folders", ["download {url} (to|as|into) {f}", "download {url}"], "download \"https://example.org/data.csv\" to \"data.csv\"",
     {}, { slots: { url: "path", f: "path" }, pyImports: [...PY_OS, "import urllib.request"], fn: {
       ps: (s) => R`$ProgressPreference = 'SilentlyContinue'   # much faster in Windows PowerShell

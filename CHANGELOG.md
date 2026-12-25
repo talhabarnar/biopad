@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0
+- **C++ file and folder sentences** (copy, move, rename, delete, create, size, find, recent, count, folders, search, replace, prefix, extension, compare, lines, head, tail, current folder) with `std::filesystem`.
+- Translate reads PowerShell system commands.
+
 ## 0.13.0
 - **C++ reads BED, GFF/GTF and SAM** files, and does per-chromosome/strand/type counts, filters (PASS, quality, type, mapped, primary, mapping quality, region), interval lengths, Ti/Tv, variant types and mapping statistics.
 - Nearest gene and distance to the TSS.
