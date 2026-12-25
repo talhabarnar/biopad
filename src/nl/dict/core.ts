@@ -13,8 +13,8 @@
 //   {xs} list/vector               {v} a name   {n} number   {s} quoted text   {out} the result's name
 import { Expr, emit, pretty } from "../expr";
 
-export type SlotType = "expr" | "list" | "var" | "mat" | "int" | "num" | "text" | "raw" | "col" | "cols";
-export type Lang = "python" | "r" | "cpp";
+export type SlotType = "expr" | "list" | "var" | "mat" | "int" | "num" | "text" | "raw" | "col" | "cols" | "path";
+export type Lang = "python" | "r" | "cpp" | "ps";
 export interface Entry {
   id: string; group: string;
   patterns: string[];
@@ -22,7 +22,8 @@ export interface Entry {
   defaults?: Record<string, string>;     // e.g. { v: "x" }
   out?: "scalar" | "vector" | "matrix" | "none"; outName?: string;
   example: string;                       // shown in the dictionary; must parse
-  py?: string; r?: string; cpp?: string;
+  py?: string; r?: string; cpp?: string; ps?: string;
+  psHelpers?: string[];
   /** code built from the slot values when a fixed template isn't enough (e.g. derivatives for C++) */
   fn?: Partial<Record<Lang, (slots: Record<string, SlotVal>, env: Env) => string>>;
   pyImports?: string[]; pyPkgs?: string[]; pyHelpers?: string[];
@@ -41,12 +42,12 @@ export type SlotVal =
   | { k: "cols"; ns: string[] };         // several columns
 
 // ---------------------------------------------------------------- shared helper code that entries can ask for
-export const HELPERS: Record<Lang, Record<string, string>> = { python: {}, r: {}, cpp: {} };
+export const HELPERS: Record<Lang, Record<string, string>> = { python: {}, r: {}, cpp: {}, ps: {} };
 export function helper(lang: Lang, name: string, code: string) { HELPERS[lang][name] = code; }
 
 // ---------------------------------------------------------------- pattern compiler
 const LEAD = String.raw`^(?:(?:please\s+)?(?:calculate|compute|find|get|give me|show(?: me)?|print|tell me|work out|evaluate|determine|what(?:'s| is| are)|how (?:much|many) is|i want|do)\s+)?(?:the\s+|a\s+|an\s+)?`;
-const SLOT_RE: Record<SlotType, string> = { expr: "(.+?)", list: "(.+?)", var: "([A-Za-z_]\\w*)", mat: "([A-Za-z_]\\w*)", raw: "(.+?)", col: "(.+?)", cols: "(.+?)", int: "(-?\\d+)", num: "(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)", text: `"([^"]*)"` };
+const SLOT_RE: Record<SlotType, string> = { expr: "(.+?)", list: "(.+?)", var: "([A-Za-z_]\\w*)", mat: "([A-Za-z_]\\w*)", raw: "(.+?)", path: `("[^"]*"|'[^']*'|[^\\s"']+)`, col: "(.+?)", cols: "(.+?)", int: "(-?\\d+)", num: "(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)", text: `"([^"]*)"` };
 export interface Compiled { entry: Entry; re: RegExp; names: string[] }
 export function compile(entry: Entry): Compiled[] {
   return entry.patterns.map((p) => {
@@ -92,18 +93,24 @@ export interface Env {
   ex(e: Expr): string;            // numeric formula in this language
   sym(e: Expr): string;           // symbolic (Python: SymPy) formula
   list(v: SlotVal): string;       // vector/list in this language
-  need(kind: "pyImport" | "pyPkg" | "pyHelper" | "rPkg" | "rHelper" | "cppNeed" | "cppHelper", name: string): void;
+  need(kind: "pyImport" | "pyPkg" | "pyHelper" | "rPkg" | "rHelper" | "cppNeed" | "cppHelper" | "psHelper", name: string): void;
+  str(s: string): string;         // a text/path literal in this language
   symDecl(es: Expr[]): string[];  // Python: declare SymPy symbols used
   table(): string;                // the loaded table's variable
   fname(n: string): string;       // a column name inside a model formula
   strs(ns: string[]): string;     // a list of column names
 }
 export function render(entry: Entry, slots: Record<string, SlotVal>, out: string, env: Env): string[] | { unsupported: string } {
-  const tpl = entry.fn?.[env.lang] ? entry.fn[env.lang]!(slots, env) : env.lang === "python" ? entry.py : env.lang === "r" ? entry.r : entry.cpp;
-  if (tpl == null) return { unsupported: entry.why ?? `This isn't available in ${env.lang === "cpp" ? "C++" : env.lang === "r" ? "R" : "Python"} yet. Switch the language to ${entry.py != null || entry.fn?.python ? "Python" : "R"}.` };
+  const tpl = entry.fn?.[env.lang] ? entry.fn[env.lang]!(slots, env) : env.lang === "python" ? entry.py : env.lang === "r" ? entry.r : env.lang === "ps" ? entry.ps : entry.cpp;
+  const NAMES: Record<Lang, string> = { python: "Python", r: "R", cpp: "C++", ps: "PowerShell" };
+  if (tpl == null) {
+    const has = (["python", "r", "ps", "cpp"] as Lang[]).filter((l) => (l === "python" ? entry.py : l === "r" ? entry.r : l === "ps" ? entry.ps : entry.cpp) != null || entry.fn?.[l]).map((l) => NAMES[l]);
+    return { unsupported: (env.lang !== "cpp" && entry.why && /C\+\+/.test(entry.why) ? null : entry.why) ?? `This isn't available in ${NAMES[env.lang]} yet. Switch the language to ${has.join(" or ") || "another language"}.` };
+  }
   if (env.lang === "python") { entry.pyImports?.forEach((x) => env.need("pyImport", x)); entry.pyPkgs?.forEach((x) => env.need("pyPkg", x)); entry.pyHelpers?.forEach((x) => env.need("pyHelper", x)); }
   if (env.lang === "r") { entry.rPkgs?.forEach((x) => env.need("rPkg", x)); entry.rHelpers?.forEach((x) => env.need("rHelper", x)); }
   if (env.lang === "cpp") { entry.cppNeeds?.forEach((x) => env.need("cppNeed", x)); entry.cppHelpers?.forEach((x) => env.need("cppHelper", x)); }
+  if (env.lang === "ps") entry.psHelpers?.forEach((x) => env.need("psHelper", x));
   let symLines: string[] = [];
   if (env.lang === "python" && /\{\w+:sym\}/.test(tpl)) {
     const es = Object.values(slots).filter((v): v is Extract<SlotVal, { k: "expr" }> => v.k === "expr").map((v) => v.e);
@@ -111,15 +118,15 @@ export function render(entry: Entry, slots: Record<string, SlotVal>, out: string
     symLines = env.symDecl([...es, ...vs]);
   }
   const text = tpl.replace(/\{(\w+)(?::(\w+))?\}/g, (all, name: string, mod?: string) => {
-    if (name === "out") return out;
+    if (name === "out") return env.lang === "ps" ? "$" + out : out;
     if (name === "df" && !slots.df) return env.table();
     const v = slots[name]; if (!v) return all;
     switch (v.k) {
       case "expr": return mod === "sym" ? env.sym(v.e) : mod === "txt" ? pretty(v.e) : mod === "raw" ? v.text : env.ex(v.e);
       case "list": return mod === "txt" ? v.text : env.list(v);
-      case "var": return v.n;
+      case "var": return env.lang === "ps" && mod !== "txt" ? "$" + v.n : v.n;
       case "num": return String(v.v);
-      case "text": return mod === "raw" ? v.s : JSON.stringify(v.s);
+      case "text": return mod === "raw" || mod === "txt" ? v.s : env.str(v.s);
       case "col": return mod === "f" ? env.fname(v.n) : mod === "txt" ? v.n : JSON.stringify(v.n);
       case "cols": return mod === "f" ? v.ns.map((n) => env.fname(n)).join(" + ") : mod === "txt" ? v.ns.join(", ") : env.strs(v.ns);
     }

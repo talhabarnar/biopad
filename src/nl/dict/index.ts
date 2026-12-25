@@ -2,10 +2,11 @@
 import { Entry, SlotVal, compile, Compiled } from "./core";
 import { MATH } from "./math";
 import { STATS } from "./stats";
+import { SYSTEM } from "./system";
 import type { Expr } from "../expr";
 
 // procedures on tables come first: their patterns are narrower than the math ones
-export const DICT: Entry[] = [...STATS, ...MATH];
+export const DICT: Entry[] = [...SYSTEM, ...STATS, ...MATH];
 export const BY_ID = new Map(DICT.map((e) => [e.id, e]));
 let compiled: Compiled[] | null = null;
 const all = () => (compiled ??= DICT.flatMap(compile));
@@ -18,6 +19,12 @@ export interface DictCtx {
 export interface DictMatch { entry: Entry; slots: Record<string, SlotVal>; out: string }
 
 const OUT_RE = /\s*,?\s+(?:and\s+)?(?:(?:call|name|store|save|keep|put)\s+(?:it|the result|this|them)\s+(?:as\s+|in\s+|into\s+)?|called\s+|named\s+)([A-Za-z_]\w*)$/i;
+
+/** quick check without slot validation: could this whole sentence be a dictionary sentence? (used to keep "... and save ..." together) */
+export function dictCouldMatch(sentence: string): boolean {
+  const s = sentence.trim().replace(/[.?!]$/, "").replace(OUT_RE, "");
+  return all().some((c) => c.re.test(s));
+}
 
 export function matchDict(sentence: string, ctx: DictCtx): DictMatch | null {
   let s = sentence.trim().replace(/[.?!]$/, "");
@@ -32,6 +39,7 @@ export function matchDict(sentence: string, ctx: DictCtx): DictMatch | null {
     if (!ok) continue;
     for (const [n, d] of Object.entries(c.entry.defaults || {})) if (!slots[n]) { const v = slotVal(c.entry.slots?.[n] ?? "expr", d, ctx); if (v) slots[n] = v; }
     if (c.names.some((n) => !slots[n])) continue;
+    slots.__sentence = { k: "text", s };   // some entries pick details (units, hash type) from the words
     return { entry: c.entry, slots, out: out ?? c.entry.outName ?? "result" };
   }
   return null;
@@ -49,7 +57,9 @@ function slotVal(type: string, raw: string | undefined, ctx: DictCtx): SlotVal |
     case "mat": return ctx.matrices.has(t) ? { k: "var", n: t } : null;
     case "int": return /^-?\d+$/.test(t) ? { k: "num", v: parseInt(t, 10) } : null;
     case "num": return /^-?\d+(\.\d+)?(e-?\d+)?$/i.test(t) ? { k: "num", v: parseFloat(t) } : null;
-    case "text": case "raw": return t ? { k: "text", s: t } : null;
+    case "text": return { k: "text", s: t };
+    case "raw": return t ? { k: "text", s: t } : null;
+    case "path": { const v = t.replace(/^["']|["']$/g, ""); return v ? { k: "text", s: v } : null; }
     case "list": return listVal(t, ctx);
     case "col": { if (!ctx.hasTable) return null; const n = colName(t); return n ? { k: "col", n } : null; }
     case "cols": {
@@ -103,7 +113,7 @@ function constOnly(e: Expr, ctx: DictCtx): boolean {
 export function dictionaryGroups(): { title: string; items: { id: string; example: string; patterns: string[]; langs: string }[] }[] {
   const groups = new Map<string, { id: string; example: string; patterns: string[]; langs: string }[]>();
   for (const e of DICT) {
-    const langs = [e.py != null || e.fn?.python ? "Py" : "", e.r != null || e.fn?.r ? "R" : "", e.cpp != null || e.fn?.cpp ? "C++" : ""].filter(Boolean).join(" · ");
+    const langs = [e.py != null || e.fn?.python ? "Py" : "", e.r != null || e.fn?.r ? "R" : "", e.cpp != null || e.fn?.cpp ? "C++" : "", e.ps != null || e.fn?.ps ? "PS" : ""].filter(Boolean).join(" · ");
     if (!groups.has(e.group)) groups.set(e.group, []);
     groups.get(e.group)!.push({ id: e.id, example: e.example, patterns: e.patterns, langs });
   }

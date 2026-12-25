@@ -1,0 +1,35 @@
+Let x be 5.
+y = 3x^2 + 2x - 1
+Calculate 2 plus 3 times 4.
+What is the square root of 144
+Add 5 to x.
+Multiply x by 2.
+Set total to 0.
+For i from 1 to 10, add i to total.
+Print total.
+While x < 100, double x.
+If x > 10, print "big" otherwise print "small".
+Repeat 2 times: print "hello".
+Sum of i^2 for i from 1 to 100.
+Define f(x) = x^2 + 3x.
+Calculate f(4).
+Take the derivative of x^3 + 2x.
+Second derivative of sin(x) * x.
+Derivative of f at x = 2.
+Integrate x^2 from 0 to 3.
+Solve x^2 - 5x + 6 = 0.
+Limit of sin(x)/x as x approaches 0.
+Let v be the numbers from 1 to 10.
+Mean of v.
+Let A be [[2, 1], [1, 3]].
+Let B be [[1, 0], [0, 2]].
+Inverse of A.
+Determinant of A.
+Eigenvalues of A.
+Multiply A by B.
+Primes up to 50.
+First 10 fibonacci numbers.
+Is 97 prime.
+Set the seed to 42.
+Generate 100 random numbers from a normal distribution with mean 5 and sd 2 called noise.
+Test whether noise is normally distributed.

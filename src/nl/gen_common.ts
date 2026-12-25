@@ -4,7 +4,7 @@ import { Expr, substitute } from "./expr";
 export type Unsupported = { unsupported: string };
 export type BlockOut = { lines: string[]; note?: string } | Unsupported;
 export interface Backend {
-  lang: "python" | "r" | "cpp"; ext: string; comment: string; packages: Set<string>;
+  lang: "python" | "r" | "cpp" | "ps"; ext: string; comment: string; packages: Set<string>;
   op(o: Op): BlockOut;
   assemble(blocks: { header: string; out: BlockOut }[]): { code: string; spans: [number, number][] };
 }

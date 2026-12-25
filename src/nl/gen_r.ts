@@ -128,7 +128,7 @@ export class RGen implements Backend {
   extra = new Map<string, string>();
   private dictEnv(): Env {
     return {
-      lang: "r", ex: (e) => this.e(e), sym: (e) => this.e(e), symDecl: () => [],
+      str: (t: string) => JSON.stringify(t), lang: "r", ex: (e) => this.e(e), sym: (e) => this.e(e), symDecl: () => [],
       table: () => this.v || "df", fname: (n) => q(n), strs: (ns) => `c(${ns.map((n) => S(n)).join(", ")})`,
       list: (v: SlotVal) => v.k !== "list" ? "c()" : v.ref ? v.ref : v.col ? `as.numeric(na.omit(as.numeric(${this.v}$${q(v.col)})))` : `c(${v.items!.map((e) => this.e(e)).join(", ")})`,
       need: (kind, name) => { if (kind === "rPkg") this.lib(name); else if (kind === "rHelper") { if (HELP[name]) this.help(name); else this.extra.set(name, HELPERS.r[name]); } },

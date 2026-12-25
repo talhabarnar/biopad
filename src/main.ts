@@ -289,7 +289,7 @@ function scheduleViz(delay = 700) {
 }
 const steps = new StepsPanel(vizBox, {
   goto: (off) => { const p = Math.min(off, view.state.doc.length); view.dispatch({ selection: { anchor: p }, effects: EditorView.scrollIntoView(p, { y: "center" }) }); view.focus(); },
-  openCode: (code, ext, lang) => { const base = active ? active.title.replace(/\.steps$/i, "").replace(/^Untitled-/, "script") : "script"; const t = newTab({ title: base + ext, lang, text: code, untitled: true }); activate(t); },
+  openCode: (code, ext, lang) => { const base = active ? active.title.replace(/\.steps$/i, "").replace(/^Untitled-/, "script") : "script"; const t = newTab({ title: base + ext, lang: lang === "ps" ? "powershell" : lang, text: code, untitled: true }); activate(t); },
   insert: (text) => {
     // add the sentence on its own line after the cursor's line
     const line = view.state.doc.lineAt(view.state.selection.main.head);

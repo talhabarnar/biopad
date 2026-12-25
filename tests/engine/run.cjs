@@ -1,0 +1,73 @@
+// Engine tests: turn every dictionary example and every .steps file into code for each language, run it, report failures.
+// usage: node tests/engine/run.cjs <compiled engine dir> <languages: python,r,cpp,ps> [--only=prefix]
+// The engine is compiled first with:  npx tsc --ignoreConfig src/nl/engine.ts --outDir <dir> --module commonjs --target es2020 --skipLibCheck
+const fs = require("fs"), path = require("path"), cp = require("child_process"), os = require("os");
+const [, , engineDir, langArg = "python,r,cpp", ...flags] = process.argv;
+const only = (flags.find((f) => f.startsWith("--only=")) || "").slice(7);
+const { compile } = require(path.resolve(engineDir, "engine.js"));
+const { MATH } = require(path.resolve(engineDir, "dict/math.js"));
+const { STATS } = require(path.resolve(engineDir, "dict/stats.js"));
+const { SYSTEM } = require(path.resolve(engineDir, "dict/system.js"));
+const here = __dirname;
+const work = fs.mkdtempSync(path.join(os.tmpdir(), "biopad-engine-"));
+for (const f of fs.readdirSync(path.join(here, "data"))) fs.copyFileSync(path.join(here, "data", f), path.join(work, f));
+// files for the system sentences
+fs.mkdirSync(path.join(work, "results"), { recursive: true });
+fs.writeFileSync(path.join(work, "results", "r1.txt"), "BRCA1 found\nnothing\n");
+fs.writeFileSync(path.join(work, "notes.txt"), "chr1\tchr2\nBRCA1 line\n");
+fs.writeFileSync(path.join(work, "run.log"), Array.from({ length: 20 }, (_, i) => "line " + i).join("\n") + "\n");
+fs.copyFileSync(path.join(work, "seqs.fasta"), path.join(work, "reads.fastq"));
+const win = process.platform === "win32";
+const SAFE_SYSTEM = new Map(Object.entries({
+  fs_copy: 'copy "notes.txt" to "results"', fs_mkdir: 'create a folder "out\\plots"', fs_zip: 'zip "results" into "results.zip"',
+  fs_size: 'size of "results"', fs_find: 'find files named "*.txt" in "."', fs_count: 'count the files in "."', fs_folders: 'list the folders in "."',
+  fs_grep: 'search for "BRCA1" in all *.txt files', fs_replace: 'replace "chr" with "" in "notes.txt"', fs_hash: 'sha256 checksum of "notes.txt"',
+  fs_same: 'compare "a.csv" and "a.csv"', fs_lines: 'how many lines in "run.log"', fs_head: 'first 3 lines of "run.log"', fs_tail: 'last 3 lines of "run.log"',
+  fs_gzip: 'gzip "reads.fastq"', fs_backup: 'back up "results" to "."', fs_pwd: "show the current folder", fs_recent: "find files changed in the last 2 days",
+  fs_large: "find files larger than 0.01 MB", run_cmd: '"echo hi"'.replace(/^/, "run "), run_save: 'run "echo hello" and save the output to "out.txt"', run_time: 'time how long "echo hi" takes',
+  sleep: "wait 1 second", which: "is python installed", sys_disk: "show the free disk space", sys_mem: "show the memory usage", sys_cpu: "show the CPU usage",
+  sys_info: "show the system information", sys_uptime: "show the uptime", sys_user: "who am I", sys_procs: "show the running processes by memory",
+  env_get: "show the environment variable PATH", path_show: "show the PATH", net_ip: "show my IP address",
+}));
+
+const cases = [];
+for (const e of [...MATH, ...STATS]) cases.push({ name: "dict_" + e.id, text: (e.needsTable === false || MATH.includes(e) ? "" : "Load big.csv\n") + (MATH.includes(e) ? "Let A be [[4, 1], [1, 3]]\nLet B be [[1, 2], [3, 4]]\n" : "") + e.example, id: e.id });
+for (const e of SYSTEM) if (SAFE_SYSTEM.has(e.id)) cases.push({ name: "sys_" + e.id, text: SAFE_SYSTEM.get(e.id), id: e.id });
+for (const f of fs.readdirSync(path.join(here, "steps"))) cases.push({ name: "steps_" + f.replace(/\.steps$/, ""), text: fs.readFileSync(path.join(here, "steps", f), "utf8") });
+
+const ext = { python: ".py", r: ".R", cpp: ".cpp", ps: ".ps1" };
+function runOne(lang, file) {
+  const opt = { cwd: work, encoding: "utf8", timeout: 180000, stdio: "pipe", env: { ...process.env, MPLBACKEND: "Agg", PYTHONIOENCODING: "utf-8" } };
+  try {
+    if (lang === "python") return { ok: true, out: cp.execFileSync(win ? "python" : "python3", ["-P", file], opt) };
+    if (lang === "r") return { ok: true, out: cp.execFileSync("Rscript", [file], opt) };
+    if (lang === "ps") {
+      const out = cp.execFileSync(win ? (process.env.PS_EXE || "pwsh") : "pwsh", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file], opt);
+      return { ok: true, out };
+    }
+    const exe = file.replace(/\.cpp$/, win ? ".exe" : "");
+    if (win && !process.env.USE_GPP) cp.execFileSync("cl", ["/nologo", "/EHsc", "/std:c++17", "/O1", "/utf-8", "/w", file, "/Fe:" + exe, "/Fo:" + exe + ".obj"], opt);
+    else cp.execFileSync("g++", ["-std=c++17", "-O0", "-w", file, "-o", exe], opt);
+    return { ok: true, out: cp.execFileSync(exe, [], opt) };
+  } catch (e) { return { ok: false, out: (e.stdout || "") + (e.stderr || "") + (e.message || "") }; }
+}
+
+let fails = 0, runs = 0, skipped = 0;
+const report = [];
+for (const lang of langArg.split(",")) {
+  for (const c of cases) {
+    if (only && !c.name.startsWith(only)) continue;
+    const r = compile(c.text, lang);
+    const last = r.blocks[r.blocks.length - 1];
+    if (c.id && (!last.op || last.op.t !== "dict" || last.op.id !== c.id)) { fails++; report.push(`MATCH  ${lang} ${c.name}: "${c.text.split("\n").pop()}" was read as ${last.op ? last.op.t + " " + (last.op.id || "") : "nothing"}`); continue; }
+    if (c.id && !last.ok) { skipped++; continue; }    // this language can't do it; the code says so
+    const file = path.join(work, `${c.name}_${lang}${ext[lang]}`);
+    if (lang === "ps") fs.writeFileSync(file, "\ufeff" + r.code); else fs.writeFileSync(file, r.code);
+    runs++;
+    const res = runOne(lang, file);
+    if (!res.ok) { fails++; report.push(`FAIL   ${lang} ${c.name}\n${res.out.split("\n").slice(-12).map((l) => "         " + l).join("\n")}`); }
+  }
+}
+console.log(report.join("\n"));
+console.log(`\n${runs} scripts run, ${skipped} sentences not available in that language, ${fails} failures (work folder ${work})`);
+process.exit(fails ? 1 : 0);

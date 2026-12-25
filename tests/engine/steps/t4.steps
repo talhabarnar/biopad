@@ -1,0 +1,9 @@
+Read seqs.fasta.
+Count the sequences.
+Keep sequences longer than 300.
+Calculate the GC content of each sequence.
+Sort sequences by length descending.
+Calculate the average length.
+Translate each sequence.
+Reverse complement each sequence.
+Save the sequences to "long.fasta".

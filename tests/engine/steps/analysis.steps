@@ -1,0 +1,10 @@
+# Write instructions in plain English. The code appears on the right.
+# Switch the language there, or add a line like "Do it in R".
+Read "samples.csv" and show the first 5 rows
+Keep rows where tissue is liver
+Sort by reads descending
+Calculate the mean of gc
+Count rows by batch
+Plot a histogram of gc to "gc.png"
+Save the result to "liver.csv"
+Make the coffee

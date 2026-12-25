@@ -1,0 +1,10 @@
+Load a.csv.
+Test whether a is normally distributed.
+Kendall correlation between b and c.
+Pearson correlation between a and b.
+T-test of a by group.
+Mann-Whitney test of a by group.
+ANOVA of a by group.
+Paired t-test between b and c.
+Wilcoxon signed-rank test between b and c.
+Logistic regression of hi on b and c.

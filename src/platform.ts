@@ -77,7 +77,7 @@ export async function deepCheck(lang: string, code: string, fileName: string): P
 }
 
 export interface RunOutput { code: number; stdout: string; stderr: string; tool: string }
-export async function runCode(lang: "python" | "r" | "cpp", code: string, cwd?: string, packages: string[] = []): Promise<RunOutput> {
+export async function runCode(lang: "python" | "r" | "cpp" | "ps", code: string, cwd?: string, packages: string[] = []): Promise<RunOutput> {
   return tauriInvoke<RunOutput>("run_code", { lang, code, cwd: cwd ?? null, packages });
 }
 export async function runPython(code: string, cwd?: string): Promise<RunOutput> {

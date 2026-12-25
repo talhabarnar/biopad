@@ -1,16 +1,18 @@
 // Plain English -> Python / R / C++. Each sentence becomes one language-neutral step (ops.ts),
 // then a code writer turns the steps into a program. Deterministic: same words, same code.
+import { dictCouldMatch } from "./dict";
 import { parseSentence, applyCtx, newPCtx, stripLang, langStatement, Op, Target } from "./ops";
 import { PyGen } from "./gen_py";
 import { RGen } from "./gen_r";
 import { CppGen } from "./gen_cpp";
+import { PsGen } from "./gen_ps";
 import type { Backend, BlockOut } from "./gen_common";
 
 export type { Target };
 export interface Block { index: number; sentence: string; line: number; from: number; to: number; ok: boolean; note?: string; suggestions?: string[]; op?: Op }
 export interface Result { lang: Target; code: string; ext: string; packages: string[]; blocks: Block[]; blockLines: [number, number][] /* code line span per block */ }
 
-export const LANG_NAMES: Record<Target, string> = { python: "Python", r: "R", cpp: "C++" };
+export const LANG_NAMES: Record<Target, string> = { python: "Python", r: "R", cpp: "C++", ps: "PowerShell" };
 
 // ---------------------------------------------------------------- phrase book (also used for suggestions)
 export const PHRASEBOOK: { title: string; items: string[] }[] = [
@@ -123,7 +125,7 @@ export const PHRASEBOOK: { title: string; items: string[] }[] = [
 ];
 export const EXAMPLES = PHRASEBOOK.flatMap((g) => g.items);
 /** which languages a built-in phrase works in (C++ has no plots, computer algebra or built-in data sets) */
-export const handLangs = (example: string) => /\b(plot|chart|histogram|iris|simplify|expand|factor|integral of|json|excel)\b/i.test(example) ? "Py · R" : "Py · R · C++";
+export const handLangs = (example: string) => /\b(plot|chart|histogram|iris|simplify|expand|factor|integral of|json|excel)\b/i.test(example) ? "Py · R" : /\b(correlation|regression|t-test|whitney|anova|chi-square|normally|\[\[|inverse|determinant|eigen|multiply a by b|translate|fastq|vcf)\b/i.test(example) ? "Py · R · C++" : "Py · R · C++ · PS";
 
 // ---------------------------------------------------------------- splitting
 const VERBS = /^(let|set|define|solve|integrate|differentiate|derivative|run|do|fit|test|generate|double|halve|increase|decrease|multiply|divide|subtract|if|while|open|use|go|select|choose|pick|work|list|find|get|read|load|import|pull|take|parse|show|print|display|count|keep|filter|remove|drop|exclude|sort|order|calculate|compute|average|sum|plot|draw|make|create|save|write|export|ask|reverse|translate|add|say|repeat|for)\b/i;
@@ -147,7 +149,8 @@ export function splitSentences(text: string): { s: string; line: number; from: n
       let a = cuts[i], b = cuts[i + 1];
       // "and <verb>" also starts a new sentence
       const seg = masked.slice(a, b); const andRe = /\s+and\s+(?=[a-z])/gi; let am: RegExpExecArray | null; let start = a;
-      while (!control && (am = andRe.exec(seg))) {
+      const whole = dictCouldMatch(line.slice(a, b).trim());   // a dictionary sentence that contains "and <verb>" stays whole
+      while (!control && !whole && (am = andRe.exec(seg))) {
         const rest = line.slice(a + am.index + am[0].length);
         if (VERBS.test(rest)) { push(start, a + am.index); start = a + am.index + am[0].length; }
       }
@@ -172,7 +175,7 @@ const HINT: Record<string, string> = {
   expr: "I couldn't read the math. Write it like 3x^2 + 2x, sqrt(x), or \"x squared plus 1\".",
 };
 
-function backend(lang: Target, ops: Op[]): Backend { return lang === "r" ? new RGen() : lang === "cpp" ? new CppGen(ops) : new PyGen(ops); }
+function backend(lang: Target, ops: Op[]): Backend { return lang === "r" ? new RGen() : lang === "cpp" ? new CppGen(ops) : lang === "ps" ? new PsGen(ops) : new PyGen(ops); }
 
 /** Turn plain English into code. The language is the last "do it in …" sentence, a trailing "… in R", or `preferred`. */
 export function compile(text: string, preferred: Target = "python"): Result {

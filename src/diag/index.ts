@@ -13,7 +13,7 @@ export const MAX_CHECK = 3_000_000;
 export async function analyze(lang: string, text: string, fileName?: string): Promise<{ diags: Diag[]; outline: Sym[] }> {
   const info = LANGS[lang];
   if (lang === "steps") {
-    let pref: "python" | "r" | "cpp" = "python"; try { const l = localStorage.getItem("biopad.stepsLang"); if (l === "r" || l === "cpp") pref = l; } catch { /* ignore */ }
+    let pref: "python" | "r" | "cpp" | "ps" = "python"; try { const l = localStorage.getItem("biopad.stepsLang"); if (l === "r" || l === "cpp" || l === "ps") pref = l; } catch { /* ignore */ }
     const r = compile(text, pref);
     return { outline: [], diags: r.blocks.filter((b) => !b.ok).map((b) => ({
       from: b.from, to: b.to, severity: b.note ? "warning" as const : "error" as const, source: "plain english",

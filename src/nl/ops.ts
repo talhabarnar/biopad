@@ -14,7 +14,7 @@ function tryParse(src: string, funcs?: Set<string>): Expr | null {
   return bad(e) ? null : e;
 }
 
-export type Target = "python" | "r" | "cpp";
+export type Target = "python" | "r" | "cpp" | "ps";
 export type PathSpec = { kind: "home" | "downloads" | "desktop" | "documents" | "cwd" | "abs"; value?: string };
 export type Cond =
   | { k: "cmp"; col: string; op: ">" | "<" | ">=" | "<=" | "==" | "!="; num?: number; str?: string; field?: "len" | "gc" | "id" | "col" }
@@ -191,16 +191,16 @@ function varsOf(e: Expr, out = new Set<string>()): Set<string> {
 
 // ---------------------------------------------------------------- language selection
 export function langStatement(s: string): Target | null {
-  const m = /^(?:please\s+)?(?:do|write|make|generate|use|switch to|code|convert|translate|output|give me|run)?\s*(?:it|this|everything|the code|all of this|this code)?\s*(?:in|to|with|using|as)?\s*(python|py|r|r language|rstats|c\+\+|cpp|cplusplus)\s*(?:code|language)?(?:\s+(?:please|instead))?$/i.exec(s.trim().replace(/[.!]$/, ""));
-  if (!m) { const n = /^language\s*[:=]\s*(python|r|c\+\+|cpp)$/i.exec(s.trim()); if (!n) return null; return norm(n[1]); }
+  const m = /^(?:please\s+)?(?:do|write|make|generate|use|switch to|code|convert|translate|output|give me|run)?\s*(?:it|this|everything|the code|all of this|this code)?\s*(?:in|to|with|using|as)?\s*(python|py|r|r language|rstats|c\+\+|cpp|cplusplus|powershell|power shell|pwsh|ps)\s*(?:code|language|script)?(?:\s+(?:please|instead))?$/i.exec(s.trim().replace(/[.!]$/, ""));
+  if (!m) { const n = /^language\s*[:=]\s*(python|r|c\+\+|cpp|powershell|ps)$/i.exec(s.trim()); if (!n) return null; return norm(n[1]); }
   return norm(m[1]);
-  function norm(x: string): Target { x = x.toLowerCase(); return x.startsWith("py") ? "python" : x.startsWith("r") ? "r" : "cpp"; }
+  function norm(x: string): Target { x = x.toLowerCase().replace(/\s+/g, ""); return x.startsWith("py") ? "python" : x === "powershell" || x === "ps" || x === "pwsh" ? "ps" : x.startsWith("r") ? "r" : "cpp"; }
 }
 // trailing "... in R" on any sentence
 export function stripLang(s: string): [string, Target | null] {
-  const m = /\s*,?\s+(?:in|using|with)\s+(python|r|c\+\+|cpp)\s*$/i.exec(s.replace(/[.!]$/, ""));
+  const m = /\s*,?\s+(?:in|using|with)\s+(python|r|c\+\+|cpp|powershell|pwsh)\s*$/i.exec(s.replace(/[.!]$/, ""));
   if (!m) return [s, null];
-  const x = m[1].toLowerCase(); return [s.slice(0, m.index), x.startsWith("py") ? "python" : x === "r" ? "r" : "cpp"];
+  const x = m[1].toLowerCase(); return [s.slice(0, m.index), x.startsWith("py") ? "python" : x === "r" ? "r" : x === "powershell" || x === "pwsh" ? "ps" : "cpp"];
 }
 
 // ---------------------------------------------------------------- the sentence parser
@@ -241,6 +241,10 @@ export function parseSentence(raw: string, ctx: PCtx): ParseResult {
 
   m = /^(?:print|show|display|output|what is|what's|tell me)\s+(?:the\s+value\s+of\s+)?([A-Za-z_]\w*)$/i.exec(s);
   if (m && (known(m[1]) || ctx.funcs.has(m[1]))) return { op: { t: "printvar", name: m[1] } };
+  // ---- the sentence dictionary
+  const dm = matchDict(s, { parse: (x) => tryParse(x, F), vectors: ctx.vectors, matrices: ctx.matrices, scalars: ctx.scalars, hasTable: ctx.data === "rows" });
+  if (dm) return { op: { t: "dict", id: dm.entry.id, slots: dm.slots, out: dm.out } };
+
   // ---- program / files
   if (/^(print|say|write out|show the message|display the message)\s+["'`]/i.test(s)) return { op: { t: "print", text: quoted(s) || "" } };
   if (/\b(command[- ]line|argv|script argument)\b/i.test(s)) return { op: { t: "argv" } };
@@ -265,10 +269,6 @@ export function parseSentence(raw: string, ctx: PCtx): ParseResult {
       return { op: { t: "read", file: name ?? undefined, ftype: type, glob: ft ? (ft[2] as string) : "*", all: /\b(all|each|every)\b/i.test(s) && !name, pandas: /\b(pandas|dataframe|data frame)\b/i.test(s), folder: name && pathIn(name) ? undefined : folderIn(s) ?? undefined } };
     }
   }
-
-  // ---- the sentence dictionary
-  const dm = matchDict(s, { parse: (x) => tryParse(x, F), vectors: ctx.vectors, matrices: ctx.matrices, scalars: ctx.scalars, hasTable: ctx.data === "rows" });
-  if (dm) return { op: { t: "dict", id: dm.entry.id, slots: dm.slots, out: dm.out } };
 
   // ---- statistics (before generic "show"/"calculate")
   m = /\b(spearman|pearson|kendall)?\s*(?:rank\s+)?(?:correlation|correlate|corr|cor)\b(?:\s+test)?\s*(?:coefficient\s*)?(?:between|of|for|on)?\s+(.+)$/i.exec(s) || /^(?:run|do|perform|calculate|compute)?\s*(?:a\s+|the\s+)?(spearman|pearson|kendall)\b(?:\s+(?:test|correlation|rank correlation))?\s+(?:on|between|of|for|with)\s+(.+)$/i.exec(s);

@@ -6,11 +6,20 @@ const L = (...lines: string[]) => lines.join("\n");
 const E = (id: string, group: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r" | "cpp">, more: Partial<Entry> = {}): Entry =>
   ({ id, group, patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "scalar", ...code, ...more });
 // a scalar result in all three languages: value = formula using placeholders written in each language
-const S3 = (label: string, py: string, r: string, cpp: string) => ({
+const S3 = (label: string, py: string, r: string, cpp: string, ps: string | undefined = cppToPs(cpp)) => ({
   py: L(`{out} = ${py}`, `print(${label}, {out})`),
   r: L(`{out} <- ${r}`, `cat(${label}, {out}, "\\n")`),
   cpp: L(`{out} = ${cpp};`, `show(${label}, {out});`),
+  ps: ps === undefined ? undefined : L(`{out} = ${ps}`, `Write-Output (${label} + " " + {out})`),
 });
+// most one-line C++ formulas read the same in PowerShell once the math calls are renamed
+function cppToPs(cpp: string): string | undefined {
+  if (!cpp || /\[&\]|[{}]\s*\w+\s*[;=]|std::(vector|hypot|fmod|stoll|to_string|max\b|min\b)|\(double\)|\(long long\)|factorial\(|n_choose_k|norm_|t_p_|chisq_|quantile|v_\w+\(|integrate\(|find_roots|::max|::min/.test(cpp)) return undefined;
+  const m: Record<string, string> = { pow: "Pow", sqrt: "Sqrt", fabs: "Abs", log10: "Log10", log: "Log", exp: "Exp", sin: "Sin", cos: "Cos", tan: "Tan", acos: "Acos", asin: "Asin", atan2: "Atan2", atan: "Atan", floor: "Floor", ceil: "Ceiling", round: "Round" };
+  let ok = true;
+  const out = cpp.replace(/std::(\w+)\(/g, (_a, f: string) => { if (!m[f]) ok = false; return `[math]::${m[f]}(`; }).replace(/\bM_PI\b/g, "[math]::PI").replace(/\bM_E\b/g, "[math]::E");
+  return ok ? out : undefined;
+}
 const Q = (s: string) => JSON.stringify(s);
 
 // ---------------------------------------------------------------- helpers in each language
@@ -184,24 +193,24 @@ export const MATH: Entry[] = [
 
   // ============================================================ Lists & descriptive statistics
   ...([
-    ["sum", "(sum|total) of {xs}", "sum of 4, 8, 15, 16, 23, 42", "sum({xs})", "sum({xs})", "v_sum({xs})"],
+    ["sum", "(sum|total) of {xs}", "sum of 4, 8, 15, 16, 23, 42", "sum({xs})", "sum({xs})", "v_sum({xs})", "({xs} | Measure-Object -Sum).Sum"],
     ["product", "product of {xs}", "product of 2, 3, 4", "math.prod({xs})", "prod({xs})", "[&] { double p = 1; for (double x : {xs}) p *= x; return p; }()"],
-    ["mean", "(mean|average) of {xs}", "mean of 4, 8, 15, 16, 23, 42", "statistics.mean({xs})", "mean({xs})", "v_mean({xs})"],
-    ["median", "median of {xs}", "median of 3, 1, 4, 1, 5, 9", "statistics.median({xs})", "median({xs})", "v_median({xs})"],
+    ["mean", "(mean|average) of {xs}", "mean of 4, 8, 15, 16, 23, 42", "statistics.mean({xs})", "mean({xs})", "v_mean({xs})", "({xs} | Measure-Object -Average).Average"],
+    ["median", "median of {xs}", "median of 3, 1, 4, 1, 5, 9", "statistics.median({xs})", "median({xs})", "v_median({xs})", "(Get-Median {xs})"],
     ["mode", "mode of {xs}", "mode of 1, 2, 2, 3, 3, 3", "statistics.mode({xs})", "{ t <- table({xs}); as.numeric(names(t)[which.max(t)]) }", "[&] { auto v = {xs}; std::sort(v.begin(), v.end()); double best = v[0]; size_t run = 0, bestRun = 0; for (size_t i = 0; i < v.size(); ++i) { run = (i && v[i] == v[i - 1]) ? run + 1 : 1; if (run > bestRun) { bestRun = run; best = v[i]; } } return best; }()"],
-    ["sd", "(standard deviation|sd) of {xs}", "standard deviation of 2, 4, 4, 4, 5, 5, 7, 9", "statistics.stdev({xs})", "sd({xs})", "v_sd({xs})"],
-    ["var", "variance of {xs}", "variance of 2, 4, 4, 4, 5, 5, 7, 9", "statistics.variance({xs})", "var({xs})", "v_var({xs})"],
-    ["max", "(maximum|max|largest|biggest) (value )?(of|in) {xs}", "largest of 3, 17, 8", "max({xs})", "max({xs})", "v_max({xs})"],
-    ["min", "(minimum|min|smallest) (value )?(of|in) {xs}", "smallest of 3, 17, 8", "min({xs})", "min({xs})", "v_min({xs})"],
-    ["range", "range of {xs}", "range of 3, 17, 8", "max({xs}) - min({xs})", "diff(range({xs}))", "v_max({xs}) - v_min({xs})"],
+    ["sd", "(standard deviation|sd) of {xs}", "standard deviation of 2, 4, 4, 4, 5, 5, 7, 9", "statistics.stdev({xs})", "sd({xs})", "v_sd({xs})", "(Get-StdDev {xs})"],
+    ["var", "variance of {xs}", "variance of 2, 4, 4, 4, 5, 5, 7, 9", "statistics.variance({xs})", "var({xs})", "v_var({xs})", "(Get-Variance {xs})"],
+    ["max", "(maximum|max|largest|biggest) (value )?(of|in) {xs}", "largest of 3, 17, 8", "max({xs})", "max({xs})", "v_max({xs})", "({xs} | Measure-Object -Maximum).Maximum"],
+    ["min", "(minimum|min|smallest) (value )?(of|in) {xs}", "smallest of 3, 17, 8", "min({xs})", "min({xs})", "v_min({xs})", "({xs} | Measure-Object -Minimum).Minimum"],
+    ["range", "range of {xs}", "range of 3, 17, 8", "max({xs}) - min({xs})", "diff(range({xs}))", "v_max({xs}) - v_min({xs})", "(({xs} | Measure-Object -Maximum).Maximum - ({xs} | Measure-Object -Minimum).Minimum)"],
     ["gmean", "geometric mean of {xs}", "geometric mean of 2, 8, 4", "statistics.geometric_mean({xs})", "exp(mean(log({xs})))", "[&] { double s = 0; auto v = {xs}; for (double x : v) s += std::log(x); return std::exp(s / v.size()); }()"],
     ["hmean", "harmonic mean of {xs}", "harmonic mean of 40, 60", "statistics.harmonic_mean({xs})", "1 / mean(1 / {xs})", "[&] { double s = 0; auto v = {xs}; for (double x : v) s += 1 / x; return v.size() / s; }()"],
-    ["count", "(how many numbers (are )?in|count of|length of|number of values in) {xs}", "how many numbers in 3, 5, 7, 9", "len({xs})", "length({xs})", "(double)({xs}).size()"],
+    ["count", "(how many numbers (are )?in|count of|length of|number of values in) {xs}", "how many numbers in 3, 5, 7, 9", "len({xs})", "length({xs})", "(double)({xs}).size()", "@({xs}).Count"],
     ["sem", "standard error (of the mean )?of {xs}", "standard error of 5, 7, 8, 9, 10", "statistics.stdev({xs}) / math.sqrt(len({xs}))", "sd({xs}) / sqrt(length({xs}))", "v_sd({xs}) / std::sqrt((double)({xs}).size())"],
     ["cv", "coefficient of variation of {xs}", "coefficient of variation of 5, 7, 8, 9, 10", "statistics.stdev({xs}) / statistics.mean({xs}) * 100", "sd({xs}) / mean({xs}) * 100", "v_sd({xs}) / v_mean({xs}) * 100"],
     ["iqr", "(iqr|interquartile range) of {xs}", "interquartile range of 1, 3, 5, 7, 9, 11", "float(np.percentile({xs}, 75) - np.percentile({xs}, 25))", "IQR({xs})", "quantile({xs}, 0.75) - quantile({xs}, 0.25)"],
-  ] as const).map(([id, pat, ex, py, r, cpp]) => E("list_" + id, "Lists & summaries", [pat], ex, S3(Q(id === "sem" ? "standard error:" : id === "cv" ? "coefficient of variation (%):" : id === "iqr" ? "IQR:" : id + ":"), py, r, cpp),
-    { slots: { xs: "list" }, pyImports: [/statistics\./.test(py) && "import statistics", /math\./.test(py) && "import math", /np\./.test(py) && "import numpy as np"].filter((x): x is string => !!x), pyPkgs: /np\./.test(py) ? ["numpy"] : [], cppNeeds: ["stats"], cppHelpers: /quantile/.test(cpp) ? ["quantile"] : [] })),
+  ] as unknown as [string, string, string, string, string, string, string?][]).map(([id, pat, ex, py, r, cpp, ps]) => E("list_" + id, "Lists & summaries", [pat], ex, S3(Q(id === "sem" ? "standard error:" : id === "cv" ? "coefficient of variation (%):" : id === "iqr" ? "IQR:" : id + ":"), py, r, cpp, ps ?? undefined),
+    { slots: { xs: "list" }, psHelpers: ps && /Get-/.test(ps) ? ["stats"] : [], pyImports: [/statistics\./.test(py) && "import statistics", /math\./.test(py) && "import math", /np\./.test(py) && "import numpy as np"].filter((x): x is string => !!x), pyPkgs: /np\./.test(py) ? ["numpy"] : [], cppNeeds: ["stats"], cppHelpers: /quantile/.test(cpp) ? ["quantile"] : [] })),
   E("percentile", "Lists & summaries", ["{p}(th|st|nd|rd) percentile of {xs}"], "90th percentile of 2, 4, 6, 8, 10, 12",
     S3(Q("percentile:"), "float(np.percentile({xs}, {p}))", "unname(quantile({xs}, {p} / 100))", "quantile({xs}, {p} / 100.0)"), { slots: { xs: "list" }, pyImports: ["import numpy as np"], pyPkgs: ["numpy"], cppHelpers: ["quantile"] }),
   E("quartiles", "Lists & summaries", ["quartiles of {xs}", "five number summary of {xs}"], "quartiles of 1, 3, 5, 7, 9, 11, 13",

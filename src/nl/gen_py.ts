@@ -127,7 +127,7 @@ export class PyGen implements Backend {
   constructor(ops: Op[]) { this.pandas = ops.some((o) => PANDAS_OPS.has(o.t) || (o.t === "read" && o.pandas) || (o.t === "plot" && o.kind === "box") || (o.t === "dict" && (!!BY_ID.get(o.id)?.needsTable || Object.values(o.slots).some((v) => (v.k === "list" && v.col) || v.k === "col" || v.k === "cols")))); }
   private dictEnv(): Env {
     return {
-      lang: "python", ex: (e) => this.e(e), sym: (e) => this.se(e), symDecl: (es) => this.syms(es),
+      str: (t: string) => JSON.stringify(t), lang: "python", ex: (e) => this.e(e), sym: (e) => this.se(e), symDecl: (es) => this.syms(es),
       table: () => this.v || "df", fname: (n) => (/^[A-Za-z_]\w*$/.test(n) && !PY_KEYWORDS.has(n) ? n : `Q("${n}")`), strs: (ns) => `[${ns.map((n) => S(n)).join(", ")}]`,
       list: (v: SlotVal) => {
         if (v.k !== "list") return "[]";

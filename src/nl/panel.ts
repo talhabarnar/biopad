@@ -5,6 +5,7 @@ import { python } from "@codemirror/lang-python";
 import { cpp } from "@codemirror/lang-cpp";
 import { StreamLanguage } from "@codemirror/language";
 import { r as rMode } from "@codemirror/legacy-modes/mode/r";
+import { powerShell } from "@codemirror/legacy-modes/mode/powershell";
 import { compile, Result, Target, LANG_NAMES, PHRASEBOOK, handLangs } from "./engine";
 import { dictionaryGroups, DICT } from "./dict";
 import { themeExt } from "../editor";
@@ -31,7 +32,7 @@ export class StepsPanel {
   lang: Target = "python"; private shownLang: Target | null = null; private book: HTMLElement | null = null;
   constructor(root: HTMLElement, private hooks: { goto: (offset: number) => void; openCode: (code: string, ext: string, lang: Target) => void; insert: (text: string) => void; toast: (m: string, k?: "" | "err" | "ok") => void; dark: () => boolean; cwd: () => string | undefined }) {
     this.root = root;
-    try { const l = localStorage.getItem("biopad.stepsLang"); if (l === "python" || l === "r" || l === "cpp") this.lang = l; } catch { /* ignore */ }
+    try { const l = localStorage.getItem("biopad.stepsLang"); if (l === "python" || l === "r" || l === "cpp" || l === "ps") this.lang = l; } catch { /* ignore */ }
   }
 
   render(text: string) {
@@ -40,7 +41,7 @@ export class StepsPanel {
     if (!this.view || !this.root.contains(this.view.dom)) {
       this.root.innerHTML = "";
       const bar = document.createElement("div"); bar.className = "nl-bar";
-      bar.innerHTML = `<select class="nl-lang" title="Code language (a sentence like &quot;Do it in R&quot; also switches it)"><option value="python">Python</option><option value="r">R</option><option value="cpp">C++</option></select><span class="nl-stat"></span><span class="sp"></span><button data-a="book" title="Every sentence BioPad understands, searchable">📖 Dictionary</button><button data-a="run" title="Run on this PC">▶ Run</button><button data-a="open" title="Open the code in a new tab">Open</button><button data-a="copy">Copy</button>`;
+      bar.innerHTML = `<select class="nl-lang" title="Code language (a sentence like &quot;Do it in R&quot; also switches it)"><option value="python">Python</option><option value="r">R</option><option value="cpp">C++</option><option value="ps">PowerShell</option></select><span class="nl-stat"></span><span class="sp"></span><button data-a="book" title="Every sentence BioPad understands, searchable">📖 Dictionary</button><button data-a="run" title="Run on this PC">▶ Run</button><button data-a="open" title="Open the code in a new tab">Open</button><button data-a="copy">Copy</button>`;
       bar.addEventListener("click", (e) => { const a = (e.target as HTMLElement).closest("button")?.getAttribute("data-a"); if (a) this.action(a); });
       const sel = bar.querySelector(".nl-lang") as HTMLSelectElement; sel.value = this.lang;
       sel.addEventListener("change", () => { this.lang = sel.value as Target; try { localStorage.setItem("biopad.stepsLang", this.lang); } catch { /* ignore */ } this.render(this.lastText); });
@@ -68,7 +69,7 @@ export class StepsPanel {
         const k = this.res.blockLines.findIndex(([a, z]) => line >= a && line <= z);
         if (k >= 0) this.hooks.goto(this.res.blocks[k].from);
       });
-      const out = document.createElement("pre"); out.className = "nl-out"; out.textContent = isTauri ? "Output appears here after ▶ Run." : "▶ Run works in the desktop app (it uses Python, R or a C++ compiler on your PC). Here you can copy the code or open it in a tab."; this.out = out; this.root.appendChild(out);
+      const out = document.createElement("pre"); out.className = "nl-out"; out.textContent = isTauri ? "Output appears here after ▶ Run." : "▶ Run works in the desktop app (it uses Python, R, PowerShell or a C++ compiler on your PC). Here you can copy the code or open it in a tab."; this.out = out; this.root.appendChild(out);
     } else if (this.view.state.doc.toString() !== this.res.code || this.shownLang !== this.res.lang) {
       this.view.setState(this.state(this.res.code, this.res.lang)); this.shownLang = this.res.lang;
     }
@@ -80,7 +81,7 @@ export class StepsPanel {
   }
   private lastText = "";
   private state(code: string, lang: Target) {
-    const mode = lang === "cpp" ? cpp() : lang === "r" ? StreamLanguage.define(rMode) : python();
+    const mode = lang === "cpp" ? cpp() : lang === "r" ? StreamLanguage.define(rMode) : lang === "ps" ? StreamLanguage.define(powerShell) : python();
     return EditorState.create({ doc: code, extensions: [lineNumbers(), mode, themeExt(this.hooks.dark()), EditorState.readOnly.of(true), EditorView.editable.of(false), activeField, EditorView.lineWrapping] });
   }
   // highlight the code block of the sentence on this editor line
@@ -102,6 +103,7 @@ export class StepsPanel {
     if (a === "open") this.hooks.openCode(code, ext, lang);
     if (a === "run") {
       if (!isTauri) { this.hooks.toast(`Run uses ${lang === "cpp" ? "a C++ compiler" : name} on your PC: it works in the desktop app`, "err"); return; }
+      if (lang === "ps" && /\b(Remove-Item|Stop-Process|Stop-Service|Clear-RecycleBin|Set-ItemProperty|SetEnvironmentVariable)\b/.test(code) && !confirm("This PowerShell script deletes files, stops programs or changes settings on this PC. Run it?")) return;
       if (this.res.blocks.some((b) => !b.ok)) this.hooks.toast("Some sentences were not understood: they are skipped (TODO)");
       const out = this.out!; out.className = "nl-out running";
       out.textContent = lang === "cpp" ? "Compiling and running…" : this.res.packages.length ? `Running… (installs ${this.res.packages.join(", ")} first if they are missing)` : "Running…";

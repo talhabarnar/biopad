@@ -95,26 +95,28 @@ export function vars(e: Expr, out = new Set<string>()): Set<string> {
 }
 
 // ---------------------------------------------------------------- emitters
-export type Dialect = "py" | "sympy" | "r" | "cpp" | "text";
+export type Dialect = "py" | "sympy" | "r" | "cpp" | "ps" | "text";
 const PREC: Record<string, number> = { "+": 1, "-": 1, "*": 2, "/": 2, "%": 2, "^": 4 };
 export function emit(e: Expr, d: Dialect): string {
   const go = (x: Expr, parentPrec = 0, right = false): string => {
     switch (x.k) {
       case "num": return Number.isInteger(x.v) && d === "cpp" && Math.abs(x.v) < 1e15 ? x.v.toFixed(1) : String(x.v);
       case "var":
-        if (x.n === "pi") return d === "py" ? "math.pi" : d === "sympy" ? "sp.pi" : d === "r" ? "pi" : d === "cpp" ? "M_PI" : "π";
-        if (x.n === "e") return d === "py" ? "math.e" : d === "sympy" ? "sp.E" : d === "r" ? "exp(1)" : d === "cpp" ? "M_E" : "e";
-        return x.n;
+        if (x.n === "pi") return d === "py" ? "math.pi" : d === "sympy" ? "sp.pi" : d === "r" ? "pi" : d === "cpp" ? "M_PI" : d === "ps" ? "[math]::PI" : "π";
+        if (x.n === "e") return d === "py" ? "math.e" : d === "sympy" ? "sp.E" : d === "r" ? "exp(1)" : d === "cpp" ? "M_E" : d === "ps" ? "[math]::E" : "e";
+        return d === "ps" && !x.n.startsWith("$") && !x.n.startsWith("{") ? "$" + x.n : x.n;
       case "neg": { const s = "-" + go(x.a, 3); return parentPrec >= 3 ? `(${s})` : s; }
       case "call": return call(x.f, x.args.map((a) => go(a)));
       case "bin": {
         if (x.op === "^") {
           if (d === "cpp") return `std::pow(${go(x.a)}, ${go(x.b)})`;
+          if (d === "ps") return `[math]::Pow(${go(x.a)}, ${go(x.b)})`;
           const s = `${go(x.a, 5)}${d === "py" || d === "sympy" ? "**" : "^"}${go(x.b, 4, true)}`;
           return parentPrec > 4 || (parentPrec === 4 && !right) ? `(${s})` : s;
         }
         if (x.op === "%") {
           if (d === "cpp") return `std::fmod(${go(x.a)}, ${go(x.b)})`;
+          if (d === "ps") return `(${go(x.a)} % ${go(x.b)})`;
           if (d === "r") { const s = `${go(x.a, 3)} %% ${go(x.b, 3)}`; return parentPrec >= 2 ? `(${s})` : s; }
           if (d === "sympy") return `sp.Mod(${go(x.a)}, ${go(x.b)})`;
         }
@@ -137,6 +139,15 @@ export function emit(e: Expr, d: Dialect): string {
       const m: Record<string, string> = { ln: "sp.log", log: "sp.log", log10: "lambda_log10", fact: "sp.factorial", cbrt: "sp.cbrt", abs: "sp.Abs", ceil: "sp.ceiling", round: "round" };
       if (f === "log10") return `sp.log(${A}, 10)`; if (f === "log2") return `sp.log(${A}, 2)`;
       return FUNCS.has(f) ? `${m[f] ?? "sp." + f}(${A})` : `${f}(${A})`;
+    }
+    if (d === "ps") {
+      const m: Record<string, string> = { sqrt: "Sqrt", ln: "Log", log: "Log", log10: "Log10", exp: "Exp", sin: "Sin", cos: "Cos", tan: "Tan", asin: "Asin", acos: "Acos", atan: "Atan", sinh: "Sinh", cosh: "Cosh", tanh: "Tanh", abs: "Abs", floor: "Floor", ceil: "Ceiling", round: "Round", max: "Max", min: "Min" };
+      if (m[f]) return `[math]::${m[f]}(${A})`;
+      if (f === "log2") return `([math]::Log(${A}) / [math]::Log(2))`;
+      if (f === "cbrt") return `[math]::Pow(${A}, 1 / 3)`;
+      if (f === "fact") return `(Get-Factorial (${A}))`;
+      if (f === "gcd" || f === "lcm") return `(Get-${f === "gcd" ? "Gcd" : "Lcm"} (${a[0]}) (${a[1]}))`;
+      return `(${f} ${a.map((x) => `(${x})`).join(" ")})`;   // a PowerShell function call: f (arg1) (arg2)
     }
     if (d === "r") {
       const m: Record<string, string> = { ln: "log", fact: "factorial", ceil: "ceiling", cbrt: "", gcd: "gcd_", lcm: "lcm_" };

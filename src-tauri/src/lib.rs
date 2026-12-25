@@ -275,6 +275,18 @@ fn find_rscript() -> Option<(PathBuf, String)> {
     None
 }
 
+/// vcvars64.bat of the newest Visual Studio / Build Tools with the C++ workload, found with vswhere.
+fn find_msvc() -> Option<PathBuf> {
+    if !cfg!(windows) { return None; }
+    let pf86 = std::env::var_os("ProgramFiles(x86)")?;
+    let vswhere = PathBuf::from(pf86).join("Microsoft Visual Studio").join("Installer").join("vswhere.exe");
+    if !vswhere.is_file() { return None; }
+    let o = cmd(&vswhere.to_string_lossy()).args(["-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"]).stdout(Stdio::piped()).output().ok()?;
+    let root = String::from_utf8_lossy(&o.stdout).lines().next()?.trim().to_string();
+    let bat = PathBuf::from(root).join("VC").join("Auxiliary").join("Build").join("vcvars64.bat");
+    bat.is_file().then_some(bat)
+}
+
 fn work_dir(cwd: Option<String>) -> Option<PathBuf> {
     cwd.map(PathBuf::from).filter(|p| p.is_dir()).or_else(|| std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from))
 }
@@ -335,19 +347,41 @@ async fn run_code(lang: String, code: String, cwd: Option<String>, packages: Opt
                 }
                 "cpp" => {
                     let found = find_tool("g++").map(|t| (t, "g++")).or_else(|| find_tool("clang++").map(|t| (t, "clang++")));
-                    let Some(((exe, version), _)) = found else {
-                        return Ok(RunOutput { code: -1, stdout: String::new(), stderr: "No C++ compiler (g++ or clang++) was found on this PC. One way to get one: run  winget install BrechtSanders.WinLibs.POSIX.UCRT  in PowerShell, then restart BioPad.".into(), tool: String::new() });
-                    };
                     let src = dir.join("program.cpp");
                     let bin = dir.join(if cfg!(windows) { "program.exe" } else { "program" });
                     fs::write(&src, code.as_bytes()).map_err(|e| e.to_string())?;
-                    let mut c = cmd(exe[0]); c.args(&exe[1..]).args(["-std=c++17", "-O2", &src.to_string_lossy(), "-o", &bin.to_string_lossy()]);
+                    let (version, c) = if let Some(((exe, version), _)) = found {
+                        let mut c = cmd(exe[0]); c.args(&exe[1..]).args(["-std=c++17", "-O2", &src.to_string_lossy(), "-o", &bin.to_string_lossy()]);
+                        (version, c)
+                    } else if let Some(vcvars) = find_msvc() {
+                        // Microsoft's compiler (Visual Studio or Build Tools): set up its environment, then cl.exe
+                        let mut c = cmd("cmd");
+                        c.current_dir(&dir).args(["/C", &format!("call \"{}\" >nul && cl /nologo /EHsc /std:c++17 /O2 /utf-8 program.cpp /Fe:program.exe", vcvars.display())]);
+                        ("Microsoft C++ (cl.exe)".to_string(), c)
+                    } else {
+                        return Ok(RunOutput { code: -1, stdout: String::new(), stderr: "No C++ compiler was found on this PC. Install Visual Studio Build Tools (\"Desktop development with C++\"), or MinGW with:  winget install BrechtSanders.WinLibs.POSIX.UCRT  then restart BioPad.".into(), tool: String::new() });
+                    };
                     let (cc, cout, cerr) = run_with_timeout(c, 300)?;
                     if cc != 0 { return Ok(RunOutput { code: cc, stdout: cout, stderr: format!("Compiling failed:\n{cerr}"), tool: version }); }
                     let mut r = cmd(&bin.to_string_lossy());
                     if let Some(w) = &work { r.current_dir(w); }
                     let (code_, stdout, stderr) = run_with_timeout(r, 1800)?;
                     Ok(RunOutput { code: code_, stdout, stderr, tool: version })
+                }
+                "ps" => {
+                    // PowerShell 7 (pwsh) if installed, else Windows PowerShell 5.1
+                    let exe = ["pwsh", "powershell"].into_iter().find(|e| cmd(e).args(["-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"]).stdout(Stdio::piped()).stderr(Stdio::null()).output().map(|o| o.status.success()).unwrap_or(false));
+                    let Some(exe) = exe else {
+                        return Ok(RunOutput { code: -1, stdout: String::new(), stderr: "PowerShell was not found on this PC.".into(), tool: String::new() });
+                    };
+                    let script = dir.join("biopad_script.ps1");
+                    // a UTF-8 BOM so Windows PowerShell 5.1 reads non-ASCII text correctly
+                    let mut bytes = vec![0xEF, 0xBB, 0xBF]; bytes.extend_from_slice(code.as_bytes());
+                    fs::write(&script, bytes).map_err(|e| e.to_string())?;
+                    let mut c = cmd(exe); c.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", &script.to_string_lossy()]);
+                    if let Some(w) = &work { c.current_dir(w); }
+                    let (code_, stdout, stderr) = run_with_timeout(c, 1800)?;
+                    Ok(RunOutput { code: code_, stdout, stderr, tool: if exe == "pwsh" { "PowerShell 7".into() } else { "Windows PowerShell".into() } })
                 }
                 other => Err(format!("can't run {other} code")),
             }

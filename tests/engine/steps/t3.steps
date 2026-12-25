@@ -1,0 +1,16 @@
+Use the example data.
+Show the first 3 rows.
+Summarize the data.
+Pearson correlation between a and b.
+Kendall correlation between b and c.
+T-test of a by group.
+Paired t-test between b and c.
+Mann-Whitney test of a by group.
+ANOVA of a by group.
+Chi-square test of group and group.
+Quadratic regression of a on b.
+Keep rows where a > 10.
+Count rows by group.
+Sort by a descending.
+Calculate the median of b.
+Save the result to "filtered.csv".

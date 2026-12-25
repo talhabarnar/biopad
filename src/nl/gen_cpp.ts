@@ -395,7 +395,7 @@ export class CppGen implements Backend {
   extra = new Map<string, string>();
   private dictEnv(): Env {
     return {
-      lang: "cpp", ex: (e) => this.e(e), sym: (e) => this.e(e), symDecl: () => [],
+      str: (t: string) => JSON.stringify(t), lang: "cpp", ex: (e) => this.e(e), sym: (e) => this.e(e), symDecl: () => [],
       table: () => this.v || "df", fname: (n) => n, strs: (ns) => `{${ns.map((n) => S(n)).join(", ")}}`,
       list: (v: SlotVal) => {
         if (v.k !== "list") return "std::vector<double>{}";
