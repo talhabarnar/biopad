@@ -579,8 +579,17 @@ pv <- outer(cols, cols, Vectorize(function(i, j) if (i == j) 0 else cor.test({df
 dimnames(pv) <- list(cols, cols)
 print(round(pv, 6))`,
       cpp: R`{ std::vector<std::string> cols{cols};
-  for (size_t i = 0; i < cols.size(); ++i) for (size_t j = i + 1; j < cols.size(); ++j) correlation({df}.num(cols[i]), {df}.num(cols[j]), "pearson", cols[i] + " vs " + cols[j] + ": r ="); }` },
-    { slots: { cols: "cols" }, pyImports: SC, pyPkgs: SCP, cppNeeds: ["corr"] }),
+  for (size_t i = 0; i < cols.size(); ++i) for (size_t j = i + 1; j < cols.size(); ++j) correlation({df}.num(cols[i]), {df}.num(cols[j]), "pearson", cols[i] + " vs " + cols[j] + ": r ="); }`,
+      ps: R`$cn = {cols}; $vals = @{}; foreach ($c in $cn) { $vals[$c] = @({df} | ForEach-Object { ConvertTo-Number $_.$c }) }
+function Get-Pearson($xa, $ya) { $px = @(); $py = @(); for ($i = 0; $i -lt $xa.Count; $i++) { if ($null -ne $xa[$i] -and $null -ne $ya[$i]) { $px += $xa[$i]; $py += $ya[$i] } }
+    $mx = ($px | Measure-Object -Average).Average; $my = ($py | Measure-Object -Average).Average; $sxy = 0; $sxx = 0; $syy = 0
+    for ($i = 0; $i -lt $px.Count; $i++) { $sxy += ($px[$i] - $mx) * ($py[$i] - $my); $sxx += ($px[$i] - $mx) * ($px[$i] - $mx); $syy += ($py[$i] - $my) * ($py[$i] - $my) }
+    return @(($sxy / [math]::Sqrt($sxx * $syy)), $px.Count) }
+Write-Output (("{0,-12}" -f '') + (($cn | ForEach-Object { "{0,10}" -f $_ }) -join ''))
+foreach ($a in $cn) { $line = "{0,-12}" -f $a; foreach ($b in $cn) { $line += "{0,10:N4}" -f (Get-Pearson $vals[$a] $vals[$b])[0] }; Write-Output $line }
+Write-Output ''; Write-Output 'p-values:'
+foreach ($a in $cn) { $line = "{0,-12}" -f $a; foreach ($b in $cn) { $res = Get-Pearson $vals[$a] $vals[$b]; $r = [math]::Min(0.9999999999, [math]::Abs($res[0])); $t = $r * [math]::Sqrt(($res[1] - 2) / (1 - $r * $r)); $line += "{0,10:G4}" -f $(if ($a -eq $b) { 0 } else { Get-TP $t ($res[1] - 2) }) }; Write-Output $line }` },
+    { psHelpers: ["num", "pdist"], slots: { cols: "cols" }, pyImports: SC, pyPkgs: SCP, cppNeeds: ["corr"] }),
   P("spearman_matrix", "Correlation & regression", ["spearman correlation matrix (of|for) {cols}", "rank correlations (between|of|among) {cols}"], "Spearman correlation matrix of a, b and c",
     { py: R`print({df}[{cols}].corr(method="spearman").round(4))`, r: R`print(round(cor({df}[{cols}], method = "spearman", use = "pairwise.complete.obs"), 4))`,
       cpp: R`{ std::vector<std::string> cols{cols};
