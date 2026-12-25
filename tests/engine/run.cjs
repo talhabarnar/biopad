@@ -35,6 +35,16 @@ const SAFE_SYSTEM = new Map(Object.entries({
 const cases = [];
 for (const e of [...MATH, ...STATS]) cases.push({ name: "dict_" + e.id, text: (e.needsTable === false || MATH.includes(e) ? "" : "Load big.csv\n") + (MATH.includes(e) ? "Let A be [[4, 1], [1, 3]]\nLet B be [[1, 2], [3, 4]]\n" : "") + e.example, id: e.id });
 for (const e of SYSTEM) if (SAFE_SYSTEM.has(e.id)) cases.push({ name: "sys_" + e.id, text: SAFE_SYSTEM.get(e.id), id: e.id });
+// translation: existing code -> sentences -> each other language
+if (fs.existsSync(path.resolve(engineDir, "reverse.js"))) {
+  const { stepsForTranslation } = require(path.resolve(engineDir, "reverse.js"));
+  const SRC = { ".py": "python", ".R": "r", ".ps1": "powershell", ".cpp": "cpp" };
+  for (const f of fs.readdirSync(path.join(here, "translate"))) {
+    const src = SRC[path.extname(f)]; if (!src) continue;
+    const t = stepsForTranslation(fs.readFileSync(path.join(here, "translate", f), "utf8"), src);
+    cases.push({ name: "translate_" + f.replace(/\./g, "_"), text: t.steps, from: src === "powershell" ? "ps" : src });
+  }
+}
 for (const f of fs.readdirSync(path.join(here, "steps"))) cases.push({ name: "steps_" + f.replace(/\.steps$/, ""), text: fs.readFileSync(path.join(here, "steps", f), "utf8") });
 
 const ext = { python: ".py", r: ".R", cpp: ".cpp", ps: ".ps1" };
@@ -60,6 +70,7 @@ const report = [];
 for (const lang of langArg.split(",")) {
   for (const c of cases) {
     if (only && !c.name.startsWith(only)) continue;
+    if (c.from === lang) continue;
     const r = compile(c.text, lang);
     const last = r.blocks[r.blocks.length - 1];
     if (c.id && (!last.op || last.op.t !== "dict" || last.op.id !== c.id)) { fails++; report.push(`MATCH  ${lang} ${c.name}: "${c.text.split("\n").pop()}" was read as ${last.op ? last.op.t + " " + (last.op.id || "") : "nothing"}`); continue; }

@@ -22,7 +22,7 @@ jobs:
         with: { r-version: release }
       - run: Rscript -e "install.packages(c('haven', 'Ryacas', 'jsonlite'), repos = 'https://cloud.r-project.org')"
       - uses: ilammy/msvc-dev-cmd@v1
-      - run: npx tsc --ignoreConfig src/nl/engine.ts --outDir build/eng --module commonjs --target es2020 --skipLibCheck
+      - run: npx tsc --ignoreConfig src/nl/engine.ts src/nl/reverse.ts --outDir build/eng --module commonjs --target es2020 --skipLibCheck
       - name: Python
         run: node tests/engine/run.cjs build/eng python
       - name: R
