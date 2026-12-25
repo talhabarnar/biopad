@@ -1,9 +1,11 @@
 // Dictionary lookup: sentence -> { entry, slot values }, and the list of everything it knows.
 import { Entry, SlotVal, compile, Compiled } from "./core";
 import { MATH } from "./math";
+import { STATS } from "./stats";
 import type { Expr } from "../expr";
 
-export const DICT: Entry[] = [...MATH];
+// procedures on tables come first: their patterns are narrower than the math ones
+export const DICT: Entry[] = [...STATS, ...MATH];
 export const BY_ID = new Map(DICT.map((e) => [e.id, e]));
 let compiled: Compiled[] | null = null;
 const all = () => (compiled ??= DICT.flatMap(compile));
@@ -22,6 +24,7 @@ export function matchDict(sentence: string, ctx: DictCtx): DictMatch | null {
   let out: string | null = null;
   const om = OUT_RE.exec(s); if (om) { out = om[1]; s = s.slice(0, om.index); }
   for (const c of all()) {
+    if (c.entry.needsTable && !ctx.hasTable) continue;
     const m = c.re.exec(s); if (!m) continue;
     const slots: Record<string, SlotVal> = {}; let ok = true;
     // a slot can appear in several alternatives; only one of them captured text
@@ -48,8 +51,22 @@ function slotVal(type: string, raw: string | undefined, ctx: DictCtx): SlotVal |
     case "num": return /^-?\d+(\.\d+)?(e-?\d+)?$/i.test(t) ? { k: "num", v: parseFloat(t) } : null;
     case "text": case "raw": return t ? { k: "text", s: t } : null;
     case "list": return listVal(t, ctx);
+    case "col": { if (!ctx.hasTable) return null; const n = colName(t); return n ? { k: "col", n } : null; }
+    case "cols": {
+      if (!ctx.hasTable) return null;
+      const parts = t.replace(/^(the\s+)?(columns|variables|items)\s+/i, "").split(/\s*,\s*(?:and\s+)?|\s+and\s+/).filter(Boolean);
+      const ns = parts.flatMap((p) => /\s/.test(p.trim()) && !/^["'`]/.test(p.trim()) ? p.trim().split(/\s+/) : [p]).map(colName);
+      return ns.length && ns.every(Boolean) ? { k: "cols", ns: ns as string[] } : null;
+    }
   }
   return null;
+}
+
+const NOT_COLS = /^(the|data|table|dataset|file|rows?|values?|all|it|them|each|every|of|by|and|with|for|in|on)$/i;
+function colName(raw: string): string | null {
+  const t = raw.trim().replace(/^(the\s+)?(column|variable)\s+/i, "");
+  const q = /^["'`]([^"'`]+)["'`]$/.exec(t); if (q) return q[1];
+  return /^[A-Za-z_][\w.\-]*$/.test(t) && !NOT_COLS.test(t) ? t : null;
 }
 
 // "3, 5, 7" / "[1, 2, 3]" / "(1, 2)" / "3 5 7" / a list variable / a table column

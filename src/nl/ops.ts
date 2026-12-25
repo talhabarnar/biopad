@@ -95,7 +95,7 @@ export const quoted = (s: string): string | null => { const m = /"([^"]*)"|'([^'
 function pathIn(s: string): string | null { const q = quoted(s); if (q && /[\\/]|^[A-Za-z]:|^~/.test(q)) return q; const m = /([A-Za-z]:\\[^\s"']*|~?\/[^\s"']+)/.exec(s); return m ? m[1].replace(/[.,;]$/, "") : null; }
 export function fileNameIn(s: string): string | null {
   const q = quoted(s); if (q && /\.\w{1,6}$/.test(q)) return q;
-  const m = /\b([\w\-]+\.(csv|tsv|txt|tab|fa|fasta|fna|faa|fq|fastq|vcf|json|gz|bed|gff3?|gtf|sam|xlsx|png|pdf|svg|rds))\b/i.exec(s); return m ? m[1] : null;
+  const m = /\b([\w\-]+\.(csv|tsv|txt|tab|fa|fasta|fna|faa|fq|fastq|vcf|json|gz|bed|gff3?|gtf|sam|xlsx|sav|png|pdf|svg|rds))\b/i.exec(s); return m ? m[1] : null;
 }
 function folderIn(s: string): PathSpec | null {
   const p = pathIn(s); if (p && !/\.\w{1,6}$/.test(p)) return { kind: "abs", value: p };
@@ -104,10 +104,10 @@ function folderIn(s: string): PathSpec | null {
   return null;
 }
 const FT: [RegExp, string, string][] = [[/\b(csv)\b/i, "csv", "*.csv"], [/\b(tsv|tab[- ]separated)\b/i, "tsv", "*.tsv"], [/\b(fasta|fna|faa)\b/i, "fasta", "*.fa*"],
-  [/\b(fastq|reads? file)\b/i, "fastq", "*.f*q*"], [/\b(vcf|variant file)\b/i, "vcf", "*.vcf*"], [/\b(json)\b/i, "json", "*.json"], [/\b(text|txt)\b/i, "text", "*.txt"], [/\b(excel|xlsx)\b/i, "excel", "*.xlsx"]];
+  [/\b(fastq|reads? file)\b/i, "fastq", "*.f*q*"], [/\b(vcf|variant file)\b/i, "vcf", "*.vcf*"], [/\b(json)\b/i, "json", "*.json"], [/\b(text|txt)\b/i, "text", "*.txt"], [/\b(excel|xlsx)\b/i, "excel", "*.xlsx"], [/\b(sav|\.sav)\b/i, "sav", "*.sav"]];
 export function typeFromName(n: string): string {
   const x = n.toLowerCase().replace(/\.gz$/, "");
-  return /\.csv$/.test(x) ? "csv" : /\.(tsv|tab)$/.test(x) ? "tsv" : /\.(fa|fasta|fna|faa|ffn)$/.test(x) ? "fasta" : /\.(fq|fastq)$/.test(x) ? "fastq" : /\.vcf$/.test(x) ? "vcf" : /\.json$/.test(x) ? "json" : /\.xlsx$/.test(x) ? "excel" : "text";
+  return /\.csv$/.test(x) ? "csv" : /\.(tsv|tab)$/.test(x) ? "tsv" : /\.(fa|fasta|fna|faa|ffn)$/.test(x) ? "fasta" : /\.(fq|fastq)$/.test(x) ? "fastq" : /\.vcf$/.test(x) ? "vcf" : /\.json$/.test(x) ? "json" : /\.xlsx$/.test(x) ? "excel" : /\.sav$/.test(x) ? "sav" : "text";
 }
 const STOPCOL = /^(the|a|an|each|every|all|it|them|column|columns|rows?|values?|data|dataset|and|with|of|on|by|in|to|between|for)$/i;
 export function colAfter(s: string, after: RegExp): string | null {

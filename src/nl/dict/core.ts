@@ -13,7 +13,7 @@
 //   {xs} list/vector               {v} a name   {n} number   {s} quoted text   {out} the result's name
 import { Expr, emit, pretty } from "../expr";
 
-export type SlotType = "expr" | "list" | "var" | "mat" | "int" | "num" | "text" | "raw";
+export type SlotType = "expr" | "list" | "var" | "mat" | "int" | "num" | "text" | "raw" | "col" | "cols";
 export type Lang = "python" | "r" | "cpp";
 export interface Entry {
   id: string; group: string;
@@ -29,13 +29,16 @@ export interface Entry {
   rPkgs?: string[]; rHelpers?: string[];
   cppNeeds?: string[]; cppHelpers?: string[];
   why?: string;                          // shown when a language can't do it
+  needsTable?: boolean;                  // only matches when a table is loaded
 }
 export type SlotVal =
   | { k: "expr"; e: Expr; text: string }
   | { k: "list"; items?: Expr[]; ref?: string; col?: string; text: string }
   | { k: "var"; n: string }
   | { k: "num"; v: number }
-  | { k: "text"; s: string };
+  | { k: "text"; s: string }
+  | { k: "col"; n: string }              // one column of the loaded table
+  | { k: "cols"; ns: string[] };         // several columns
 
 // ---------------------------------------------------------------- shared helper code that entries can ask for
 export const HELPERS: Record<Lang, Record<string, string>> = { python: {}, r: {}, cpp: {} };
@@ -43,7 +46,7 @@ export function helper(lang: Lang, name: string, code: string) { HELPERS[lang][n
 
 // ---------------------------------------------------------------- pattern compiler
 const LEAD = String.raw`^(?:(?:please\s+)?(?:calculate|compute|find|get|give me|show(?: me)?|print|tell me|work out|evaluate|determine|what(?:'s| is| are)|how (?:much|many) is|i want|do)\s+)?(?:the\s+|a\s+|an\s+)?`;
-const SLOT_RE: Record<SlotType, string> = { expr: "(.+?)", list: "(.+?)", var: "([A-Za-z_]\\w*)", mat: "([A-Za-z_]\\w*)", raw: "(.+?)", int: "(-?\\d+)", num: "(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)", text: `"([^"]*)"` };
+const SLOT_RE: Record<SlotType, string> = { expr: "(.+?)", list: "(.+?)", var: "([A-Za-z_]\\w*)", mat: "([A-Za-z_]\\w*)", raw: "(.+?)", col: "(.+?)", cols: "(.+?)", int: "(-?\\d+)", num: "(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)", text: `"([^"]*)"` };
 export interface Compiled { entry: Entry; re: RegExp; names: string[] }
 export function compile(entry: Entry): Compiled[] {
   return entry.patterns.map((p) => {
@@ -91,6 +94,9 @@ export interface Env {
   list(v: SlotVal): string;       // vector/list in this language
   need(kind: "pyImport" | "pyPkg" | "pyHelper" | "rPkg" | "rHelper" | "cppNeed" | "cppHelper", name: string): void;
   symDecl(es: Expr[]): string[];  // Python: declare SymPy symbols used
+  table(): string;                // the loaded table's variable
+  fname(n: string): string;       // a column name inside a model formula
+  strs(ns: string[]): string;     // a list of column names
 }
 export function render(entry: Entry, slots: Record<string, SlotVal>, out: string, env: Env): string[] | { unsupported: string } {
   const tpl = entry.fn?.[env.lang] ? entry.fn[env.lang]!(slots, env) : env.lang === "python" ? entry.py : env.lang === "r" ? entry.r : entry.cpp;
@@ -106,13 +112,16 @@ export function render(entry: Entry, slots: Record<string, SlotVal>, out: string
   }
   const text = tpl.replace(/\{(\w+)(?::(\w+))?\}/g, (all, name: string, mod?: string) => {
     if (name === "out") return out;
+    if (name === "df" && !slots.df) return env.table();
     const v = slots[name]; if (!v) return all;
     switch (v.k) {
       case "expr": return mod === "sym" ? env.sym(v.e) : mod === "txt" ? pretty(v.e) : mod === "raw" ? v.text : env.ex(v.e);
       case "list": return mod === "txt" ? v.text : env.list(v);
       case "var": return v.n;
       case "num": return String(v.v);
-      case "text": return JSON.stringify(v.s);
+      case "text": return mod === "raw" ? v.s : JSON.stringify(v.s);
+      case "col": return mod === "f" ? env.fname(v.n) : mod === "txt" ? v.n : JSON.stringify(v.n);
+      case "cols": return mod === "f" ? v.ns.map((n) => env.fname(n)).join(" + ") : mod === "txt" ? v.ns.join(", ") : env.strs(v.ns);
     }
   });
   return [...symLines, ...text.split("\n")];

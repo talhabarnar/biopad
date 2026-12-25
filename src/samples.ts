@@ -32,6 +32,19 @@ Spearman correlation between b and c
 Linear regression of a on b and c
 T-test of a by group
 ` },
+  { name: "statistics.steps", label: "Statistics procedures", text: () => `# Statistics procedures in plain English. Try "Do it in R" at the end.
+# Read your own table with e.g. Read "survey.sav" or Read "results.csv".
+Use the example data
+Frequencies of group
+Descriptive statistics of a, b and c
+Independent samples t-test of a by group
+Correlation matrix of a, b and c
+Regression of a on b and c with standardized coefficients
+Split b into 3 groups
+One-way ANOVA of a by b_group with post hoc tests
+Cluster a, b and c into 3 groups
+Principal component analysis of a, b and c
+` },
   { name: "broken.py", label: "Python with mistakes", text: () => `# BioPad finds these mistakes and offers fixes (Problems panel, or click the lightbulb)
 import math
 

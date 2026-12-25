@@ -1,0 +1,570 @@
+// Statistics procedures on a loaded table: frequencies, descriptives, crosstabs, group comparisons,
+// models (GLM, mixed, ordinal, multinomial, survival), reliability, factor/cluster/discriminant analysis,
+// power, data preparation and diagnostic plots.
+import { Entry, helper, SlotVal } from "./core";
+import { emit, substitute, vars, Expr } from "../expr";
+
+const R = String.raw;
+type T = Partial<Pick<Entry, "py" | "r" | "cpp">>;
+const P = (id: string, group: string, patterns: string | string[], example: string, code: T, more: Partial<Entry> = {}): Entry => ({
+  id, group, patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", needsTable: true,
+  why: "This procedure is available in Python and R. Switch the language in the panel.",
+  pyImports: ["import pandas as pd"], pyPkgs: ["pandas"], ...code, ...more,
+  ...(more.pyImports ? { pyImports: ["import pandas as pd", ...more.pyImports] } : {}),
+  ...(more.pyPkgs ? { pyPkgs: ["pandas", ...more.pyPkgs] } : {}),
+});
+const SC = ["from scipy import stats"], SCP = ["scipy"];
+const SM = ["import statsmodels.api as sm", "import statsmodels.formula.api as smf"], SMP = ["statsmodels"];
+const PLT = ["import matplotlib.pyplot as plt"], PLTP = ["matplotlib"];
+
+helper("r", "describe_cols", R`describe_cols <- function(d) {
+  # n, mean, sd, min, max, skewness and kurtosis (sample-adjusted, like most statistics packages)
+  out <- t(sapply(d, function(x) {
+    x <- as.numeric(x); x <- x[!is.na(x)]; n <- length(x); m <- mean(x); s <- sd(x)
+    c(n = n, mean = m, sd = s, min = min(x), max = max(x),
+      skewness = n * sum((x - m)^3) / ((n - 1) * (n - 2) * s^3),
+      kurtosis = n * (n + 1) * sum((x - m)^4) / ((n - 1) * (n - 2) * (n - 3) * s^4) - 3 * (n - 1)^2 / ((n - 2) * (n - 3)))
+  }))
+  round(out, 4)
+}`);
+helper("python", "cronbach", R`def cronbach_alpha(items):
+    """Cronbach's alpha for a table whose columns are the items (rows with a missing item are left out)."""
+    items = items.dropna()
+    k = items.shape[1]
+    return k / (k - 1) * (1 - items.var(ddof=1).sum() / items.sum(axis=1).var(ddof=1))`);
+helper("r", "cronbach", R`cronbach_alpha <- function(items) {
+  # Cronbach's alpha for a table whose columns are the items (rows with a missing item are left out)
+  items <- na.omit(items); k <- ncol(items)
+  k / (k - 1) * (1 - sum(apply(items, 2, var)) / var(rowSums(items)))
+}`);
+helper("cpp", "group_stats", R`static void group_means(const Table& t, const std::string& value, const std::string& group) {
+    std::cout << value << " by " << group << "\n" << std::left << std::setw(16) << "group" << std::right << std::setw(8) << "n" << std::setw(14) << "mean" << std::setw(14) << "sd" << "\n";
+    for (auto& [g, v] : groups_of(t, value, group)) std::cout << std::left << std::setw(16) << g << std::right << std::setw(8) << v.size() << std::setw(14) << v_mean(v) << std::setw(14) << v_sd(v) << "\n";
+}`);
+
+// code for "compute new = formula" where the formula's names are columns
+const colExpr = (e: Expr, lang: "py" | "r"): string => {
+  const m: Record<string, Expr> = {};
+  for (const v of vars(e)) if (v !== "pi" && v !== "e") m[v] = { k: "var", n: lang === "py" ? `{df}["${v}"]` : v };
+  const s = emit(substitute(e, m), lang === "py" ? "py" : "r");
+  return lang === "py" ? s.replace(/math\.(?!pi\b|e\b)/g, "np.").replace(/math\.pi/g, "np.pi").replace(/math\.e\b/g, "np.e") : s;
+};
+const mapping = (raw: string): [string, string][] => raw.split(/\s*[,;]\s*(?:and\s+)?|\s+and\s+/).map((p) => p.split(/\s*(?:=|->|→|to|becomes)\s*/)).filter((x) => x.length === 2).map(([a, b]) => [a.replace(/^["']|["']$/g, ""), b.replace(/^["']|["']$/g, "")]);
+const lit = (v: string) => (/^-?\d+(\.\d+)?$/.test(v) ? v : JSON.stringify(v));
+const sv = (s: Record<string, SlotVal>, k: string) => s[k] as any;
+
+export const STATS: Entry[] = [
+  // ============================================================ Data files and preparation
+  P("dropna", "Preparing data", ["(remove|drop|delete|exclude) (rows|cases|observations) with (any )?missing (values|data)", "listwise deletion", "(remove|drop) missing (values|data)"], "Remove rows with missing values",
+    { py: R`n_before = len({df})
+{df} = {df}.dropna()
+print(n_before - len({df}), "rows with missing values removed,", len({df}), "left")`,
+      r: R`n_before <- nrow({df})
+{df} <- na.omit({df})
+cat(n_before - nrow({df}), "rows with missing values removed,", nrow({df}), "left\n")` }),
+  P("dropna_col", "Preparing data", ["(remove|drop|delete|exclude) (rows|cases) with (a )?missing {y}", "(remove|drop|delete|exclude) (rows|cases) where {y} is missing"], "Remove rows with missing gc",
+    { py: R`{df} = {df}.dropna(subset=[{y}])
+print(len({df}), "rows left")`, r: R`{df} <- {df}[!is.na({df}[[{y}]]) & {df}[[{y}]] != "", , drop = FALSE]
+cat(nrow({df}), "rows left\n")` }, { slots: { y: "col" } }),
+  P("compute", "Preparing data", ["compute {name} = {f}", "(create|make|add) (a )?(new )?(column|variable) {name} = {f}", "(create|make|add) (a )?(new )?(column|variable) (called|named) {name} (as|=) {f}"], "Compute ratio = reads / 1000000",
+    {}, { slots: { name: "var" }, pyImports: ["import numpy as np"], pyPkgs: ["numpy"], fn: {
+      python: (s) => `{df}["${sv(s, "name").n}"] = ${colExpr(sv(s, "f").e, "py")}\nprint({df}[["${sv(s, "name").n}"]].head())`,
+      r: (s) => `{df}$${sv(s, "name").n} <- with({df}, ${colExpr(sv(s, "f").e, "r")})\nprint(head({df}["${sv(s, "name").n}"]))`,
+    } }),
+  P("recode", "Preparing data", ["recode {y} (into|as) {name} (with|using) {map}", "recode {y} (with|using) {map}"], "Recode tissue into organ_system with liver = digestive, brain = nervous",
+    {}, { slots: { y: "col", name: "var", map: "raw" }, fn: {
+      python: (s) => { const y = sv(s, "y").n, to = s.name ? sv(s, "name").n : y; const m = mapping(sv(s, "map").s); return `${"{df}"}["${to}"] = {df}["${y}"].replace({${m.map(([a, b]) => `${lit(a)}: ${lit(b)}`).join(", ")}})\nprint({df}["${to}"].value_counts())`; },
+      r: (s) => { const y = sv(s, "y").n, to = s.name ? sv(s, "name").n : y; const m = mapping(sv(s, "map").s); const num = m.every(([, b]) => /^-?\d+(\.\d+)?$/.test(b));
+        return R`recode_map <- c(${m.map(([a, b]) => `"${a}" = "${b}"`).join(", ")})
+old <- as.character({df}[["${y}"]])
+{df}[["${to}"]] <- ` + (num ? "as.numeric(" : "") + R`ifelse(old %in% names(recode_map), recode_map[old], old)` + (num ? ")" : "") + R`
+print(table({df}[["${to}"]]))`; },
+    } }),
+  P("bin", "Preparing data", ["(split|cut|bin|categori(s|z)e|divide) {y} into {k} (equal )?(groups|bins|categories|quantiles)"], "Split age into 4 groups",
+    { py: R`{df}["{y:txt}_group"] = pd.qcut({df}[{y}], {k}, labels=False, duplicates="drop") + 1
+print({df}["{y:txt}_group"].value_counts().sort_index())`,
+      r: R`breaks <- unique(quantile({df}[[{y}]], probs = seq(0, 1, length.out = {k} + 1), na.rm = TRUE))
+{df}[["{y:txt}_group"]] <- cut({df}[[{y}]], breaks, include.lowest = TRUE, labels = FALSE)
+print(table({df}[["{y:txt}_group"]]))` }, { slots: { y: "col", k: "int" } }),
+  P("rank", "Preparing data", ["rank {y}", "(add|compute) ranks (of|for) {y}"], "Rank reads",
+    { py: R`{df}["{y:txt}_rank"] = {df}[{y}].rank()
+print({df}[[{y}, "{y:txt}_rank"]].head())`, r: R`{df}[["{y:txt}_rank"]] <- rank({df}[[{y}]], na.last = "keep")
+print(head({df}[c({y}, "{y:txt}_rank")]))` }, { slots: { y: "col" } }),
+  P("zcol", "Preparing data", ["standardi(s|z)e (the column )?{y}", "(add|save) z(-| )?scores (of|for) {y}( as a (new )?column)?"], "Standardize reads",
+    { py: R`{df}["z_{y:txt}"] = ({df}[{y}] - {df}[{y}].mean()) / {df}[{y}].std()
+print({df}[[{y}, "z_{y:txt}"]].head())`, r: R`{df}[["z_{y:txt}"]] <- as.numeric(scale({df}[[{y}]]))
+print(head({df}[c({y}, "z_{y:txt}")]))` }, { slots: { y: "col" } }),
+  P("keepcols", "Preparing data", ["keep (only )?(the )?columns {cols}", "select (the )?(columns|variables) {cols}"], "Keep only the columns sample, tissue and reads",
+    { py: R`{df} = {df}[{cols}]
+print(list({df}.columns))`, r: R`{df} <- {df}[{cols}]
+print(names({df}))`, cpp: undefined }, { slots: { cols: "cols" } }),
+  P("dropcols", "Preparing data", ["(drop|remove|delete) (the )?columns? {cols}"], "Drop the column batch",
+    { py: R`{df} = {df}.drop(columns={cols})
+print(list({df}.columns))`, r: R`{df} <- {df}[setdiff(names({df}), {cols})]
+print(names({df}))` }, { slots: { cols: "cols" } }),
+  P("rename", "Preparing data", ["rename (the column )?{y} (to|as) {name}"], "Rename gc to gc_content",
+    { py: R`{df} = {df}.rename(columns={{y}: "{name}"})
+print(list({df}.columns))`, r: R`names({df})[names({df}) == {y}] <- "{name}"
+print(names({df}))` }, { slots: { y: "col", name: "var" } }),
+  P("merge", "Preparing data", ["merge (it )?with {file} (by|on|using) {key}", "join (it )?with {file} (by|on|using) {key}"], "Merge with \"clinical.csv\" by sample",
+    {}, { slots: { file: "raw", key: "col" }, fn: {
+      python: (s) => { const f = sv(s, "file").s.replace(/^["']|["']$/g, ""); const rd = /\.xlsx?$/i.test(f) ? "read_excel" : /\.(tsv|tab|txt)$/i.test(f) ? "read_table" : /\.sav$/i.test(f) ? "sav" : "read_csv";
+        return (rd === "sav" ? `import pyreadstat\nother, _ = pyreadstat.read_sav(${JSON.stringify(f)})` : `other = pd.${rd}(${JSON.stringify(f)})`) + `\n{df} = {df}.merge(other, on={key})\nprint(len({df}), "rows,", len({df}.columns), "columns after merging")`; },
+      r: (s) => { const f = sv(s, "file").s.replace(/^["']|["']$/g, ""); const rd = /\.sav$/i.test(f) ? `as.data.frame(haven::read_sav(${JSON.stringify(f)}))` : /\.(tsv|tab|txt)$/i.test(f) ? `read.delim(${JSON.stringify(f)})` : `read.csv(${JSON.stringify(f)})`;
+        return `other <- ${rd}\n{df} <- merge({df}, other, by = {key})\ncat(nrow({df}), "rows,", ncol({df}), "columns after merging\\n")`; },
+    } }),
+  P("save_sav", "Preparing data", ["save (the result |the data |it )?(to|as) {file} as a sav file", "save (the result |the data |it )?(to|as) {file}\\.sav"], "Save the data to \"cleaned.sav\" as a sav file",
+    {}, { slots: { file: "raw" }, pyImports: ["import pyreadstat"], pyPkgs: ["pyreadstat"], rPkgs: ["haven"], fn: {
+      python: (s) => { const f = sv(s, "file").s.replace(/^["']|["']$/g, "").replace(/(\.sav)?$/i, ".sav"); return `pyreadstat.write_sav({df}, ${JSON.stringify(f)})\nprint("Saved", ${JSON.stringify(f)})`; },
+      r: (s) => { const f = sv(s, "file").s.replace(/^["']|["']$/g, "").replace(/(\.sav)?$/i, ".sav"); return `haven::write_sav({df}, ${JSON.stringify(f)})\ncat("Saved", ${JSON.stringify(f)}, "\\n")`; },
+    } }),
+
+  // ============================================================ Describing data
+  P("freq", "Describing data", ["frequenc(y|ies) (table )?(of|for) {y}", "frequency table (of|for) {y}", "frequencies {y}"], "Frequencies of tissue",
+    { py: R`counts = {df}[{y}].value_counts(dropna=False)
+table = pd.DataFrame({"count": counts, "percent": (counts / counts.sum() * 100).round(1)})
+table["cumulative %"] = (counts / counts.sum() * 100).cumsum().round(1)
+print(table)`,
+      r: R`counts <- sort(table({df}[[{y}]], useNA = "ifany"), decreasing = TRUE)
+freq <- data.frame(value = names(counts), count = as.vector(counts), percent = round(100 * as.vector(counts) / sum(counts), 1))
+freq$cumulative <- round(cumsum(100 * as.vector(counts) / sum(counts)), 1)
+print(freq, row.names = FALSE)`,
+      cpp: R`{ auto vals = {df}.str({y}); std::vector<std::pair<std::string, int>> c;
+  for (auto& v : vals) { auto it = std::find_if(c.begin(), c.end(), [&](auto& p) { return p.first == v; }); if (it == c.end()) c.push_back({v, 1}); else ++it->second; }
+  std::stable_sort(c.begin(), c.end(), [](auto& a, auto& b) { return a.second > b.second; });
+  double cum = 0; std::cout << "value\tcount\tpercent\tcumulative %\n";
+  for (auto& [v, n] : c) { double pc = 100.0 * n / vals.size(); cum += pc; std::cout << v << "\t" << n << "\t" << std::fixed << std::setprecision(1) << pc << "\t" << cum << std::defaultfloat << "\n"; } }` },
+    { slots: { y: "col" } }),
+  P("descriptives", "Describing data", ["descriptive statistics (of|for) {cols}", "descriptives (of|for) {cols}", "describe (the columns )?{cols}"], "Descriptive statistics of reads and gc",
+    { py: R`d = {df}[{cols}].apply(pd.to_numeric, errors="coerce")
+table = pd.DataFrame({"n": d.count(), "mean": d.mean(), "sd": d.std(), "min": d.min(), "max": d.max(), "skewness": d.skew(), "kurtosis": d.kurt()})
+print(table.round(4))`,
+      r: R`print(describe_cols({df}[{cols}]))`,
+      cpp: R`std::cout << std::left << std::setw(14) << "column" << std::right << std::setw(8) << "n" << std::setw(14) << "mean" << std::setw(14) << "sd" << std::setw(12) << "min" << std::setw(12) << "max" << "\n";
+for (auto& c : std::vector<std::string>{cols}) { auto x = clean({df}.num(c)); std::cout << std::left << std::setw(14) << c << std::right << std::setw(8) << x.size() << std::setw(14) << v_mean(x) << std::setw(14) << v_sd(x) << std::setw(12) << v_min(x) << std::setw(12) << v_max(x) << "\n"; }` },
+    { slots: { cols: "cols" }, rHelpers: ["describe_cols"], cppNeeds: ["stats"] }),
+  P("means_by", "Describing data", ["(means|averages) of {cols} by {g}", "compare (the )?means of {cols} by {g}", "(summari(s|z)e|describe|explore) {cols} by {g}", "aggregate {cols} by {g}"], "Means of reads and gc by tissue",
+    { py: R`print({df}.groupby({g})[{cols}].agg(["count", "mean", "std"]).round(4))`,
+      r: R`for (v in {cols}) {
+  cat("\n", v, "by", {g}, "\n")
+  s <- aggregate({df}[[v]], list(group = {df}[[{g}]]), function(x) c(n = sum(!is.na(x)), mean = mean(x, na.rm = TRUE), sd = sd(x, na.rm = TRUE)))
+  print(do.call(data.frame, s))
+}`,
+      cpp: R`for (auto& c : std::vector<std::string>{cols}) group_means({df}, c, {g});` },
+    { slots: { cols: "cols", g: "col" }, cppNeeds: ["tests"], cppHelpers: ["group_stats"] }),
+  P("crosstab", "Describing data", ["cross(-| )?tab(ulation|ulate)? (of )?{a} (by|and|with) {b}", "contingency table (of|for) {a} (and|by) {b}"], "Crosstab of tissue by batch",
+    { py: R`observed = pd.crosstab({df}[{a}], {df}[{b}])
+print(pd.crosstab({df}[{a}], {df}[{b}], margins=True, margins_name="total"))
+print("\nrow percentages:")
+print((observed.div(observed.sum(axis=1), axis=0) * 100).round(1))
+chi2, p, dof, expected = stats.chi2_contingency(observed, correction=False)
+cramers_v = (chi2 / (observed.values.sum() * (min(observed.shape) - 1))) ** 0.5
+print("\nPearson chi-square =", round(chi2, 4), " df =", dof, " p =", round(p, 6), " Cramer's V =", round(cramers_v, 4))
+if (expected < 5).any():
+    print("note:", int((expected < 5).sum()), "cells have an expected count below 5")`,
+      r: R`observed <- table({df}[[{a}]], {df}[[{b}]])
+print(addmargins(observed))
+cat("\nrow percentages:\n"); print(round(100 * prop.table(observed, 1), 1))
+test <- suppressWarnings(chisq.test(observed, correct = FALSE))
+cat("\nPearson chi-square =", round(test$statistic, 4), " df =", test$parameter, " p =", round(test$p.value, 6),
+    " Cramer's V =", round(sqrt(test$statistic / (sum(observed) * (min(dim(observed)) - 1))), 4), "\n")
+if (any(test$expected < 5)) cat("note:", sum(test$expected < 5), "cells have an expected count below 5\n")`,
+      cpp: R`chi_square({df}.str({a}), {df}.str({b}));` },
+    { slots: { a: "col", b: "col" }, pyImports: SC, pyPkgs: SCP, cppNeeds: ["tests"] }),
+  P("qq", "Describing data", ["(q-?q|quantile-quantile|normal probability) plot (of|for) {y}"], "Q-Q plot of gc",
+    { py: R`plt.figure(figsize=(5, 5))
+stats.probplot({df}[{y}].dropna(), dist="norm", plot=plt)
+plt.title("Normal Q-Q plot of {y:txt}")
+plt.savefig("qq_{y:txt}.png", dpi=150)
+print("Saved plot to qq_{y:txt}.png")`,
+      r: R`png("qq_{y:txt}.png", width = 1000, height = 1000, res = 200)
+qqnorm({df}[[{y}]], main = "Normal Q-Q plot of {y:txt}"); qqline({df}[[{y}]], col = "red")
+invisible(dev.off()); cat("Saved plot to qq_{y:txt}.png\n")` },
+    { slots: { y: "col" }, pyImports: [...SC, ...PLT], pyPkgs: [...SCP, ...PLTP] }),
+  P("pairs", "Describing data", ["scatter(plot)? matrix (of|for) {cols}", "pairs plot (of|for) {cols}"], "Scatter matrix of a, b and c",
+    { py: R`pd.plotting.scatter_matrix({df}[{cols}], figsize=(8, 8), diagonal="hist")
+plt.savefig("scatter_matrix.png", dpi=150)
+print("Saved plot to scatter_matrix.png")`,
+      r: R`png("scatter_matrix.png", width = 1600, height = 1600, res = 200)
+pairs({df}[{cols}], pch = 19, col = "#2f6fe080")
+invisible(dev.off()); cat("Saved plot to scatter_matrix.png\n")` },
+    { slots: { cols: "cols" }, pyImports: PLT, pyPkgs: PLTP }),
+
+  // ============================================================ Comparing groups
+  P("ttest_report", "Comparing groups", ["independent(-| )samples t(-| )?test (of|for) {y} by {g}", "full t(-| )?test (of|for) {y} by {g}"], "Independent samples t-test of a by group",
+    { py: R`groups = [(name, g[{y}].dropna()) for name, g in {df}.groupby({g})]
+if len(groups) != 2:
+    raise SystemExit("this test needs exactly 2 groups; found " + str(len(groups)))
+(n1, x1), (n2, x2) = groups
+for name, x in groups:
+    print(name, " n =", len(x), " mean =", round(x.mean(), 4), " sd =", round(x.std(), 4))
+lev = stats.levene(x1, x2, center="mean")
+print("Levene's test for equal variances: F =", round(lev.statistic, 4), " p =", round(lev.pvalue, 4))
+equal = stats.ttest_ind(x1, x2, equal_var=True)
+welch = stats.ttest_ind(x1, x2, equal_var=False)
+print("equal variances assumed:     t =", round(equal.statistic, 4), " df =", len(x1) + len(x2) - 2, " p =", round(equal.pvalue, 6))
+print("equal variances not assumed: t =", round(welch.statistic, 4), " p =", round(welch.pvalue, 6))
+pooled = (((len(x1) - 1) * x1.var() + (len(x2) - 1) * x2.var()) / (len(x1) + len(x2) - 2)) ** 0.5
+print("Cohen's d =", round((x1.mean() - x2.mean()) / pooled, 4))`,
+      r: R`d <- {df}[!is.na({df}[[{y}]]), ]; f <- factor(d[[{g}]])
+if (nlevels(f) != 2) stop("this test needs exactly 2 groups; found ", nlevels(f))
+x1 <- d[[{y}]][f == levels(f)[1]]; x2 <- d[[{y}]][f == levels(f)[2]]
+for (l in levels(f)) { x <- d[[{y}]][f == l]; cat(l, " n =", length(x), " mean =", round(mean(x), 4), " sd =", round(sd(x), 4), "\n") }
+dev <- abs(d[[{y}]] - ave(d[[{y}]], f))
+lev <- anova(lm(dev ~ f))
+cat("Levene's test for equal variances: F =", round(lev$"F value"[1], 4), " p =", round(lev$"Pr(>F)"[1], 4), "\n")
+eq <- t.test(x1, x2, var.equal = TRUE); we <- t.test(x1, x2)
+cat("equal variances assumed:     t =", round(eq$statistic, 4), " df =", eq$parameter, " p =", round(eq$p.value, 6), "\n")
+cat("equal variances not assumed: t =", round(we$statistic, 4), " df =", round(we$parameter, 2), " p =", round(we$p.value, 6), "\n")
+pooled <- sqrt(((length(x1) - 1) * var(x1) + (length(x2) - 1) * var(x2)) / (length(x1) + length(x2) - 2))
+cat("Cohen's d =", round((mean(x1) - mean(x2)) / pooled, 4), "\n")` },
+    { slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
+  P("levene", "Comparing groups", ["levene'?s test (of|for) {y} by {g}", "(test )?(equality|homogeneity) of variances? (of|for) {y} by {g}"], "Levene's test of a by group",
+    { py: R`res = stats.levene(*[g[{y}].dropna() for _, g in {df}.groupby({g})], center="mean")
+print("Levene's test: F =", round(res.statistic, 4), " p =", round(res.pvalue, 4))`,
+      r: R`d <- {df}[!is.na({df}[[{y}]]), ]; f <- factor(d[[{g}]])
+res <- anova(lm(abs(d[[{y}]] - ave(d[[{y}]], f)) ~ f))
+cat("Levene's test: F =", round(res$"F value"[1], 4), " p =", round(res$"Pr(>F)"[1], 4), "\n")` },
+    { slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
+  P("cohen_d", "Comparing groups", ["cohen'?s d (of|for) {y} by {g}", "effect size (of|for) {y} by {g}"], "Cohen's d of a by group",
+    { py: R`(n1, x1), (n2, x2) = [(name, g[{y}].dropna()) for name, g in {df}.groupby({g})][:2]
+pooled = (((len(x1) - 1) * x1.var() + (len(x2) - 1) * x2.var()) / (len(x1) + len(x2) - 2)) ** 0.5
+print("Cohen's d (", n1, "vs", n2, ") =", round((x1.mean() - x2.mean()) / pooled, 4))`,
+      r: R`f <- factor({df}[[{g}]]); x1 <- na.omit({df}[[{y}]][f == levels(f)[1]]); x2 <- na.omit({df}[[{y}]][f == levels(f)[2]])
+pooled <- sqrt(((length(x1) - 1) * var(x1) + (length(x2) - 1) * var(x2)) / (length(x1) + length(x2) - 2))
+cat("Cohen's d (", levels(f)[1], "vs", levels(f)[2], ") =", round((mean(x1) - mean(x2)) / pooled, 4), "\n")`,
+      cpp: R`{ auto g = groups_of({df}, {y}, {g}); auto& a = g[0].second; auto& b = g[1].second;
+  double pooled = std::sqrt(((a.size() - 1) * v_var(a) + (b.size() - 1) * v_var(b)) / (a.size() + b.size() - 2));
+  std::cout << "Cohen's d (" << g[0].first << " vs " << g[1].first << ") = " << (v_mean(a) - v_mean(b)) / pooled << "\n"; }` },
+    { slots: { y: "col", g: "col" }, cppNeeds: ["tests"] }),
+  P("anova_report", "Comparing groups", ["one(-| )way anova (of|for) {y} by {g} with post(-| )?hoc( tests)?", "anova (of|for) {y} by {g} with (tukey|post(-| )?hoc)( tests)?"], "One-way ANOVA of yield by fertilizer with post hoc tests",
+    { py: R`print({df}.groupby({g})[{y}].agg(["count", "mean", "std"]).round(4))
+model = smf.ols('{y:f} ~ C({g:f})', data={df}).fit()
+print(sm.stats.anova_lm(model, typ=1))
+from statsmodels.stats.multicomp import pairwise_tukeyhsd
+d = {df}[[{y}, {g}]].dropna()
+print(pairwise_tukeyhsd(d[{y}], d[{g}].astype(str)))`,
+      r: R`print(aggregate({df}[[{y}]], list(group = {df}[[{g}]]), function(x) round(c(n = sum(!is.na(x)), mean = mean(x, na.rm = TRUE), sd = sd(x, na.rm = TRUE)), 4)))
+model <- aov({y:f} ~ factor({g:f}), data = {df})
+print(summary(model))
+print(TukeyHSD(model))` },
+    { slots: { y: "col", g: "col" }, pyImports: SM, pyPkgs: SMP }),
+  P("tukey", "Comparing groups", ["(tukey|post(-| )?hoc|pairwise) (test|tests|comparisons) (of|for) {y} by {g}", "tukey hsd (of|for) {y} by {g}"], "Tukey test of a by group",
+    { py: R`from statsmodels.stats.multicomp import pairwise_tukeyhsd
+d = {df}[[{y}, {g}]].dropna()
+print(pairwise_tukeyhsd(d[{y}], d[{g}].astype(str)))`, r: R`print(TukeyHSD(aov({y:f} ~ factor({g:f}), data = {df})))` },
+    { slots: { y: "col", g: "col" }, pyPkgs: SMP }),
+  P("anova2", "Comparing groups", ["two(-| )way anova (of|for) {y} by {a} and {b}", "factorial anova (of|for) {y} by {a} and {b}"], "Two-way ANOVA of yield by fertilizer and water",
+    { py: R`model = smf.ols('{y:f} ~ C({a:f}) * C({b:f})', data={df}).fit()
+print(sm.stats.anova_lm(model, typ=1))  # sequential sums of squares, the same as R's summary(aov())`,
+      r: R`print(summary(aov({y:f} ~ factor({a:f}) * factor({b:f}), data = {df})))  # sequential sums of squares` },
+    { slots: { y: "col", a: "col", b: "col" }, pyImports: SM, pyPkgs: SMP }),
+  P("ancova", "Comparing groups", ["ancova (of|for) {y} by {g} (controlling for|adjusting for|with (the )?covariate) {c}", "analysis of covariance (of|for) {y} by {g} (controlling for|with covariate) {c}"], "ANCOVA of a by group controlling for b",
+    { py: R`model = smf.ols('{y:f} ~ {c:f} + C({g:f})', data={df}).fit()
+print(sm.stats.anova_lm(model, typ=2))  # each term adjusted for the other
+print(model.params.round(4))`, r: R`model <- lm({y:f} ~ {c:f} + factor({g:f}), data = {df})
+print(drop1(model, test = "F"))  # each term adjusted for the other
+print(round(coef(model), 4))` },
+    { slots: { y: "col", g: "col", c: "col" }, pyImports: SM, pyPkgs: SMP }),
+  P("kruskal", "Comparing groups", ["kruskal(-| )wallis (test )?(of|for) {y} by {g}"], "Kruskal-Wallis test of a by group",
+    { py: R`res = stats.kruskal(*[g[{y}].dropna() for _, g in {df}.groupby({g})])
+print("Kruskal-Wallis H =", round(res.statistic, 4), " p =", round(res.pvalue, 6))`, r: R`print(kruskal.test({y:f} ~ factor({g:f}), data = {df}))` },
+    { slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
+  P("friedman", "Comparing groups", ["friedman (test )?(of|on|for) {cols}"], "Friedman test of a, b and c",
+    { py: R`d = {df}[{cols}].dropna()
+res = stats.friedmanchisquare(*[d[c] for c in {cols}])
+print("Friedman chi-square =", round(res.statistic, 4), " p =", round(res.pvalue, 6))`, r: R`print(friedman.test(as.matrix(na.omit({df}[{cols}]))))` },
+    { slots: { cols: "cols" }, pyImports: SC, pyPkgs: SCP }),
+  P("mcnemar", "Comparing groups", ["mcnemar'?s? test (of|for) {a} and {b}"], "McNemar test of before and after",
+    { py: R`from statsmodels.stats.contingency_tables import mcnemar
+table = pd.crosstab({df}[{a}], {df}[{b}])
+print(table)
+print(mcnemar(table, exact=False, correction=True))`, r: R`tab <- table({df}[[{a}]], {df}[[{b}]]); print(tab); print(mcnemar.test(tab))` },
+    { slots: { a: "col", b: "col" }, pyPkgs: SMP }),
+  P("fisher", "Comparing groups", ["fisher'?s? exact test (of|for|on) {a} (and|by) {b}"], "Fisher's exact test of treated and response",
+    { py: R`table = pd.crosstab({df}[{a}], {df}[{b}])
+print(table)
+if table.shape == (2, 2):
+    odds, p = stats.fisher_exact(table)
+    print("odds ratio =", round(odds, 4), " p =", round(p, 6))
+else:
+    print("p =", round(stats.fisher_exact(table.values).pvalue, 6))`, r: R`tab <- table({df}[[{a}]], {df}[[{b}]]); print(tab); print(fisher.test(tab))` },
+    { slots: { a: "col", b: "col" }, pyImports: SC, pyPkgs: SCP }),
+  P("gof", "Comparing groups", ["chi(-| )?square goodness(-| )of(-| )fit (test )?(of|for) {y}", "are the categories of {y} equally common"], "Chi-square goodness of fit test of tissue",
+    { py: R`counts = {df}[{y}].value_counts()
+print(counts)
+res = stats.chisquare(counts)
+print("chi-square =", round(res.statistic, 4), " df =", len(counts) - 1, " p =", round(res.pvalue, 6))`, r: R`counts <- table({df}[[{y}]]); print(counts); print(chisq.test(counts))` },
+    { slots: { y: "col" }, pyImports: SC, pyPkgs: SCP }),
+  P("ks", "Comparing groups", ["kolmogorov(-| )smirnov (test )?(of|for) {y}", "ks test (of|for) {y}"], "Kolmogorov-Smirnov test of gc",
+    { py: R`x = {df}[{y}].dropna()
+res = stats.kstest((x - x.mean()) / x.std(), "norm")
+print("Kolmogorov-Smirnov D =", round(res.statistic, 4), " p =", round(res.pvalue, 4), "(against a normal with the sample mean and sd)")`,
+      r: R`x <- na.omit({df}[[{y}]])
+res <- suppressWarnings(ks.test(as.numeric(scale(x)), "pnorm"))
+cat("Kolmogorov-Smirnov D =", round(res$statistic, 4), " p =", round(res$p.value, 4), "(against a normal with the sample mean and sd)\n")` },
+    { slots: { y: "col" }, pyImports: SC, pyPkgs: SCP }),
+  P("binom_test", "Comparing groups", ["binomial test (of|for) {k} (successes )?(in|out of) {n} (trials )?(against|with) (p|probability)( =)? {p}"], "Binomial test of 7 successes out of 20 against p = 0.5",
+    { py: R`res = stats.binomtest({k}, {n}, {p})
+print("binomial test: p =", round(res.pvalue, 6), " estimate =", {k} / {n})`, r: R`print(binom.test({k}, {n}, {p}))` },
+    { slots: { k: "int", n: "int", p: "num" }, needsTable: false, pyImports: SC, pyPkgs: SCP }),
+
+  // ============================================================ Relationships
+  P("corr_matrix", "Correlation & regression", ["(pearson )?correlation matrix (of|for) {cols}", "correlations (between|of|among) {cols}"], "Correlation matrix of a, b and c",
+    { py: R`cols = {cols}
+print({df}[cols].corr().round(4))
+print("\np-values:")
+pv = pd.DataFrame(index=cols, columns=cols, dtype=float)
+for i in cols:
+    for j in cols:
+        d = {df}[[i, j]].dropna()
+        pv.loc[i, j] = 0.0 if i == j else stats.pearsonr(d[i], d[j]).pvalue
+print(pv.round(6))`,
+      r: R`cols <- {cols}
+print(round(cor({df}[cols], use = "pairwise.complete.obs"), 4))
+cat("\np-values:\n")
+pv <- outer(cols, cols, Vectorize(function(i, j) if (i == j) 0 else cor.test({df}[[i]], {df}[[j]])$p.value))
+dimnames(pv) <- list(cols, cols)
+print(round(pv, 6))`,
+      cpp: R`{ std::vector<std::string> cols{cols};
+  for (size_t i = 0; i < cols.size(); ++i) for (size_t j = i + 1; j < cols.size(); ++j) correlation({df}.num(cols[i]), {df}.num(cols[j]), "pearson", cols[i] + " vs " + cols[j] + ": r ="); }` },
+    { slots: { cols: "cols" }, pyImports: SC, pyPkgs: SCP, cppNeeds: ["corr"] }),
+  P("spearman_matrix", "Correlation & regression", ["spearman correlation matrix (of|for) {cols}", "rank correlations (between|of|among) {cols}"], "Spearman correlation matrix of a, b and c",
+    { py: R`print({df}[{cols}].corr(method="spearman").round(4))`, r: R`print(round(cor({df}[{cols}], method = "spearman", use = "pairwise.complete.obs"), 4))`,
+      cpp: R`{ std::vector<std::string> cols{cols};
+  for (size_t i = 0; i < cols.size(); ++i) for (size_t j = i + 1; j < cols.size(); ++j) correlation({df}.num(cols[i]), {df}.num(cols[j]), "spearman", cols[i] + " vs " + cols[j] + ": rho ="); }` },
+    { slots: { cols: "cols" }, cppNeeds: ["corr"] }),
+  P("partial_corr", "Correlation & regression", ["partial correlation (of|between) {x} and {y} (controlling for|adjusting for|removing) {zs}"], "Partial correlation between a and b controlling for c",
+    { py: R`d = {df}[[{x}, {y}] + {zs}].dropna()
+Z = np.column_stack([np.ones(len(d))] + [d[z] for z in {zs}])
+rx = d[{x}] - Z @ np.linalg.lstsq(Z, d[{x}], rcond=None)[0]
+ry = d[{y}] - Z @ np.linalg.lstsq(Z, d[{y}], rcond=None)[0]
+r = np.corrcoef(rx, ry)[0, 1]
+dof = len(d) - 2 - len({zs})
+t = r * np.sqrt(dof / (1 - r * r))
+print("partial r =", round(r, 4), " df =", dof, " p =", round(2 * stats.t.sf(abs(t), dof), 6))`,
+      r: R`d <- na.omit({df}[c({x}, {y}, {zs})])
+rx <- resid(lm(d[[{x}]] ~ ., data = d[{zs}])); ry <- resid(lm(d[[{y}]] ~ ., data = d[{zs}]))
+r <- cor(rx, ry); dof <- nrow(d) - 2 - length({zs})
+cat("partial r =", round(r, 4), " df =", dof, " p =", round(2 * pt(-abs(r * sqrt(dof / (1 - r^2))), dof), 6), "\n")` },
+    { slots: { x: "col", y: "col", zs: "cols" }, pyImports: ["import numpy as np", ...SC], pyPkgs: ["numpy", ...SCP] }),
+  P("std_regression", "Correlation & regression", ["(linear )?regression of {y} on {xs} with (standardi(s|z)ed coefficients|betas)", "standardi(s|z)ed regression of {y} on {xs}"], "Regression of a on b and c with standardized coefficients",
+    { py: R`d = {df}[[{y}] + {xs}].dropna()
+model = smf.ols('{y:f} ~ {xs:f}', data=d).fit()
+print(model.summary())
+z = (d - d.mean()) / d.std()
+print("\nstandardized coefficients (beta):")
+print(smf.ols('{y:f} ~ {xs:f}', data=z).fit().params.drop("Intercept").round(4))`,
+      r: R`d <- na.omit({df}[c({y}, {xs})])
+model <- lm({y:f} ~ {xs:f}, data = d)
+print(summary(model))
+cat("\nstandardized coefficients (beta):\n")
+print(round(coef(lm({y:f} ~ {xs:f}, data = as.data.frame(scale(d))))[-1], 4))` },
+    { slots: { y: "col", xs: "cols" }, pyImports: SM, pyPkgs: SMP }),
+  P("vif", "Correlation & regression", ["(vif|variance inflation factors?|collinearity (statistics|diagnostics)) (of|for) {xs}"], "VIF of a, b and c",
+    { py: R`from statsmodels.stats.outliers_influence import variance_inflation_factor
+X = sm.add_constant({df}[{xs}].dropna())
+for i, name in enumerate(X.columns):
+    if name != "const":
+        print(name, " VIF =", round(variance_inflation_factor(X.values, i), 4))`,
+      r: R`X <- na.omit({df}[{xs}])
+for (v in {xs}) { r2 <- summary(lm(X[[v]] ~ ., data = X[setdiff({xs}, v)]))$r.squared; cat(v, " VIF =", round(1 / (1 - r2), 4), "\n") }` },
+    { slots: { xs: "cols" }, pyImports: SM, pyPkgs: SMP }),
+  P("stepwise", "Correlation & regression", ["(stepwise|backward) regression of {y} on {xs}"], "Stepwise regression of a on b, c and group",
+    { py: R`terms = list({xs})
+d = {df}[[{y}] + terms].dropna()
+def fit(ts):
+    return smf.ols('{y:f} ~ ' + (" + ".join(ts) if ts else "1"), data=d).fit()
+best = fit(terms)
+while terms:
+    tries = [(fit([t for t in terms if t != drop]).aic, drop) for drop in terms]
+    aic, drop = min(tries)
+    if aic >= best.aic:
+        break
+    print("removing", drop, " AIC", round(best.aic, 2), "->", round(aic, 2))
+    terms.remove(drop)
+    best = fit(terms)
+print(best.summary())`,
+      r: R`d <- na.omit({df}[c({y}, {xs})])
+model <- step(lm({y:f} ~ {xs:f}, data = d), direction = "backward")
+print(summary(model))` },
+    { slots: { y: "col", xs: "cols" }, pyImports: SM, pyPkgs: SMP, why: "Model selection is available in Python and R." }),
+  P("poisson_reg", "Correlation & regression", ["poisson regression of {y} on {xs}", "(count|log-linear) regression of {y} on {xs}"], "Poisson regression of visits on age and dose",
+    { py: R`model = smf.glm('{y:f} ~ {xs:f}', data={df}, family=sm.families.Poisson()).fit()
+print(model.summary())`, r: R`print(summary(glm({y:f} ~ {xs:f}, data = {df}, family = poisson)))` },
+    { slots: { y: "col", xs: "cols" }, pyImports: SM, pyPkgs: SMP }),
+  P("multinomial", "Correlation & regression", ["multinomial (logistic )?regression of {y} on {xs}"], "Multinomial regression of species on sepal_length and sepal_width",
+    { py: R`d = {df}[[{y}] + {xs}].dropna()
+model = smf.mnlogit('{y:f} ~ {xs:f}', data=d.assign(**{{y}: d[{y}].astype("category").cat.codes})).fit()
+print("outcome codes:", dict(enumerate(d[{y}].astype("category").cat.categories)))
+print(model.summary())`,
+      r: R`model <- nnet::multinom(factor({y:f}) ~ {xs:f}, data = {df}, trace = FALSE)
+print(summary(model))
+z <- summary(model)$coefficients / summary(model)$standard.errors
+cat("\np-values:\n"); print(round(2 * pnorm(-abs(z)), 6))` },
+    { slots: { y: "col", xs: "cols" }, pyImports: SM, pyPkgs: SMP, rPkgs: ["nnet"] }),
+  P("ordinal", "Correlation & regression", ["ordinal (logistic )?regression of {y} on {xs}", "proportional odds (model|regression) of {y} on {xs}"], "Ordinal regression of rating on age and dose",
+    { py: R`from statsmodels.miscmodels.ordinal_model import OrderedModel
+d = {df}[[{y}] + {xs}].dropna()
+model = OrderedModel(d[{y}].astype("category").cat.as_ordered(), d[{xs}], distr="logit").fit(method="bfgs", disp=False)
+print(model.summary())
+cuts = model.model.transform_threshold_params(model.params)[1:-1]
+print("\ncut points between categories:", cuts.round(4))`,
+      r: R`d <- na.omit({df}[c({y}, {xs})])
+model <- MASS::polr(factor({y:f}, ordered = TRUE) ~ {xs:f}, data = d, Hess = TRUE)
+tab <- coef(summary(model)); p <- 2 * pnorm(-abs(tab[, "t value"]))
+print(cbind(tab, p = round(p, 6)))` },
+    { slots: { y: "col", xs: "cols" }, pyPkgs: SMP, rPkgs: ["MASS"] }),
+  P("mixed", "Correlation & regression", ["(linear )?mixed (effects )?model of {y} on {xs} with (a )?random (intercept|effect) (for|of|by|per) {g}", "multilevel model of {y} on {xs} (grouped by|with groups) {g}"], "Mixed model of a on b with random intercept for group",
+    { py: R`d = {df}[[{y}, {g}] + {xs}].dropna()
+model = smf.mixedlm('{y:f} ~ {xs:f}', d, groups=d[{g}]).fit(reml=True)
+print(model.summary())`,
+      r: R`d <- na.omit({df}[c({y}, {g}, {xs})])
+model <- nlme::lme({y:f} ~ {xs:f}, random = ~ 1 | {g:f}, data = d, method = "REML")
+print(summary(model))` },
+    { slots: { y: "col", xs: "cols", g: "col" }, pyImports: SM, pyPkgs: SMP, rPkgs: ["nlme"] }),
+
+  // ============================================================ Scales, dimensions, clusters
+  P("cronbach", "Scales & dimensions", ["(cronbach('?s)? )?alpha (of|for) {cols}", "reliability (analysis )?(of|for) {cols}", "internal consistency (of|for) {cols}"], "Cronbach's alpha of q1, q2, q3 and q4",
+    { py: R`items = {df}[{cols}]
+print("Cronbach's alpha =", round(cronbach_alpha(items), 4), " (", items.dropna().shape[0], "complete rows,", len({cols}), "items )")
+for c in {cols}:
+    print("  alpha if", c, "is removed:", round(cronbach_alpha(items.drop(columns=c)), 4))`,
+      r: R`items <- {df}[{cols}]
+cat("Cronbach's alpha =", round(cronbach_alpha(items), 4), " (", nrow(na.omit(items)), "complete rows,", length({cols}), "items )\n")
+for (v in {cols}) cat("  alpha if", v, "is removed:", round(cronbach_alpha(items[setdiff({cols}, v)]), 4), "\n")` },
+    { slots: { cols: "cols" }, pyHelpers: ["cronbach"], rHelpers: ["cronbach"] }),
+  P("pca", "Scales & dimensions", ["(principal component analysis|principal components|pca) (of|on|for) {cols}"], "Principal component analysis of a, b and c",
+    { py: R`d = {df}[{cols}].dropna()
+z = (d - d.mean()) / d.std()
+values, vectors = np.linalg.eigh(np.corrcoef(z.T))
+order = values.argsort()[::-1]
+values, vectors = values[order], vectors[:, order]
+print(pd.DataFrame({"eigenvalue": values, "% of variance": 100 * values / values.sum(), "cumulative %": np.cumsum(100 * values / values.sum())}, index=["PC" + str(i + 1) for i in range(len(values))]).round(3))
+print("\nloadings:")
+print(pd.DataFrame(vectors * np.sqrt(values), index={cols}, columns=["PC" + str(i + 1) for i in range(len(values))]).round(3))`,
+      r: R`d <- na.omit({df}[{cols}])
+p <- prcomp(d, scale. = TRUE)
+print(summary(p))
+cat("\nloadings:\n"); print(round(p$rotation %*% diag(p$sdev), 3))` },
+    { slots: { cols: "cols" }, pyImports: ["import numpy as np"], pyPkgs: ["numpy"] }),
+  P("factor", "Scales & dimensions", ["factor analysis (of|on|for) {cols} with {k} factors?", "extract {k} factors? from {cols}"], "Factor analysis of q1, q2, q3, q4, q5 and q6 with 2 factors",
+    { py: R`from sklearn.decomposition import FactorAnalysis
+d = {df}[{cols}].dropna()
+z = (d - d.mean()) / d.std()
+fa = FactorAnalysis(n_components={k}, rotation="varimax", random_state=0).fit(z)
+print("loadings (varimax):")
+print(pd.DataFrame(fa.components_.T, index={cols}, columns=["factor" + str(i + 1) for i in range({k})]).round(3))
+print("\nuniqueness:")
+print(pd.Series(fa.noise_variance_, index={cols}).round(3))`,
+      r: R`print(factanal(na.omit({df}[{cols}]), factors = {k}, rotation = "varimax"))` },
+    { slots: { cols: "cols", k: "int" }, pyPkgs: ["scikit-learn"] }),
+  P("kmeans", "Scales & dimensions", ["k(-| )?means (clustering )?(of|on|for) {cols} with {k} clusters", "cluster {cols} into {k} (groups|clusters)"], "Cluster a, b and c into 3 groups",
+    { py: R`from sklearn.cluster import KMeans
+cols = {cols}
+rows = {df}[cols].dropna().index
+z = ({df}.loc[rows, cols] - {df}.loc[rows, cols].mean()) / {df}.loc[rows, cols].std()
+km = KMeans(n_clusters={k}, n_init=25, random_state=1).fit(z)
+{df}["cluster"] = pd.Series(km.labels_ + 1, index=rows).astype("Int64")
+print({df}["cluster"].value_counts().sort_index())
+print("\ncluster means:")
+print({df}.groupby("cluster")[cols].mean().round(4))`,
+      r: R`cols <- {cols}
+rows <- complete.cases({df}[cols])
+set.seed(1)
+km <- kmeans(scale({df}[rows, cols]), centers = {k}, nstart = 25)
+{df}$cluster <- NA; {df}$cluster[rows] <- km$cluster
+print(table({df}$cluster))
+cat("\ncluster means:\n"); print(aggregate({df}[rows, cols], list(cluster = km$cluster), mean))` },
+    { slots: { cols: "cols", k: "int" }, pyPkgs: ["scikit-learn"] }),
+  P("hclust", "Scales & dimensions", ["hierarchical clustering (of|on|for) {cols} (into|with) {k} (groups|clusters)"], "Hierarchical clustering of a, b and c into 3 clusters",
+    { py: R`from scipy.cluster.hierarchy import linkage, fcluster, dendrogram
+cols = {cols}
+rows = {df}[cols].dropna().index
+z = ({df}.loc[rows, cols] - {df}.loc[rows, cols].mean()) / {df}.loc[rows, cols].std()
+tree = linkage(z, method="ward")
+{df}["cluster"] = pd.Series(fcluster(tree, {k}, criterion="maxclust"), index=rows).astype("Int64")
+print({df}["cluster"].value_counts().sort_index())
+plt.figure(figsize=(9, 4)); dendrogram(tree, no_labels=True); plt.tight_layout()
+plt.savefig("dendrogram.png", dpi=150); print("Saved plot to dendrogram.png")`,
+      r: R`cols <- {cols}
+rows <- complete.cases({df}[cols])
+tree <- hclust(dist(scale({df}[rows, cols])), method = "ward.D2")
+{df}$cluster <- NA; {df}$cluster[rows] <- cutree(tree, {k})
+print(table({df}$cluster))
+png("dendrogram.png", width = 1800, height = 800, res = 200); plot(tree, labels = FALSE, main = ""); invisible(dev.off())
+cat("Saved plot to dendrogram.png\n")` },
+    { slots: { cols: "cols", k: "int" }, pyImports: PLT, pyPkgs: ["scipy", ...PLTP] }),
+  P("lda", "Scales & dimensions", ["(linear )?discriminant analysis (of|for) {g} (from|using|with|on) {cols}"], "Discriminant analysis of species from sepal_length, sepal_width and petal_length",
+    { py: R`from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+d = {df}[[{g}] + {cols}].dropna()
+lda = LinearDiscriminantAnalysis().fit(d[{cols}], d[{g}])
+pred = lda.predict(d[{cols}])
+print("correctly classified:", round(100 * (pred == d[{g}]).mean(), 2), "%")
+print(pd.crosstab(d[{g}], pred, rownames=["actual"], colnames=["predicted"]))
+print("\nexplained variance by discriminant function:", lda.explained_variance_ratio_.round(4))`,
+      r: R`d <- na.omit({df}[c({g}, {cols})])
+fit <- MASS::lda(as.formula(paste({g}, "~ .")), data = d)
+print(fit)
+pred <- predict(fit)$class
+cat("correctly classified:", round(100 * mean(pred == d[[{g}]]), 2), "%\n")
+print(table(actual = d[[{g}]], predicted = pred))` },
+    { slots: { g: "col", cols: "cols" }, pyPkgs: ["scikit-learn"], rPkgs: ["MASS"] }),
+
+  // ============================================================ Survival
+  P("km", "Survival", ["(kaplan(-| )meier|survival curve|survival analysis) (of|for) {t} (with|and) (event|status|death|censoring) {e}"], "Kaplan-Meier of time with event status",
+    { py: R`from lifelines import KaplanMeierFitter
+d = {df}[[{t}, {e}]].dropna()
+km = KaplanMeierFitter().fit(d[{t}], d[{e}])
+print("median survival:", km.median_survival_time_)
+print(km.survival_function_.iloc[::max(1, len(km.survival_function_) // 15)].round(4))
+km.plot_survival_function(); plt.savefig("survival.png", dpi=150); print("Saved plot to survival.png")`,
+      r: R`library(survival)
+fit <- survfit(Surv({t:f}, {e:f}) ~ 1, data = {df})
+print(fit); print(summary(fit, times = pretty(c(0, max({df}[[{t}]], na.rm = TRUE)), 10)))
+png("survival.png", width = 1400, height = 1000, res = 200); plot(fit, xlab = "{t:txt}", ylab = "survival"); invisible(dev.off())
+cat("Saved plot to survival.png\n")` },
+    { slots: { t: "col", e: "col" }, pyImports: PLT, pyPkgs: ["lifelines", ...PLTP], rPkgs: ["survival"] }),
+  P("km_by", "Survival", ["(kaplan(-| )meier|survival curves?|survival analysis) (of|for) {t} (with|and) (event|status|death|censoring) {e} by {g}", "log(-| )rank test (of|for) {t} (with|and) (event|status) {e} by {g}"], "Kaplan-Meier of time with event status by group",
+    { py: R`from lifelines import KaplanMeierFitter
+from lifelines.statistics import multivariate_logrank_test
+d = {df}[[{t}, {e}, {g}]].dropna()
+ax = plt.gca()
+for name, part in d.groupby({g}):
+    km = KaplanMeierFitter().fit(part[{t}], part[{e}], label=str(name))
+    print(name, " n =", len(part), " events =", int(part[{e}].sum()), " median survival =", km.median_survival_time_)
+    km.plot_survival_function(ax=ax)
+res = multivariate_logrank_test(d[{t}], d[{g}], d[{e}])
+print("log-rank chi-square =", round(res.test_statistic, 4), " p =", round(res.p_value, 6))
+plt.savefig("survival.png", dpi=150); print("Saved plot to survival.png")`,
+      r: R`library(survival)
+fit <- survfit(Surv({t:f}, {e:f}) ~ {g:f}, data = {df})
+print(fit)
+print(survdiff(Surv({t:f}, {e:f}) ~ {g:f}, data = {df}))
+png("survival.png", width = 1400, height = 1000, res = 200)
+plot(fit, col = seq_along(fit$strata), xlab = "{t:txt}", ylab = "survival"); legend("topright", names(fit$strata), col = seq_along(fit$strata), lty = 1)
+invisible(dev.off()); cat("Saved plot to survival.png\n")` },
+    { slots: { t: "col", e: "col", g: "col" }, pyImports: PLT, pyPkgs: ["lifelines", ...PLTP], rPkgs: ["survival"] }),
+  P("cox", "Survival", ["cox (regression|model|proportional hazards( model)?) (of|for) {t} (with|and) (event|status) {e} on {xs}"], "Cox regression of time with event status on age and dose",
+    { py: R`from lifelines import CoxPHFitter
+d = {df}[[{t}, {e}] + {xs}].dropna()
+cph = CoxPHFitter().fit(d, duration_col={t}, event_col={e})
+cph.print_summary(decimals=4)`,
+      r: R`library(survival)
+print(summary(coxph(Surv({t:f}, {e:f}) ~ {xs:f}, data = {df})))` },
+    { slots: { t: "col", e: "col", xs: "cols" }, pyPkgs: ["lifelines"], rPkgs: ["survival"] }),
+
+  // ============================================================ Planning studies
+  P("power_n", "Planning studies", ["sample size for a t(-| )?test with effect size {d} and power {pw}( at alpha {a})?", "how many (subjects|samples|people) (per group )?for (an )?effect size {d} (and|with) power {pw}"], "Sample size for a t-test with effect size 0.5 and power 0.8",
+    { py: R`from statsmodels.stats.power import TTestIndPower
+n = TTestIndPower().solve_power(effect_size={d}, power={pw}, alpha={a})
+print("needed per group:", math.ceil(n), "(", round(n, 2), ")")`,
+      r: R`res <- power.t.test(delta = {d}, sd = 1, power = {pw}, sig.level = {a})
+cat("needed per group:", ceiling(res$n), "(", round(res$n, 2), ")\n")` },
+    { needsTable: false, defaults: { a: "0.05" }, pyImports: ["import math"], pyPkgs: SMP }),
+  P("power_of", "Planning studies", ["power of a t(-| )?test with effect size {d} and {n} (per group|in each group)( at alpha {a})?"], "Power of a t-test with effect size 0.5 and 30 per group",
+    { py: R`from statsmodels.stats.power import TTestIndPower
+print("power:", round(TTestIndPower().power(effect_size={d}, nobs1={n}, alpha={a}), 4))`,
+      r: R`cat("power:", round(power.t.test(n = {n}, delta = {d}, sd = 1, sig.level = {a})$power, 4), "\n")` },
+    { needsTable: false, defaults: { a: "0.05" }, pyPkgs: SMP }),
+];

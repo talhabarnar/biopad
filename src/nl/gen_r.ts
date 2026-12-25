@@ -5,7 +5,8 @@ import { BY_ID } from "./dict";
 import { render, HELPERS, Env, SlotVal } from "./dict/core";
 
 const S = JSON.stringify;
-const q = (c: string) => (/^[A-Za-z.][\w.]*$/.test(c) ? c : "`" + c.replace(/`/g, "") + "`");
+const R_RESERVED = new Set("if else repeat while function for next break TRUE FALSE NULL Inf NaN NA NA_integer_ NA_real_ NA_character_ in".split(" "));
+const q = (c: string) => (/^[A-Za-z.][\w.]*$/.test(c) && !R_RESERVED.has(c) ? c : "`" + c.replace(/`/g, "") + "`");
 const HELP: Record<string, string> = {
   home: `home_dir <- function() normalizePath(Sys.getenv(if (.Platform$OS.type == "windows") "USERPROFILE" else "HOME"), winslash = "/")`,
   read_fasta: `read_fasta <- function(path) {
@@ -128,6 +129,7 @@ export class RGen implements Backend {
   private dictEnv(): Env {
     return {
       lang: "r", ex: (e) => this.e(e), sym: (e) => this.e(e), symDecl: () => [],
+      table: () => this.v || "df", fname: (n) => q(n), strs: (ns) => `c(${ns.map((n) => S(n)).join(", ")})`,
       list: (v: SlotVal) => v.k !== "list" ? "c()" : v.ref ? v.ref : v.col ? `as.numeric(na.omit(as.numeric(${this.v}$${q(v.col)})))` : `c(${v.items!.map((e) => this.e(e)).join(", ")})`,
       need: (kind, name) => { if (kind === "rPkg") this.lib(name); else if (kind === "rHelper") { if (HELP[name]) this.help(name); else this.extra.set(name, HELPERS.r[name]); } },
     };
@@ -176,6 +178,7 @@ export class RGen implements Backend {
             case "csv": return `read.csv(${pv}, stringsAsFactors = FALSE, check.names = FALSE)`;
             case "tsv": return `read.delim(${pv}, stringsAsFactors = FALSE, check.names = FALSE)`;
             case "excel": this.lib("readxl"); return `as.data.frame(readxl::read_excel(${pv}))`;
+            case "sav": this.lib("haven"); return `as.data.frame(haven::zap_labels(haven::read_sav(${pv})))  # numbers; haven::as_factor() gives the value labels instead`;
             case "fasta": this.help("read_fasta"); return `read_fasta(${pv})`;
             case "fastq": this.help("read_fastq"); return `read_fastq(${pv})`;
             case "vcf": this.help("read_vcf"); return `read_vcf(${pv})`;

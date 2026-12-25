@@ -396,6 +396,7 @@ export class CppGen implements Backend {
   private dictEnv(): Env {
     return {
       lang: "cpp", ex: (e) => this.e(e), sym: (e) => this.e(e), symDecl: () => [],
+      table: () => this.v || "df", fname: (n) => n, strs: (ns) => `{${ns.map((n) => S(n)).join(", ")}}`,
       list: (v: SlotVal) => {
         if (v.k !== "list") return "std::vector<double>{}";
         if (v.ref) return v.ref;
@@ -436,7 +437,7 @@ export class CppGen implements Backend {
       }
       case "read": {
         if (o.all) return { unsupported: "Reading many files at once isn't available in C++ yet; read one file, or switch to Python or R." };
-        if (o.ftype === "json" || o.ftype === "excel") return { unsupported: `C++ has no built-in ${o.ftype.toUpperCase()} reader; switch to Python or R for this file.` };
+        if (o.ftype === "json" || o.ftype === "excel" || o.ftype === "sav") return { unsupported: `C++ has no built-in ${o.ftype.toUpperCase()} reader; switch to Python or R for this file.` };
         if (o.folder) { L.push(this.decl("std::filesystem::path", "folder", this.path(o.folder))); this.folder = "folder"; }
         const base = this.folder || "std::filesystem::current_path()";
         if (o.file) L.push(this.decl("std::string", "path", /[\\/]|^[A-Za-z]:/.test(o.file) ? S(o.file.replace(/\\/g, "/")) : `(${base} / ${S(o.file)}).string()`));
