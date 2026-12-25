@@ -1,0 +1,13 @@
+sample,group,target_ct,gapdh_ct
+control1,control,25.77,17.71
+control2,control,25.82,17.94
+control3,control,26.21,18.19
+control4,control,26.40,17.95
+treated1,treated,23.59,17.90
+treated2,treated,23.59,17.73
+treated3,treated,24.34,18.13
+treated4,treated,24.69,18.23
+knockdown1,knockdown,28.01,18.34
+knockdown2,knockdown,27.94,18.27
+knockdown3,knockdown,27.61,17.89
+knockdown4,knockdown,27.48,18.02

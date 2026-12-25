@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0
+- **Lab data analysis**: qPCR delta-delta Ct, PCR efficiency from a standard curve, dose-response curves (4PL, IC50/EC50).
+- **Coverage** of SAM/BED tables per chromosome with a depth plot.
+
 ## 0.10.0
 - **Read QC plots**: quality per position, length distribution, GC distribution.
 - **More statistics**: intraclass correlation (ICC 1,1 / 2,1 / 3,1), Fleiss' kappa, Cramér's V, eta and omega squared, regression diagnostic plots.
