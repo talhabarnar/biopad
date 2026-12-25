@@ -257,8 +257,17 @@ eq <- t.test(x1, x2, var.equal = TRUE); we <- t.test(x1, x2)
 cat("equal variances assumed:     t =", round(eq$statistic, 4), " df =", eq$parameter, " p =", round(eq$p.value, 6), "\n")
 cat("equal variances not assumed: t =", round(we$statistic, 4), " df =", round(we$parameter, 2), " p =", round(we$p.value, 6), "\n")
 pooled <- sqrt(((length(x1) - 1) * var(x1) + (length(x2) - 1) * var(x2)) / (length(x1) + length(x2) - 2))
-cat("Cohen's d =", round((mean(x1) - mean(x2)) / pooled, 4), "\n")` },
-    { slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
+cat("Cohen's d =", round((mean(x1) - mean(x2)) / pooled, 4), "\n")`,
+      cpp: R`{ auto g = groups_of({df}, {y}, {g}); if (g.size() != 2) throw std::runtime_error("this test needs exactly 2 groups");
+  std::sort(g.begin(), g.end(), [](auto& a, auto& b) { return a.first < b.first; }); auto& x1 = g[0].second; auto& x2 = g[1].second; double n1 = x1.size(), n2 = x2.size(), m1 = v_mean(x1), m2 = v_mean(x2), v1 = v_var(x1), v2 = v_var(x2);
+  for (auto& [name, v] : g) std::cout << name << "  n = " << v.size() << "  mean = " << v_mean(v) << "  sd = " << v_sd(v) << "\n";
+  std::vector<double> d1, d2; for (double x : x1) d1.push_back(std::fabs(x - m1)); for (double x : x2) d2.push_back(std::fabs(x - m2)); double dm = (v_sum(d1) + v_sum(d2)) / (n1 + n2);
+  double lb = n1 * std::pow(v_mean(d1) - dm, 2) + n2 * std::pow(v_mean(d2) - dm, 2), lw = 0; for (double x : d1) lw += std::pow(x - v_mean(d1), 2); for (double x : d2) lw += std::pow(x - v_mean(d2), 2); double F = lb / (lw / (n1 + n2 - 2));
+  std::cout << "Levene's test for equal variances: F = " << F << "  p = " << f_p_upper(F, 1, n1 + n2 - 2) << "\n";
+  double sp = ((n1 - 1) * v1 + (n2 - 1) * v2) / (n1 + n2 - 2), t1 = (m1 - m2) / std::sqrt(sp * (1 / n1 + 1 / n2)), df1 = n1 + n2 - 2;
+  double se2 = v1 / n1 + v2 / n2, t2 = (m1 - m2) / std::sqrt(se2), df2 = se2 * se2 / (std::pow(v1 / n1, 2) / (n1 - 1) + std::pow(v2 / n2, 2) / (n2 - 1));
+  std::cout << "equal variances assumed:     t = " << t1 << "  df = " << df1 << "  p = " << t_p_two_sided(t1, df1) << "\n" << "equal variances not assumed: t = " << t2 << "  df = " << df2 << "  p = " << t_p_two_sided(t2, df2) << "\n" << "Cohen's d = " << (m1 - m2) / std::sqrt(sp) << "\n"; }` },
+    { cppNeeds: ["tests"], slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
   P("levene", "Comparing groups", ["levene'?s test (of|for) {y} by {g}", "(test )?(equality|homogeneity) of variances? (of|for) {y} by {g}"], "Levene's test of a by group",
     { py: R`res = stats.levene(*[g[{y}].dropna() for _, g in {df}.groupby({g})], center="mean")
 print("Levene's test: F =", round(res.statistic, 4), " p =", round(res.pvalue, 4))`,
@@ -290,8 +299,12 @@ print(pairwise_tukeyhsd(d[{y}], d[{g}].astype(str)))`,
       r: R`print(aggregate({df}[[{y}]], list(group = {df}[[{g}]]), function(x) round(c(n = sum(!is.na(x)), mean = mean(x, na.rm = TRUE), sd = sd(x, na.rm = TRUE)), 4)))
 model <- aov({y:f} ~ factor({g:f}), data = {df})
 print(summary(model))
-print(TukeyHSD(model))` },
-    { slots: { y: "col", g: "col" }, pyImports: SM, pyPkgs: SMP }),
+print(TukeyHSD(model))`,
+      cpp: R`{ auto g = groups_of({df}, {y}, {g}); double N = 0, grand = 0; for (auto& [n, v] : g) { N += v.size(); grand += v_sum(v); } grand /= N; double ssb = 0, ssw = 0;
+  for (auto& [n, v] : g) { double m = v_mean(v); ssb += v.size() * (m - grand) * (m - grand); for (double x : v) ssw += (x - m) * (x - m); std::cout << n << "  n = " << v.size() << "  mean = " << m << "  sd = " << v_sd(v) << "\n"; }
+  double k = g.size(), F = (ssb / (k - 1)) / (ssw / (N - k)); std::cout << "one-way ANOVA: F = " << F << "  df = " << k - 1 << ", " << N - k << "  p = " << f_p_upper(F, k - 1, N - k) << "  eta squared = " << ssb / (ssb + ssw) << "\n";
+  std::cout << "(Tukey post hoc tests need the studentized range distribution: switch to Python or R for them)\n"; }` },
+    { cppNeeds: ["tests"], slots: { y: "col", g: "col" }, pyImports: SM, pyPkgs: SMP }),
   P("tukey", "Comparing groups", ["(tukey|post(-| )?hoc|pairwise) (test|tests|comparisons) (of|for) {y} by {g}", "tukey hsd (of|for) {y} by {g}"], "Tukey test of a by group",
     { py: R`from statsmodels.stats.multicomp import pairwise_tukeyhsd
 d = {df}[[{y}, {g}]].dropna()
