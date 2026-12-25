@@ -72,6 +72,10 @@ cat(nrow({df}), "rows left\n")`,
     {}, { slots: { name: "var" }, pyImports: ["import numpy as np"], pyPkgs: ["numpy"], fn: {
       python: (s) => `{df}["${sv(s, "name").n}"] = ${colExpr(sv(s, "f").e, "py")}\nprint({df}[["${sv(s, "name").n}"]].head())`,
       r: (s) => `{df}$${sv(s, "name").n} <- with({df}, ${colExpr(sv(s, "f").e, "r")})\nprint(head({df}["${sv(s, "name").n}"]))`,
+      cpp: (s) => { const e = sv(s, "f").e, name = sv(s, "name").n; const vs = [...vars(e)].filter((v) => v !== "pi" && v !== "e");
+        return `{ ${vs.map((v) => `auto col_${v} = {df}.num("${v}");`).join(" ")} {df}.cols.push_back("${name}");
+  for (size_t i = 0; i < {df}.rows.size(); ++i) { ${vs.map((v) => `double ${v} = col_${v}[i];`).join(" ")} std::ostringstream o; o << std::setprecision(10) << (${emit(e, "cpp")}); {df}.rows[i].push_back(o.str()); }
+  std::cout << "added ${name}\\n"; }`; },
     } }),
   P("recode", "Preparing data", ["recode {y} (into|as) {name} (with|using) {map}", "recode {y} (with|using) {map}"], "Recode tissue into organ_system with liver = digestive, brain = nervous",
     {}, { slots: { y: "col", name: "var", map: "raw" }, fn: {

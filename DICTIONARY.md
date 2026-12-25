@@ -152,35 +152,35 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| copy "results.csv" to "D:\backup" | `copy … (to\|into) …` | Py · R · PS |
-| move "old_runs" to "D:\archive" | `move … (to\|into) …` | Py · R · PS |
-| rename the file "run1.fastq" to "sample1.fastq" | `rename (the )?(file\|folder) … to …` | Py · R · PS |
-| delete the file "temp.txt" | `delete (the )?(file\|folder)? …`<br>`remove (the )?(file\|folder) …` | Py · R · PS |
-| create a folder "results\plots" | `(create\|make) (a \|the )?(new )?(folder\|directory) …`<br>`new folder …` | Py · R · PS |
+| copy "results.csv" to "D:\backup" | `copy … (to\|into) …` | Py · R · C++ · PS |
+| move "old_runs" to "D:\archive" | `move … (to\|into) …` | Py · R · C++ · PS |
+| rename the file "run1.fastq" to "sample1.fastq" | `rename (the )?(file\|folder) … to …` | Py · R · C++ · PS |
+| delete the file "temp.txt" | `delete (the )?(file\|folder)? …`<br>`remove (the )?(file\|folder) …` | Py · R · C++ · PS |
+| create a folder "results\plots" | `(create\|make) (a \|the )?(new )?(folder\|directory) …`<br>`new folder …` | Py · R · C++ · PS |
 | zip "results" into "results.zip" | `(zip\|compress) … (into\|to\|as) …` | Py · R · PS |
 | unzip "data.zip" into "data" | `(unzip\|extract) … (into\|to) …`<br>`(unzip\|extract) …` | Py · R · PS |
 | decompress "reads.fastq.gz" | `(decompress\|gunzip\|ungzip) …` | Py · R · PS |
 | gzip "reads.fastq" | `(gzip\|compress) (the file )?… (with\|using) gzip`<br>`gzip …` | Py · PS |
-| size of "D:\data" | `(size\|disk usage) of …`<br>`how (big\|large) is …` | Py · R · PS |
-| find files named "*.bam" in "D:\runs" | `find (all )?files (named\|called\|matching) … in …`<br>`find (all )?files (named\|called\|matching) …`<br>`search for files (named\|matching) … in …` | Py · R · PS |
+| size of "D:\data" | `(size\|disk usage) of …`<br>`how (big\|large) is …` | Py · R · C++ · PS |
+| find files named "*.bam" in "D:\runs" | `find (all )?files (named\|called\|matching) … in …`<br>`find (all )?files (named\|called\|matching) …`<br>`search for files (named\|matching) … in …` | Py · R · C++ · PS |
 | find files larger than 500 MB in "D:\" | `(find\|list\|show) files (larger\|bigger) than … ?(gb\|mb\|kb) in …`<br>`(find\|list\|show) files (larger\|bigger) than … ?(gb\|mb\|kb)` | Py · PS |
-| find files changed in the last 7 days in "Documents" | `(find\|list\|show) files (changed\|modified\|edited) in the last … days?( in …)?` | Py · PS |
-| count the files in "D:\runs" | `count (the )?files in …`<br>`how many files (are )?in …` | Py · R · PS |
-| list the folders in "D:\projects" | `list (the )?(folders\|directories\|subfolders) in …` | Py · R · PS |
-| search for "BRCA1" in all *.txt files | `search for … in (all )?(the )?… files( in …)?`<br>`find … in (all )?(the )?… files( in …)?` | Py · PS |
-| replace "chr" with "" in "calls.bed" | `replace … with … in …` | Py · R · PS |
-| add the prefix "run1_" to all *.fastq files | `(add\|put) (the )?prefix … to (all )?(the )?… files( in …)?`<br>`rename all … files (with\|adding) (the )?prefix …` | Py · PS |
-| change the extension of all *.txt files to ".tsv" | `change the extension of (all )?… files to …( in …)?` | Py · PS |
+| find files changed in the last 7 days in "Documents" | `(find\|list\|show) files (changed\|modified\|edited) in the last … days?( in …)?` | Py · C++ · PS |
+| count the files in "D:\runs" | `count (the )?files in …`<br>`how many files (are )?in …` | Py · R · C++ · PS |
+| list the folders in "D:\projects" | `list (the )?(folders\|directories\|subfolders) in …` | Py · R · C++ · PS |
+| search for "BRCA1" in all *.txt files | `search for … in (all )?(the )?… files( in …)?`<br>`find … in (all )?(the )?… files( in …)?` | Py · C++ · PS |
+| replace "chr" with "" in "calls.bed" | `replace … with … in …` | Py · R · C++ · PS |
+| add the prefix "run1_" to all *.fastq files | `(add\|put) (the )?prefix … to (all )?(the )?… files( in …)?`<br>`rename all … files (with\|adding) (the )?prefix …` | Py · C++ · PS |
+| change the extension of all *.txt files to ".tsv" | `change the extension of (all )?… files to …( in …)?` | Py · C++ · PS |
 | sha256 checksum of "reads.fastq.gz" | `(md5\|sha256\|sha1\|sha512) (hash\|checksum\|sum) of …`<br>`(hash\|checksum) of …` | Py · PS |
-| compare "a.bam" and "b.bam" | `(are\|is) … and … (the same\|identical)`<br>`compare (the files )?… (and\|with) …` | Py · R · PS |
-| how many lines in "reads.fastq" | `(how many lines (are )?in\|line count of\|count (the )?lines (in\|of)) …` | Py · R · PS |
-| first 8 lines of "reads.fastq" | `(show the )?first … lines (of\|in) …`<br>`head of …` | Py · R · PS |
-| last 5 lines of "run.log" | `(show the )?last … lines (of\|in) …`<br>`tail of …` | Py · R · PS |
+| compare "a.bam" and "b.bam" | `(are\|is) … and … (the same\|identical)`<br>`compare (the files )?… (and\|with) …` | Py · R · C++ · PS |
+| how many lines in "reads.fastq" | `(how many lines (are )?in\|line count of\|count (the )?lines (in\|of)) …` | Py · R · C++ · PS |
+| first 8 lines of "reads.fastq" | `(show the )?first … lines (of\|in) …`<br>`head of …` | Py · R · C++ · PS |
+| last 5 lines of "run.log" | `(show the )?last … lines (of\|in) …`<br>`tail of …` | Py · R · C++ · PS |
 | watch "run.log" | `(follow\|watch) (the file )?…` | Py · PS |
 | back up "Documents\thesis" to "E:\backups" | `back ?up … to …( with (the )?date)?` | Py · PS |
 | open "report.pdf" with the default app | `open (the )?(file\|folder)? … (in\|with) (the default app\|explorer\|its app)`<br>`show … in explorer` | Py · PS |
-| show the current folder | `(show\|print\|what is) the current (folder\|directory)`<br>`where am i` | Py · R · PS |
-| change folder to "D:\runs" | `(change\|switch) (the current )?(folder\|directory) to …`<br>`cd (to )?…` | Py · R · PS |
+| show the current folder | `(show\|print\|what is) the current (folder\|directory)`<br>`where am i` | Py · R · C++ · PS |
+| change folder to "D:\runs" | `(change\|switch) (the current )?(folder\|directory) to …`<br>`cd (to )?…` | Py · R · C++ · PS |
 | download "https://example.org/data.csv" to "data.csv" | `download … (to\|as\|into) …`<br>`download …` | Py · R · PS |
 
 ## Running programs
@@ -347,19 +347,19 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Wilcoxon signed-rank test between a and b | `wilcoxon signed(-\| )rank(s)? test (of\|between\|for) … and …`<br>`wilcoxon test (of\|between) … and … paired`<br>`paired wilcoxon test (of\|between) … and …` | Py · R |
 | Eta squared of yield by fertilizer | `eta(-\| )squared (of\|for) … by …`<br>`effect size (of\|for) … by …` | Py · R · C++ |
 | Independent samples t-test of a by group | `independent(-\| )samples t(-\| )?test (of\|for) … by …`<br>`full t(-\| )?test (of\|for) … by …` | Py · R |
-| Levene's test of a by group | `levene'?s test (of\|for) … by …`<br>`(test )?(equality\|homogeneity) of variances? (of\|for) … by …` | Py · R |
+| Levene's test of a by group | `levene'?s test (of\|for) … by …`<br>`(test )?(equality\|homogeneity) of variances? (of\|for) … by …` | Py · R · C++ |
 | Cohen's d of a by group | `cohen'?s d (of\|for) … by …`<br>`effect size (of\|for) … by …` | Py · R · C++ |
 | One-way ANOVA of yield by fertilizer with post hoc tests | `one(-\| )way anova (of\|for) … by … with post(-\| )?hoc( tests)?`<br>`anova (of\|for) … by … with (tukey\|post(-\| )?hoc)( tests)?` | Py · R |
 | Tukey test of a by group | `(tukey\|post(-\| )?hoc\|pairwise) (test\|tests\|comparisons) (of\|for) … by …`<br>`tukey hsd (of\|for) … by …` | Py · R |
 | Two-way ANOVA of yield by fertilizer and water | `two(-\| )way anova (of\|for) … by … and …`<br>`factorial anova (of\|for) … by … and …` | Py · R |
 | ANCOVA of a by group controlling for b | `ancova (of\|for) … by … (controlling for\|adjusting for\|with (the )?covariate) …`<br>`analysis of covariance (of\|for) … by … (controlling for\|with covariate) …` | Py · R |
-| Kruskal-Wallis test of a by group | `kruskal(-\| )wallis (test )?(of\|for) … by …` | Py · R |
-| Friedman test of a, b and c | `friedman (test )?(of\|on\|for) …` | Py · R |
-| McNemar test of before and after | `mcnemar'?s? test (of\|for) … and …` | Py · R |
-| Fisher's exact test of treated and response | `fisher'?s? exact test (of\|for\|on) … (and\|by) …` | Py · R |
-| Chi-square goodness of fit test of tissue | `chi(-\| )?square goodness(-\| )of(-\| )fit (test )?(of\|for) …`<br>`are the categories of … equally common` | Py · R |
+| Kruskal-Wallis test of a by group | `kruskal(-\| )wallis (test )?(of\|for) … by …` | Py · R · C++ |
+| Friedman test of a, b and c | `friedman (test )?(of\|on\|for) …` | Py · R · C++ |
+| McNemar test of before and after | `mcnemar'?s? test (of\|for) … and …` | Py · R · C++ |
+| Fisher's exact test of treated and response | `fisher'?s? exact test (of\|for\|on) … (and\|by) …` | Py · R · C++ |
+| Chi-square goodness of fit test of tissue | `chi(-\| )?square goodness(-\| )of(-\| )fit (test )?(of\|for) …`<br>`are the categories of … equally common` | Py · R · C++ |
 | Kolmogorov-Smirnov test of gc | `kolmogorov(-\| )smirnov (test )?(of\|for) …`<br>`ks test (of\|for) …` | Py · R |
-| Binomial test of 7 successes out of 20 against p = 0.5 | `binomial test (of\|for) … (successes )?(in\|out of) … (trials )?(against\|with) (p\|probability)( =)? …` | Py · R |
+| Binomial test of 7 successes out of 20 against p = 0.5 | `binomial test (of\|for) … (successes )?(in\|out of) … (trials )?(against\|with) (p\|probability)( =)? …` | Py · R · C++ |
 
 ## Agreement
 
@@ -403,16 +403,16 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | 5-point moving average of a | `…(-\| )(point\|row\|value\|day) moving average of …`<br>`moving average of … over … (points\|rows\|values\|days)`<br>`rolling mean of … over … (points\|rows\|values\|days)` | Py · R · C++ |
 | Cumulative sum of reads | `cumulative (sum\|total) of …`<br>`running (sum\|total) of …` | Py · R · C++ |
 | Rescale a to 0 to 1 | `(rescale\|normali(s\|z)e\|scale) … to (0\|zero)( to \|-\| and )(1\|one)`<br>`min(-\| )max (scale\|normali(s\|z)e) …` | Py · R · C++ |
-| Remove rows with missing values | `(remove\|drop\|delete\|exclude) (rows\|cases\|observations) with (any )?missing (values\|data)`<br>`listwise deletion`<br>`(remove\|drop) missing (values\|data)` | Py · R |
-| Remove rows with missing gc | `(remove\|drop\|delete\|exclude) (rows\|cases) with (a )?missing …`<br>`(remove\|drop\|delete\|exclude) (rows\|cases) where … is missing` | Py · R |
-| Compute ratio = reads / 1000000 | `compute … = …`<br>`(create\|make\|add) (a )?(new )?(column\|variable) … = …`<br>`(create\|make\|add) (a )?(new )?(column\|variable) (called\|named) … (as\|=) …` | Py · R |
+| Remove rows with missing values | `(remove\|drop\|delete\|exclude) (rows\|cases\|observations) with (any )?missing (values\|data)`<br>`listwise deletion`<br>`(remove\|drop) missing (values\|data)` | Py · R · C++ |
+| Remove rows with missing gc | `(remove\|drop\|delete\|exclude) (rows\|cases) with (a )?missing …`<br>`(remove\|drop\|delete\|exclude) (rows\|cases) where … is missing` | Py · R · C++ |
+| Compute ratio = reads / 1000000 | `compute … = …`<br>`(create\|make\|add) (a )?(new )?(column\|variable) … = …`<br>`(create\|make\|add) (a )?(new )?(column\|variable) (called\|named) … (as\|=) …` | Py · R · C++ |
 | Recode tissue into organ_system with liver = digestive, brain = nervous | `recode … (into\|as) … (with\|using) …`<br>`recode … (with\|using) …` | Py · R |
 | Split age into 4 groups | `(split\|cut\|bin\|categori(s\|z)e\|divide) … into … (equal )?(groups\|bins\|categories\|quantiles)` | Py · R |
-| Rank reads | `rank …`<br>`(add\|compute) ranks (of\|for) …` | Py · R |
-| Standardize reads | `standardi(s\|z)e (the column )?…`<br>`(add\|save) z(-\| )?scores (of\|for) …( as a (new )?column)?` | Py · R |
-| Keep only the columns sample, tissue and reads | `keep (only )?(the )?columns …`<br>`select (the )?(columns\|variables) …` | Py · R |
-| Drop the column batch | `(drop\|remove\|delete) (the )?columns? …` | Py · R |
-| Rename gc to gc_content | `rename (the column )?… (to\|as) …` | Py · R |
+| Rank reads | `rank …`<br>`(add\|compute) ranks (of\|for) …` | Py · R · C++ |
+| Standardize reads | `standardi(s\|z)e (the column )?…`<br>`(add\|save) z(-\| )?scores (of\|for) …( as a (new )?column)?` | Py · R · C++ |
+| Keep only the columns sample, tissue and reads | `keep (only )?(the )?columns …`<br>`select (the )?(columns\|variables) …` | Py · R · C++ |
+| Drop the column batch | `(drop\|remove\|delete) (the )?columns? …` | Py · R · C++ |
+| Rename gc to gc_content | `rename (the column )?… (to\|as) …` | Py · R · C++ |
 | Merge with "clinical.csv" by sample | `merge (it )?with … (by\|on\|using) …`<br>`join (it )?with … (by\|on\|using) …` | Py · R |
 | Save the data to "cleaned.sav" as a sav file | `save (the result \|the data \|it )?(to\|as) … as a sav file`<br>`save (the result \|the data \|it )?(to\|as) ….sav` | Py · R |
 
@@ -421,7 +421,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Example | Other ways to say it | Languages |
 |---|---|---|
 | Survival at 12 for time with event status by group | `survival (probability )?at … (for\|of) … (with\|and) (event\|status) …( by …)?`<br>`(probability of )?surviving (past\|to\|beyond) … (for\|of) … (with\|and) (event\|status) …( by …)?` | Py · R |
-| Kaplan-Meier of time with event status | `(kaplan(-\| )meier\|survival curve\|survival analysis) (of\|for) … (with\|and) (event\|status\|death\|censoring) …` | Py · R |
+| Kaplan-Meier of time with event status | `(kaplan(-\| )meier\|survival curve\|survival analysis) (of\|for) … (with\|and) (event\|status\|death\|censoring) …` | Py · R · C++ |
 | Kaplan-Meier of time with event status by group | `(kaplan(-\| )meier\|survival curves?\|survival analysis) (of\|for) … (with\|and) (event\|status\|death\|censoring) … by …`<br>`log(-\| )rank test (of\|for) … (with\|and) (event\|status) … by …` | Py · R |
 | Cox regression of time with event status on age and dose | `cox (regression\|model\|proportional hazards( model)?) (of\|for) … (with\|and) (event\|status) … on …` | Py · R |
 
@@ -436,22 +436,22 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Count the missing values per column | `count (the )?missing values( (per\|in each\|for each\|by) column)?`<br>`how many (values are )?missing (values )?(per\|in each) column`<br>`missing values (per\|in each\|by) column` | Py · R · PS |
-| Fill the missing values in a with the mean | `fill (the )?missing values (in\|of) … with (the \|its )?(mean\|average)`<br>`replace (the )?missing values (in\|of) … with (the \|its )?(mean\|average)`<br>`impute … with (the )?(mean\|average)` | Py · R |
-| Fill the missing values in a with the median | `fill (the )?missing values (in\|of) … with (the \|its )?median`<br>`replace (the )?missing values (in\|of) … with (the \|its )?median`<br>`impute … with (the )?median` | Py · R |
-| Fill the missing values in a with 0 | `fill (the )?missing values (in\|of) … with …`<br>`replace (the )?missing values (in\|of) … with …` | Py · R · PS |
-| Fill the missing values in a forward | `fill (the )?missing values (in\|of) … (forward\|downward\|from the (row\|value) above)`<br>`carry … forward( into (the )?missing values)?` | Py · R |
-| Make tissue lowercase | `(make\|convert\|change) … (to )?lower(-\| )?case`<br>`lower(-\| )?case …` | Py · R · PS |
-| Make tissue uppercase | `(make\|convert\|change) … (to )?upper(-\| )?case`<br>`upper(-\| )?case …` | Py · R · PS |
-| Trim the spaces in tissue | `trim (the )?(spaces\|whitespace\|blanks) (in\|from\|of) …`<br>`strip (the )?(spaces\|whitespace) (in\|from) …` | Py · R · PS |
-| Replace "lung" with "lungs" in the column tissue | `replace … with … in (the )?column …`<br>`in (the )?column …(,)? replace … with …` | Py · R · PS |
-| Extract the numbers from sample | `extract (the )?numbers? (from\|in\|out of) …`<br>`(get\|pull) (the )?numbers? out of …` | Py · R · PS |
-| Convert reads to a number | `(convert\|change\|make) … (to\|into) (a )?numbers?`<br>`make … numeric`<br>`convert … to numeric` | Py · R |
+| Count the missing values per column | `count (the )?missing values( (per\|in each\|for each\|by) column)?`<br>`how many (values are )?missing (values )?(per\|in each) column`<br>`missing values (per\|in each\|by) column` | Py · R · C++ · PS |
+| Fill the missing values in a with the mean | `fill (the )?missing values (in\|of) … with (the \|its )?(mean\|average)`<br>`replace (the )?missing values (in\|of) … with (the \|its )?(mean\|average)`<br>`impute … with (the )?(mean\|average)` | Py · R · C++ |
+| Fill the missing values in a with the median | `fill (the )?missing values (in\|of) … with (the \|its )?median`<br>`replace (the )?missing values (in\|of) … with (the \|its )?median`<br>`impute … with (the )?median` | Py · R · C++ |
+| Fill the missing values in a with 0 | `fill (the )?missing values (in\|of) … with …`<br>`replace (the )?missing values (in\|of) … with …` | Py · R · C++ · PS |
+| Fill the missing values in a forward | `fill (the )?missing values (in\|of) … (forward\|downward\|from the (row\|value) above)`<br>`carry … forward( into (the )?missing values)?` | Py · R · C++ |
+| Make tissue lowercase | `(make\|convert\|change) … (to )?lower(-\| )?case`<br>`lower(-\| )?case …` | Py · R · C++ · PS |
+| Make tissue uppercase | `(make\|convert\|change) … (to )?upper(-\| )?case`<br>`upper(-\| )?case …` | Py · R · C++ · PS |
+| Trim the spaces in tissue | `trim (the )?(spaces\|whitespace\|blanks) (in\|from\|of) …`<br>`strip (the )?(spaces\|whitespace) (in\|from) …` | Py · R · C++ · PS |
+| Replace "lung" with "lungs" in the column tissue | `replace … with … in (the )?column …`<br>`in (the )?column …(,)? replace … with …` | Py · R · C++ · PS |
+| Extract the numbers from sample | `extract (the )?numbers? (from\|in\|out of) …`<br>`(get\|pull) (the )?numbers? out of …` | Py · R · C++ · PS |
+| Convert reads to a number | `(convert\|change\|make) … (to\|into) (a )?numbers?`<br>`make … numeric`<br>`convert … to numeric` | Py · R · C++ |
 | Convert visit_date to a date | `(convert\|change\|make) … (to\|into) (a )?dates?`<br>`read … as (a )?dates?`<br>`parse … as (a )?dates?` | Py · R |
 | Keep the rows where visit_date is after 2024-01-01 | `keep (the )?rows (where\|with) … (is )?(after\|before\|on or after\|on or before\|from\|until) …` | Py · R |
 | Add the year from visit_date | `(add\|extract\|get) (the )?(year\|month\|weekday\|day of the week) (from\|of) …` | Py · R |
-| Unique values of tissue | `(show \|list )?(the )?(unique\|distinct\|different) values (of\|in) …`<br>`how many (unique\|distinct\|different) values (are )?(in\|of) …` | Py · R · PS |
-| Add row numbers | `add (a column of )?row numbers`<br>`number the rows`<br>`add an id column` | Py · R · PS |
+| Unique values of tissue | `(show \|list )?(the )?(unique\|distinct\|different) values (of\|in) …`<br>`how many (unique\|distinct\|different) values (are )?(in\|of) …` | Py · R · C++ · PS |
+| Add row numbers | `add (a column of )?row numbers`<br>`number the rows`<br>`add an id column` | Py · R · C++ · PS |
 
 ## Lab data analysis
 
@@ -495,7 +495,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Cronbach's alpha of q1, q2, q3 and q4 | `(cronbach('?s)? )?alpha (of\|for) …`<br>`reliability (analysis )?(of\|for) …`<br>`internal consistency (of\|for) …` | Py · R |
+| Cronbach's alpha of q1, q2, q3 and q4 | `(cronbach('?s)? )?alpha (of\|for) …`<br>`reliability (analysis )?(of\|for) …`<br>`internal consistency (of\|for) …` | Py · R · C++ |
 | Principal component analysis of a, b and c | `(principal component analysis\|principal components\|pca) (of\|on\|for) …` | Py · R |
 | Factor analysis of q1, q2, q3, q4, q5 and q6 with 2 factors | `factor analysis (of\|on\|for) … with … factors?`<br>`extract … factors? from …` | Py · R |
 | Cluster a, b and c into 3 groups | `k(-\| )?means (clustering )?(of\|on\|for) … with … clusters`<br>`cluster … into … (groups\|clusters)` | Py · R |
