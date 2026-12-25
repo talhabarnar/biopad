@@ -458,4 +458,42 @@ fit <- ` + (sl.g ? R`survfit(Surv(d[[{t}]], d[[{e}]]) ~ d[[{g}]], conf.type = "l
 s <- summary(fit, times = {at}, extend = TRUE)
 out <- data.frame(group = if (is.null(s$strata)) "all" else sub("^.*=", "", as.character(s$strata)), survival = round(s$surv, 4), lower = round(s$lower, 4), upper = round(s$upper, 4))
 print(out, row.names = FALSE)` } }),
+  P("meta", "Models", ["meta(-| )analysis of {es} with (standard errors?|se) {se}( (labelled|labeled|named) by {lab})?", "(pool|combine) {es} with (standard errors?|se) {se}( (labelled|labeled|named) by {lab})?"], "Meta-analysis of logor with standard errors se labelled by study",
+    { py: R`import matplotlib.pyplot as plt
+d = {df}.dropna(subset=[{es}, {se}])
+y, s = d[{es}].astype(float).values, d[{se}].astype(float).values
+w = 1 / s ** 2
+fixed = (w * y).sum() / w.sum(); se_fixed = (1 / w.sum()) ** 0.5
+Q = (w * (y - fixed) ** 2).sum(); k = len(y)
+tau2 = max(0.0, (Q - (k - 1)) / (w.sum() - (w ** 2).sum() / w.sum()))
+wr = 1 / (s ** 2 + tau2)
+random_ = (wr * y).sum() / wr.sum(); se_random = (1 / wr.sum()) ** 0.5
+I2 = max(0.0, (Q - (k - 1)) / Q) * 100 if Q > 0 else 0.0
+from scipy import stats
+print(f"{k} studies; heterogeneity Q = {Q:.4f} (df {k - 1}, p = {stats.chi2.sf(Q, k - 1):.4g}), I^2 = {I2:.1f}%, tau^2 = {tau2:.4f}")
+for name, est, err in (("fixed effect (inverse variance)", fixed, se_fixed), ("random effects (DerSimonian-Laird)", random_, se_random)):
+    print(f"{name:<36} {est:.4f}  (95% CI {est - 1.96 * err:.4f} to {est + 1.96 * err:.4f}, p = {2 * stats.norm.sf(abs(est / err)):.4g})")
+labels = "{lab:txt}"
+names = list(d[labels].astype(str)) if labels else [f"study {i + 1}" for i in range(k)]
+plt.figure(figsize=(6.5, 0.35 * k + 1.5))
+ypos = np.arange(k, 0, -1)
+plt.errorbar(y, ypos, xerr=1.96 * s, fmt="s", color="black", capsize=2)
+plt.errorbar([random_], [0], xerr=[1.96 * se_random], fmt="D", color="firebrick", capsize=3)
+plt.axvline(0, color="grey", linestyle="--"); plt.yticks(list(ypos) + [0], names + ["random effects"])
+plt.xlabel("{es:txt}"); plt.tight_layout(); plt.savefig("forest_plot.png", dpi=150); plt.close()
+print("Saved plot to forest_plot.png")`,
+      r: R`d <- {df}[complete.cases({df}[c({es}, {se})]), ]; y <- as.numeric(d[[{es}]]); s <- as.numeric(d[[{se}]]); w <- 1 / s^2; k <- length(y)
+fixed <- sum(w * y) / sum(w); se_fixed <- sqrt(1 / sum(w)); Q <- sum(w * (y - fixed)^2)
+tau2 <- max(0, (Q - (k - 1)) / (sum(w) - sum(w^2) / sum(w))); wr <- 1 / (s^2 + tau2); rnd <- sum(wr * y) / sum(wr); se_rnd <- sqrt(1 / sum(wr))
+I2 <- if (Q > 0) max(0, (Q - (k - 1)) / Q) * 100 else 0
+cat(sprintf("%d studies; heterogeneity Q = %.4f (df %d, p = %.4g), I^2 = %.1f%%, tau^2 = %.4f\n", k, Q, k - 1, pchisq(Q, k - 1, lower.tail = FALSE), I2, tau2))
+for (r in list(list("fixed effect (inverse variance)", fixed, se_fixed), list("random effects (DerSimonian-Laird)", rnd, se_rnd)))
+  cat(sprintf("%-36s %.4f  (95%% CI %.4f to %.4f, p = %.4g)\n", r[[1]], r[[2]], r[[2]] - 1.96 * r[[3]], r[[2]] + 1.96 * r[[3]], 2 * pnorm(-abs(r[[2]] / r[[3]]))))
+labels <- "{lab:txt}"; names <- if (nzchar(labels)) as.character(d[[labels]]) else paste("study", seq_len(k))
+png("forest_plot.png", width = 975, height = 150 * (0.35 * k + 1.5), res = 150); par(mar = c(4, 10, 1, 1))
+yp <- k:1; plot(y, yp, xlim = range(c(y - 1.96 * s, y + 1.96 * s)), ylim = c(-0.5, k + 0.5), pch = 15, yaxt = "n", ylab = "", xlab = "{es:txt}")
+arrows(y - 1.96 * s, yp, y + 1.96 * s, yp, angle = 90, code = 3, length = 0.03); points(rnd, 0, pch = 18, col = "firebrick", cex = 1.6)
+arrows(rnd - 1.96 * se_rnd, 0, rnd + 1.96 * se_rnd, 0, angle = 90, code = 3, length = 0.03, col = "firebrick"); abline(v = 0, lty = 2, col = "grey")
+axis(2, at = c(yp, 0), labels = c(names, "random effects"), las = 1, cex.axis = 0.7); invisible(dev.off()); cat("Saved plot to forest_plot.png\n")` },
+    { slots: { es: "col", se: "col", lab: "col" }, optional: ["lab"], pyPkgs: ["scipy", "matplotlib"] }),
 ];
