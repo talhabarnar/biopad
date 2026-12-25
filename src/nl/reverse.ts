@@ -125,6 +125,85 @@ const strArg = (s: string) => { const m = /^\s*(["'])(.*)\1\s*$/.exec(s); return
 const q = (s: string) => `"${s}"`;
 const cols = (xs: string[]) => xs.length === 1 ? xs[0] : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
 
+// ---------------------------------------------------------------- table idioms (pandas, dplyr, base R)
+const unq = (x: string) => x.trim().replace(/^["'`]|["'`]$/g, "");
+const splitArgs = (s: string): string[] => { const out: string[] = []; let d = 0, cur = "", qch = ""; for (const ch of s) { if (qch) { cur += ch; if (ch === qch) qch = ""; continue; } if (ch === '"' || ch === "'") { qch = ch; cur += ch; continue; } if ("([{".includes(ch)) d++; if (")]}".includes(ch)) d--; if (ch === "," && d === 0) { out.push(cur.trim()); cur = ""; } else cur += ch; } if (cur.trim()) out.push(cur.trim()); return out; };
+const listOf = (s: string) => splitArgs(s.replace(/^\s*(?:c\(|\[)|(?:\)|\])\s*$/g, "")).map(unq).filter(Boolean);
+const keepWhere = (cond: string): string | null => {
+  const m = /^\s*`?(\w+)`?\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*$/.exec(cond); if (!m) return null;
+  const v = strArg(m[3]) ?? m[3]; if (!/^[\w.\-]+$/.test(v)) return null;
+  return `Keep rows where ${m[1]} ${m[2] === "==" ? "is" : m[2] === "!=" ? "is not" : m[2]} ${v}`;
+};
+const AGG: Record<string, string> = { mean: "Means of", sum: "Sum of", median: "Medians of", max: "Maximum of", min: "Minimum of" };
+function pandasIdiom(c: string): R | null {
+  let m: RegExpExecArray | null;
+  const T = String.raw`(\w+)\s*=\s*\1`;
+  if ((m = new RegExp(`^${T}\\.dropna\\(\\)$`).exec(c))) return { sentence: "Remove rows with missing values" };
+  if ((m = new RegExp(`^${T}\\.drop_duplicates\\(\\)$`).exec(c))) return { sentence: "Remove duplicate rows" };
+  if ((m = new RegExp(`^${T}\\.drop_duplicates\\(\\s*(?:subset\\s*=\\s*)?(.+?)\\s*\\)$`).exec(c))) return { sentence: `Remove duplicates by ${cols(listOf(m[2]))}` };
+  if ((m = new RegExp(`^${T}\\.rename\\(\\s*columns\\s*=\\s*\\{(.+)\\}\\s*\\)$`).exec(c))) {
+    const pairs = splitArgs(m[2]).map((p) => p.split(":").map(unq)); if (pairs.every((p) => p.length === 2)) return { sentence: pairs.map(([a, b]) => `Rename ${a} to ${b}`).join("\n") };
+  }
+  if ((m = /^(\w+)\s*=\s*\1\[\s*\[(.+)\]\s*\]$/.exec(c))) return { sentence: `Keep only the columns ${cols(listOf(m[2]))}` };
+  if ((m = /^(\w+)\[(["'])(\w+)\2\]\s*=\s*(.+)$/.exec(c))) {
+    const rhs = m[4].replace(new RegExp(`\\b${m[1]}\\[(["'])(\\w+)\\1\\]`, "g"), "$2").replace(/\bnp\.(log2|log10|log|sqrt|exp|abs)\(/g, "$1(");
+    if (!/[\[\]"']/.test(rhs)) return { sentence: `Compute ${m[3]} = ${rhs.replace(/\*\*/g, "^")}` };
+  }
+  if ((m = /^(\w+)\.groupby\(\s*(["'])(\w+)\2\s*\)\[\s*\[?(.+?)\]?\s*\]\.(sum|median|max|min)\(\)/.exec(c.replace(/^print\(|\)$/g, "").replace(/^\w+\s*=\s*/, "")))) return { sentence: `${AGG[m[5]]} ${cols(listOf(m[4]))} by ${m[3]}` };
+  if ((m = /\.nlargest\(\s*(\d+)\s*,\s*(["'])(\w+)\2\s*\)/.exec(c))) return { sentence: `Top ${m[1]} rows by ${m[3]}` };
+  if ((m = /\.nsmallest\(\s*(\d+)\s*,\s*(["'])(\w+)\2\s*\)/.exec(c))) return { sentence: `Bottom ${m[1]} rows by ${m[3]}` };
+  if ((m = /\.sample\(\s*(?:n\s*=\s*)?(\d+)/.exec(c))) return { sentence: `Random sample of ${m[1]} rows` };
+  if ((m = /\.melt\(\s*id_vars\s*=\s*(.+?)\s*[,)]/.exec(c))) return { sentence: `Convert to long format keeping ${cols(listOf(m[1]))}` };
+  if ((m = /\.corr\(\s*(?:method\s*=\s*["'](\w+)["'])?\s*\)/.exec(c)) && /\[\s*\[(.+?)\]\s*\]\.corr/.test(c)) { const cs = listOf(/\[\s*\[(.+?)\]\s*\]\.corr/.exec(c)![1]); return { sentence: `Correlation matrix of ${cols(cs)}` }; }
+  return null;
+}
+function dplyrPipeline(c: string): R | null {
+  const body = /^print\((.*)\)$/.exec(c)?.[1] ?? c;
+  const m = /^(\w+)\s*(?:<-|=)\s*(\w+)\s*(?:%>%|\|>)\s*(.+)$/.exec(body) || /^(\w+)()\s*(?:%>%|\|>)\s*(.+)$/.exec(body);
+  if (!m) return null;
+  const steps = m[3].split(/\s*(?:%>%|\|>)\s*/);
+  const out: string[] = []; let group: string[] | null = null;
+  for (const st of steps) {
+    const v = /^(\w+(?:::\w+)?)\((.*)\)$/.exec(st.trim()); if (!v) return null;
+    const verb = v[1].replace(/^dplyr::|^tidyr::/, ""), args = splitArgs(v[2]);
+    if (verb === "filter") { for (const a of args.flatMap((x) => x.split(/\s*&\s*/))) { const k = keepWhere(a); if (!k) return null; out.push(k); } }
+    else if (verb === "arrange") { for (const a of args) { const d = /^desc\((\w+)\)$/.exec(a) || /^-(\w+)$/.exec(a); out.push(d ? `Sort by ${d[1]} descending` : `Sort by ${unq(a)}`); } }
+    else if (verb === "select") { if (args.some((a) => /[-:(]/.test(a))) return null; out.push(`Keep only the columns ${cols(args.map(unq))}`); }
+    else if (verb === "mutate") { for (const a of args) { const e = /^(\w+)\s*=\s*(.+)$/.exec(a); if (!e || /["'$\[]/.test(e[2])) return null; out.push(`Compute ${e[1]} = ${e[2]}`); } }
+    else if (verb === "rename") { for (const a of args) { const e = /^(\w+)\s*=\s*(\w+)$/.exec(a); if (!e) return null; out.push(`Rename ${e[2]} to ${e[1]}`); } }
+    else if (verb === "distinct" && !args.length) out.push("Remove duplicate rows");
+    else if (verb === "drop_na" && !args.length || verb === "na.omit") out.push("Remove rows with missing values");
+    else if (verb === "head" || verb === "slice_head") out.push(`Show the first ${(/(\d+)/.exec(v[2]) || [, "6"])[1]} rows`);
+    else if (verb === "slice_max" || verb === "slice_min") { const e = /^(\w+)\s*,\s*n\s*=\s*(\d+)$/.exec(v[2].trim()); if (!e) return null; out.push(`${verb === "slice_max" ? "Top" : "Bottom"} ${e[2]} rows by ${e[1]}`); }
+    else if (verb === "count") { if (args.length !== 1) return null; out.push(`Count rows by ${unq(args[0])}`); }
+    else if (verb === "group_by") group = args.map(unq);
+    else if (verb === "summarise" || verb === "summarize") {
+      if (!group || group.length !== 1) return null;
+      const fns = args.map((a) => /^(?:\w+\s*=\s*)?(n|mean|sum|median|max|min)\((\w*)(?:\s*,\s*na\.rm\s*=\s*TRUE)?\)$/.exec(a));
+      if (fns.some((f) => !f)) return null;
+      if (fns.every((f) => f![1] === "n")) { out.push(`Count rows by ${group[0]}`); continue; }
+      const fn = fns[0]![1]; if (fns.some((f) => f![1] !== fn) || fn === "n") return null;
+      out.push(`${AGG[fn]} ${cols(fns.map((f) => f![2]))} by ${group[0]}`);
+    }
+    else if (verb === "ungroup") continue;
+    else if (verb === "pivot_longer") { const e = /^-(?:c\()?(.+?)\)?$/.exec(args.find((a) => a.startsWith("-") || /^cols\s*=\s*-/.test(a))?.replace(/^cols\s*=\s*/, "") ?? ""); if (!e) return null; out.push(`Convert to long format keeping ${cols(listOf(e[1]))}`); }
+    else return null;
+  }
+  return out.length ? { sentence: out.join("\n") } : null;
+}
+function rIdiom(c: string): R | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^(\w+)\s*<-\s*na\.omit\(\s*\1\s*\)$/.exec(c))) return { sentence: "Remove rows with missing values" };
+  if ((m = /^(\w+)\s*<-\s*(?:unique\(\s*\1\s*\)|\1\[\s*!duplicated\(\s*\1\s*\)\s*,\s*\])$/.exec(c))) return { sentence: "Remove duplicate rows" };
+  if ((m = /^(\w+)\s*<-\s*\1\[\s*!duplicated\(\s*\1\$(\w+)\s*\)\s*,\s*\]$/.exec(c))) return { sentence: `Remove duplicates by ${m[2]}` };
+  if ((m = /^(\w+)\$(\w+)\s*<-\s*(.+)$/.exec(c))) { const rhs = m[3].replace(new RegExp(`\\b${m[1]}\\$(\\w+)`, "g"), "$1"); if (!/["'$\[]|\(\s*\)/.test(rhs) && !/^(NULL|NA)$/.test(rhs)) return { sentence: `Compute ${m[2]} = ${rhs}` }; }
+  if ((m = /^(\w+)\s*<-\s*\1\[\s*,?\s*c\((.+)\)\s*\]$/.exec(c))) return { sentence: `Keep only the columns ${cols(listOf(m[2]))}` };
+  if ((m = /^names\((\w+)\)\[\s*names\(\1\)\s*==\s*(["'])(\w+)\2\s*\]\s*<-\s*(["'])(\w+)\4$/.exec(c))) return { sentence: `Rename ${m[3]} to ${m[5]}` };
+  if ((m = /^(?:print\()?aggregate\(\s*(\w+)\s*~\s*(\w+)\s*,\s*(?:data\s*=\s*)?\w+\s*,\s*(?:FUN\s*=\s*)?(mean|sum|median|max|min)\s*\)\)?$/.exec(c))) return { sentence: `${AGG[m[3]]} ${m[1]} by ${m[2]}` };
+  if ((m = /^(?:print\()?tapply\(\s*\w+\$(\w+)\s*,\s*\w+\$(\w+)\s*,\s*(mean|sum|median|max|min)\s*\)\)?$/.exec(c))) return { sentence: `${AGG[m[3]]} ${m[1]} by ${m[2]}` };
+  return null;
+}
+
 // ---------------------------------------------------------------- one statement -> a sentence (or a note)
 type R = { sentence?: string; note?: string; skip?: boolean };
 function stmt(st: Stmt, ctx: Ctx): R {
@@ -147,6 +226,7 @@ function stmt(st: Stmt, ctx: Ctx): R {
     m = /\.to_csv\(\s*(["'])([^"']+)\1/.exec(c); if (m) return { sentence: `Save the result to ${q(m[2])}` };
     m = /\[(["'])([^"']+)\1\]\.value_counts\(\)/.exec(c); if (m) return { sentence: `Frequencies of ${m[2]}` };
     m = /\.groupby\(\s*(["'])([^"']+)\1\s*\)\.size\(\)/.exec(c); if (m) return { sentence: `Count rows by ${m[2]}` };
+    { const r = pandasIdiom(c); if (r) return r; }
     m = /\.groupby\(\s*(["'])([^"']+)\1\s*\)\[\s*\[?(.+?)\]?\s*\]\.mean\(\)/.exec(c); if (m) return { sentence: `Means of ${cols(m[3].split(",").map((x) => x.trim().replace(/["']/g, "")))} by ${m[2]}` };
     m = /\[(["'])([^"']+)\1\]\.(mean|median|sum|max|min|std|var)\(\)/.exec(c);
     if (m) return { sentence: `Calculate the ${({ std: "standard deviation", var: "variance", max: "maximum", min: "minimum" } as Record<string, string>)[m[3]] ?? m[3]} of ${m[2]}` };
@@ -178,6 +258,7 @@ function stmt(st: Stmt, ctx: Ctx): R {
   }
   if (L === "r") {
     if (/^(library|require|suppressMessages|set\.seed)\(/.test(c)) { const s = /^set\.seed\((\d+)\)/.exec(c); return s ? { sentence: `Set the seed to ${s[1]}` } : { note: `Uses the ${c.replace(/^\w+\(([^)]*)\).*/, "$1")} package.`, skip: true }; }
+    { const r = dplyrPipeline(c) ?? rIdiom(c); if (r) return r; }
     m = /^(\w+)\s*<-\s*\1\[\s*\1\$(\w+)\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*,\s*\]$/.exec(c) || /^(\w+)\s*<-\s*subset\(\s*\1\s*,\s*(\w+)\s*(>=|<=|==|!=|>|<)\s*(.+?)\)$/.exec(c);
     if (m) return { sentence: `Keep rows where ${m[2]} ${m[3] === "==" ? "is" : m[3]} ${strArg(m[4]) ?? m[4]}` };
     m = /^(\w+)\s*<-\s*\1\[order\(\s*(-)?\s*\1\$(\w+)(\s*,\s*decreasing\s*=\s*TRUE)?\)\s*,\s*\]$/.exec(c); if (m) return { sentence: `Sort by ${m[3]}${m[2] || m[4] ? " descending" : ""}` };
@@ -310,7 +391,6 @@ function rangeArgs(a: string, L: SrcLang): { from: string; to: string; step?: st
   return { from: p[0], to: dec(p[1]), step: p[2] };
 }
 const dec = (x: string) => (/^-?\d+$/.test(x) ? String(+x - 1) : /^(.+) \+ 1$/.test(x) ? x.replace(/ \+ 1$/, "") : `${x} - 1`);
-function splitArgs(s: string): string[] { const out: string[] = []; let d = 0, cur = ""; for (const ch of s) { if ("([{".includes(ch)) d++; if (")]}".includes(ch)) d--; if (ch === "," && d === 0) { out.push(cur); cur = ""; } else cur += ch; } if (cur.trim()) out.push(cur); return out.map((x) => x.trim()); }
 
 function bodySentence(body: Stmt[] | undefined, ctx: Ctx): string | null {
   if (!body || !body.length) return null;
@@ -346,6 +426,7 @@ function func(st: Stmt, ctx: Ctx, name: string, params: string): R {
 
 // ---------------------------------------------------------------- public
 export function codeToSteps(code: string, lang: SrcLang): Line[] {
+  if (lang === "r") code = code.replace(/(%>%|\|>)[ \t]*\r?\n\s*/g, "$1 ");
   const tree = lang === "python" ? pyTree(code) : braceTree(code, lang);
   const ctx: Ctx = { lang, table: null, lists: new Set(), funcs: new Set() };
   knownFuncs = ctx.funcs;
@@ -354,7 +435,7 @@ export function codeToSteps(code: string, lang: SrcLang): Line[] {
     for (const st of list) {
       const r = stmt(st, ctx);
       const first = st.code.split("\n")[0];
-      if (r.sentence) out.push({ sentence: r.sentence, code: first, depth });
+      if (r.sentence) for (const one of r.sentence.split("\n")) out.push({ sentence: one, code: first, depth });
       else {
         out.push({ note: r.note, code: first, depth });
         // look inside blocks whose header had no sentence (functions, main, loops with complex bodies)
