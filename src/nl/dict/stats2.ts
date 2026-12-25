@@ -494,6 +494,14 @@ png("forest_plot.png", width = 975, height = 150 * (0.35 * k + 1.5), res = 150);
 yp <- k:1; plot(y, yp, xlim = range(c(y - 1.96 * s, y + 1.96 * s)), ylim = c(-0.5, k + 0.5), pch = 15, yaxt = "n", ylab = "", xlab = "{es:txt}")
 arrows(y - 1.96 * s, yp, y + 1.96 * s, yp, angle = 90, code = 3, length = 0.03); points(rnd, 0, pch = 18, col = "firebrick", cex = 1.6)
 arrows(rnd - 1.96 * se_rnd, 0, rnd + 1.96 * se_rnd, 0, angle = 90, code = 3, length = 0.03, col = "firebrick"); abline(v = 0, lty = 2, col = "grey")
-axis(2, at = c(yp, 0), labels = c(names, "random effects"), las = 1, cex.axis = 0.7); invisible(dev.off()); cat("Saved plot to forest_plot.png\n")` },
-    { slots: { es: "col", se: "col", lab: "col" }, optional: ["lab"], pyPkgs: ["scipy", "matplotlib"] }),
+axis(2, at = c(yp, 0), labels = c(names, "random effects"), las = 1, cex.axis = 0.7); invisible(dev.off()); cat("Saved plot to forest_plot.png\n")`,
+      cpp: R`{ auto yv = {df}.num({es}), sv = {df}.num({se}); std::vector<double> y, s; for (size_t i = 0; i < yv.size(); ++i) if (!std::isnan(yv[i]) && !std::isnan(sv[i])) { y.push_back(yv[i]); s.push_back(sv[i]); }
+  double k = y.size(), sw = 0, swy = 0, sw2 = 0; for (size_t i = 0; i < y.size(); ++i) { double w = 1 / (s[i] * s[i]); sw += w; swy += w * y[i]; sw2 += w * w; }
+  double fixed = swy / sw, se_fixed = std::sqrt(1 / sw), Q = 0; for (size_t i = 0; i < y.size(); ++i) Q += (y[i] - fixed) * (y[i] - fixed) / (s[i] * s[i]);
+  double tau2 = std::max(0.0, (Q - (k - 1)) / (sw - sw2 / sw)), swr = 0, swry = 0; for (size_t i = 0; i < y.size(); ++i) { double w = 1 / (s[i] * s[i] + tau2); swr += w; swry += w * y[i]; }
+  double rnd = swry / swr, se_rnd = std::sqrt(1 / swr), I2 = Q > 0 ? std::max(0.0, (Q - (k - 1)) / Q) * 100 : 0;
+  std::cout << k << " studies; heterogeneity Q = " << std::fixed << std::setprecision(4) << Q << " (df " << (int)(k - 1) << ", p = " << std::defaultfloat << chisq_p_upper(Q, k - 1) << std::fixed << std::setprecision(1) << "), I^2 = " << I2 << "%, tau^2 = " << std::setprecision(4) << tau2 << "\n";
+  auto show = [&](const char* name, double est, double err) { std::cout << std::left << std::setw(36) << name << std::right << " " << est << "  (95% CI " << est - 1.96 * err << " to " << est + 1.96 * err << ", p = " << std::defaultfloat << 2 * (1 - norm_cdf(std::fabs(est / err))) << std::fixed << ")\n"; };
+  show("fixed effect (inverse variance)", fixed, se_fixed); show("random effects (DerSimonian-Laird)", rnd, se_rnd); std::cout << std::defaultfloat << "(C++ prints the numbers; switch to Python or R for the forest plot)\n"; }` },
+    { cppNeeds: ["tests"], slots: { es: "col", se: "col", lab: "col" }, optional: ["lab"], pyPkgs: ["scipy", "matplotlib"] }),
 ];
