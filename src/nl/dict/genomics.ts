@@ -6,31 +6,42 @@ import { Entry, helper } from "./core";
 const R = String.raw;
 const CPP_WHY = "Genomic file sentences are written for Python, R and PowerShell; switch the language to one of those (C++ can still read VCF files as a table).";
 const G = (id: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r" | "ps">, more: Partial<Entry> = {}): Entry =>
-  ({ id, group: "Genomic files (VCF, BED, GFF)", patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", needsTable: true, why: CPP_WHY, ...code, ...more });
+  ({ id, group: "Genomic files (VCF, BED, GFF, SAM)", patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", needsTable: true, why: CPP_WHY, ...code, ...more });
 
 // --- shared helpers: find the chromosome column, start/end of each row whatever the format
-helper("python", "gcols", R`def chrom_column(df):
-    return next(c for c in ("CHROM", "chrom", "seqid", "seqnames", "chr") if c in df.columns)
+helper("python", "gcols", R`import re
+
+
+def chrom_column(df):
+    return next(c for c in ("CHROM", "chrom", "seqid", "RNAME", "seqnames", "chr") if c in df.columns)
 
 
 def row_span(df):
     """(start, end) of every row as 0-based half-open coordinates, for VCF, BED or GFF tables."""
+    if "CIGAR" in df.columns:
+        start = df["POS"].astype(int) - 1
+        ref_len = df["CIGAR"].map(lambda c: sum(int(n) for n, op in re.findall(r"(\d+)([MDN=X])", c)))
+        return start, start + ref_len
     if "POS" in df.columns:
         start = df["POS"].astype(int) - 1
         return start, start + df["REF"].str.len()
     if "seqid" in df.columns:
         return df["start"].astype(int) - 1, df["end"].astype(int)
     return df["start"].astype(int), df["end"].astype(int)`);
-helper("r", "gcols", R`chrom_column <- function(df) intersect(c("CHROM", "chrom", "seqid", "seqnames", "chr"), names(df))[1]
+helper("r", "gcols", R`chrom_column <- function(df) intersect(c("CHROM", "chrom", "seqid", "RNAME", "seqnames", "chr"), names(df))[1]
 row_span <- function(df) {
   # 0-based half-open start/end of every row, for VCF, BED or GFF tables
+  if ("CIGAR" %in% names(df)) { s <- as.numeric(df$POS) - 1
+    len <- vapply(regmatches(df$CIGAR, gregexpr("[0-9]+[MDN=X]", df$CIGAR)), function(x) sum(as.numeric(sub("[MDN=X]$", "", x))), 0)
+    return(list(start = s, end = s + len)) }
   if ("POS" %in% names(df)) { s <- as.numeric(df$POS) - 1; return(list(start = s, end = s + nchar(df$REF))) }
   if ("seqid" %in% names(df)) return(list(start = as.numeric(df$start) - 1, end = as.numeric(df$end)))
   list(start = as.numeric(df$start), end = as.numeric(df$end))
 }`);
-helper("ps", "gcols", R`function Get-ChromColumn($rows) { foreach ($c in 'CHROM', 'chrom', 'seqid', 'seqnames', 'chr') { if ($rows[0].PSObject.Properties.Name -contains $c) { return $c } } }
+helper("ps", "gcols", R`function Get-ChromColumn($rows) { foreach ($c in 'CHROM', 'chrom', 'seqid', 'RNAME', 'seqnames', 'chr') { if ($rows[0].PSObject.Properties.Name -contains $c) { return $c } } }
 function Get-Span($r) {
     # 0-based half-open start/end of a VCF, BED or GFF row
+    if ($r.PSObject.Properties.Name -contains 'CIGAR') { $s = [long]$r.POS - 1; $len = 0; foreach ($m in [regex]::Matches($r.CIGAR, '(\d+)[MDN=X]')) { $len += [long]$m.Groups[1].Value }; return @($s, ($s + $len)) }
     if ($r.PSObject.Properties.Name -contains 'POS') { $s = [long]$r.POS - 1; return @($s, ($s + $r.REF.Length)) }
     if ($r.PSObject.Properties.Name -contains 'seqid') { return @(([long]$r.start - 1), [long]$r.end) }
     return @([long]$r.start, [long]$r.end)
@@ -47,7 +58,7 @@ helper("r", "vtype", R`variant_type <- function(ref, alt) {
 }`);
 
 export const GENOMICS: Entry[] = [
-  G("per_chrom", ["count (the )?(variants|features|intervals|rows) (per|by|on each|for each) (chromosome|contig|seqid|chrom)", "(variants|features|intervals) per (chromosome|contig)"], "Count the variants per chromosome",
+  G("per_chrom", ["count (the )?(variants|features|intervals|reads|alignments|rows) (per|by|on each|for each) (chromosome|contig|seqid|chrom|reference)", "(variants|features|intervals|reads) per (chromosome|contig|reference)"], "Count the variants per chromosome",
     { py: R`counts = {df}[chrom_column({df})].value_counts()
 print(counts.sort_index().to_string())`,
       r: R`print(table({df}[[chrom_column({df})]]))`,
@@ -131,7 +142,7 @@ foreach ($s in $samples) {
     Write-Output ("{0}: hom ref {1}, het {2}, hom alt {3}, missing {4}" -f $s, $c['hom ref'], $c['het'], $c['hom alt'], $c['missing'])
 }` },
     { pyImports: ["import pandas as pd"] }),
-  G("region", ["(keep )?(the )?(variants|features|intervals|rows) on {c} between {a} and {b}", "(keep )?(the )?(variants|features|intervals|rows) in (the region )?{c}:{a}-{b}"], "Keep the variants on chr1 between 10000 and 50000",
+  G("region", ["(keep )?(the )?(variants|features|intervals|reads|alignments|rows) on {c} between {a} and {b}", "(keep )?(the )?(variants|features|intervals|reads|alignments|rows) in (the region )?{c}:{a}-{b}"], "Keep the variants on chr1 between 10000 and 50000",
     { py: R`start, end = row_span({df})
 inside = ({df}[chrom_column({df})].astype(str) == "{c:txt}") & (end > {a} - 1) & (start < {b})
 n = len({df})
@@ -199,7 +210,7 @@ print(head({df}[, c("seqid", "type", "start", "end", "{k:txt}")], 10))`,
       ps: R`foreach ($r in {df}) { $m = [regex]::Match($r.attributes, '(?:^|;)\s*{k:txt}[= ]"?([^";]+)"?'); $r | Add-Member -NotePropertyName '{k:txt}' -NotePropertyValue $(if ($m.Success) { $m.Groups[1].Value } else { $null }) -Force }
 {df} | Select-Object -First 10 seqid, type, start, end, '{k:txt}' | Format-Table -AutoSize | Out-String -Width 200 | Write-Output` },
     { slots: { k: "var" } }),
-  G("to_bed", "(save|write|export) (the )?(variants|features|intervals|regions|rows) (as|to) (a )?bed( file)? {p}", "Save the features as a BED file \"genes.bed\"",
+  G("to_bed", "(save|write|export) (the )?(variants|features|intervals|regions|reads|alignments|rows) (as|to) (a )?bed( file)? {p}", "Save the features as a BED file \"genes.bed\"",
     { py: R`start, end = row_span({df})
 name_col = next((c for c in ("name", "ID", "gene_id", "gene_name") if c in {df}.columns), None)
 bed = pd.DataFrame({"chrom": {df}[chrom_column({df})].values, "start": start.values, "end": end.values})
@@ -216,4 +227,62 @@ $out = foreach ($r in {df}) { $sp = Get-Span $r; "{0}$([char]9){1}$([char]9){2}"
 [System.IO.File]::WriteAllLines((Join-Path (Get-Location) {p}), [string[]]$out)
 Write-Output "wrote $(@($out).Count) intervals to $({p})"` },
     { slots: { p: "path" }, pyHelpers: ["gcols"], rHelpers: ["gcols"], psHelpers: ["gcols"], pyImports: ["import pandas as pd"] }),
+  G("flagstat", ["(mapping|alignment) (statistics|summary|stats)", "flag (summary|statistics|stats)", "flagstat", "how many reads (are|were) mapped"], "Mapping statistics",
+    { py: R`flag = {df}["FLAG"].astype(int)
+total = len(flag)
+primary = flag[(flag & 0x900) == 0]
+counts = [("alignments", total), ("primary", len(primary)), ("secondary", int(((flag & 0x100) > 0).sum())), ("supplementary", int(((flag & 0x800) > 0).sum())),
+          ("duplicates", int(((flag & 0x400) > 0).sum())), ("mapped (primary)", int(((primary & 0x4) == 0).sum())), ("paired", int(((primary & 0x1) > 0).sum())),
+          ("properly paired", int(((primary & 0x2) > 0).sum())), ("QC failed", int(((flag & 0x200) > 0).sum()))]
+for label, n in counts:
+    print(f"{label:<18}{n:>10}" + (f"  ({100 * n / len(primary):.2f}%)" if label in ("mapped (primary)", "properly paired") and len(primary) else ""))`,
+      r: R`flag <- as.integer({df}$FLAG); has <- function(bit) bitwAnd(flag, bit) > 0; primary <- !has(0x900)
+n <- c(alignments = length(flag), primary = sum(primary), secondary = sum(has(0x100)), supplementary = sum(has(0x800)), duplicates = sum(has(0x400)),
+       "mapped (primary)" = sum(primary & !has(0x4)), paired = sum(primary & has(0x1)), "properly paired" = sum(primary & has(0x2)), "QC failed" = sum(has(0x200)))
+for (k in names(n)) cat(sprintf("%-18s%10d%s\n", k, n[[k]], if (k %in% c("mapped (primary)", "properly paired") && n[["primary"]] > 0) sprintf("  (%.2f%%)", 100 * n[[k]] / n[["primary"]]) else ""))`,
+      ps: R`$f = @({df} | ForEach-Object { [int]$_.FLAG }); $p = @($f | Where-Object { ($_ -band 0x900) -eq 0 })
+$c = [ordered]@{ 'alignments' = $f.Count; 'primary' = $p.Count; 'secondary' = @($f | Where-Object { $_ -band 0x100 }).Count; 'supplementary' = @($f | Where-Object { $_ -band 0x800 }).Count
+  'duplicates' = @($f | Where-Object { $_ -band 0x400 }).Count; 'mapped (primary)' = @($p | Where-Object { -not ($_ -band 0x4) }).Count; 'paired' = @($p | Where-Object { $_ -band 0x1 }).Count
+  'properly paired' = @($p | Where-Object { $_ -band 0x2 }).Count; 'QC failed' = @($f | Where-Object { $_ -band 0x200 }).Count }
+foreach ($k in $c.Keys) { $pct = if (($k -eq 'mapped (primary)' -or $k -eq 'properly paired') -and $p.Count) { "  ({0:N2}%)" -f (100 * $c[$k] / $p.Count) } else { '' }; Write-Output ("{0,-18}{1,10}{2}" -f $k, $c[$k], $pct) }` }),
+  G("mapped_only", ["keep (only )?(the )?mapped reads", "remove (the )?unmapped reads"], "Keep only the mapped reads",
+    { py: R`n = len({df})
+{df} = {df}[({df}["FLAG"].astype(int) & 0x4) == 0]
+print(n - len({df}), "unmapped removed,", len({df}), "left")`,
+      r: R`n <- nrow({df}); {df} <- {df}[bitwAnd(as.integer({df}$FLAG), 4L) == 0, ]; cat(n - nrow({df}), "unmapped removed,", nrow({df}), "left\n")`,
+      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { -not ([int]$_.FLAG -band 4) }); Write-Output "$($n - {df}.Count) unmapped removed, $({df}.Count) left"` }),
+  G("primary_only", ["keep (only )?(the )?primary (alignments|reads)", "remove (the )?(secondary|supplementary)( and (secondary|supplementary))? alignments"], "Keep only the primary alignments",
+    { py: R`n = len({df})
+{df} = {df}[({df}["FLAG"].astype(int) & 0x900) == 0]
+print(n - len({df}), "secondary/supplementary removed,", len({df}), "left")`,
+      r: R`n <- nrow({df}); {df} <- {df}[bitwAnd(as.integer({df}$FLAG), 0x900L) == 0, ]; cat(n - nrow({df}), "secondary/supplementary removed,", nrow({df}), "left\n")`,
+      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { -not ([int]$_.FLAG -band 0x900) }); Write-Output "$($n - {df}.Count) secondary/supplementary removed, $({df}.Count) left"` }),
+  G("mapq_min", ["keep (the )?(reads|alignments) with (a )?mapping quality (of )?(at least|above|over|>=?) {q}", "(remove|drop) (the )?(reads|alignments) with (a )?mapping quality (below|under|less than) {q}"], "Keep the reads with a mapping quality of at least 30",
+    { py: R`n = len({df})
+{df} = {df}[{df}["MAPQ"].astype(int) >= {q}]
+print(n - len({df}), "removed,", len({df}), "left")`,
+      r: R`n <- nrow({df}); {df} <- {df}[as.integer({df}$MAPQ) >= {q}, ]; cat(n - nrow({df}), "removed,", nrow({df}), "left\n")`,
+      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { [int]$_.MAPQ -ge {q} }); Write-Output "$($n - {df}.Count) removed, $({df}.Count) left"` },
+    { slots: { q: "num" } }),
+  G("mapq_dist", ["mapping quality (distribution|histogram|summary)", "(distribution|histogram|summary) of (the )?mapping qualit(y|ies)"], "Mapping quality distribution",
+    { py: R`bins = pd.cut({df}["MAPQ"].astype(int), [-1, 0, 9, 19, 29, 39, 10 ** 6], labels=["0", "1-9", "10-19", "20-29", "30-39", "40+"])
+print(bins.value_counts(sort=False).to_string())
+print("mean MAPQ", round({df}["MAPQ"].astype(int).mean(), 2))`,
+      r: R`q <- as.integer({df}$MAPQ); print(table(cut(q, c(-1, 0, 9, 19, 29, 39, Inf), labels = c("0", "1-9", "10-19", "20-29", "30-39", "40+")))); cat("mean MAPQ", round(mean(q), 2), "\n")`,
+      ps: R`$labels = '0', '1-9', '10-19', '20-29', '30-39', '40+'; $counts = [ordered]@{}; foreach ($l in $labels) { $counts[$l] = 0 }
+foreach ($r in {df}) { $q = [int]$r.MAPQ; $l = if ($q -eq 0) { '0' } elseif ($q -lt 10) { '1-9' } elseif ($q -lt 20) { '10-19' } elseif ($q -lt 30) { '20-29' } elseif ($q -lt 40) { '30-39' } else { '40+' }; $counts[$l]++ }
+foreach ($l in $labels) { Write-Output "$l$([char]9)$($counts[$l])" }` },
+    { pyImports: ["import pandas as pd"] }),
+  G("insert_size", ["insert size (statistics|distribution|summary)", "(fragment|insert) sizes?"], "Insert size statistics",
+    { py: R`flag = {df}["FLAG"].astype(int)
+tlen = {df}.loc[((flag & 0x2) > 0) & ((flag & 0x900) == 0) & ({df}["TLEN"].astype(int) > 0), "TLEN"].astype(int)
+if tlen.empty:
+    print("no properly paired reads with an insert size")
+else:
+    for label, value in [("pairs", len(tlen)), ("mean", round(tlen.mean(), 1)), ("median", tlen.median()), ("sd", round(tlen.std(), 1)), ("min", tlen.min()), ("max", tlen.max())]:
+        print(label, value)`,
+      r: R`flag <- as.integer({df}$FLAG); t <- as.integer({df}$TLEN)[bitwAnd(flag, 2L) > 0 & bitwAnd(flag, 0x900L) == 0 & as.integer({df}$TLEN) > 0]
+if (length(t) == 0) cat("no properly paired reads with an insert size\n") else cat(paste(c("pairs", "mean", "median", "sd", "min", "max"), c(length(t), round(mean(t), 1), median(t), round(sd(t), 1), min(t), max(t))), sep = "\n")`,
+      ps: R`$t = @({df} | Where-Object { ([int]$_.FLAG -band 2) -and -not ([int]$_.FLAG -band 0x900) -and [long]$_.TLEN -gt 0 } | ForEach-Object { [long]$_.TLEN })
+if (-not $t.Count) { Write-Output 'no properly paired reads with an insert size' } else { $m = $t | Measure-Object -Average -Minimum -Maximum; Write-Output "pairs $($t.Count)"; Write-Output ("mean {0:N1}" -f $m.Average); Write-Output "min $($m.Minimum)"; Write-Output "max $($m.Maximum)" }` }),
 ];

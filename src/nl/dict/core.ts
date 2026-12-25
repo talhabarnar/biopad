@@ -20,6 +20,7 @@ export interface Entry {
   patterns: string[];
   slots?: Record<string, SlotType>;
   defaults?: Record<string, string>;     // e.g. { v: "x" }
+  optional?: string[];                   // slots that may be left out (the template checks {name?} … )
   out?: "scalar" | "vector" | "matrix" | "none"; outName?: string;
   example: string;                       // shown in the dictionary; must parse
   py?: string; r?: string; cpp?: string; ps?: string;

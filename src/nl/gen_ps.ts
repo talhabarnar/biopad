@@ -126,13 +126,22 @@ export class PsGen implements Backend {
       }
       case "read": {
         if (o.all) return no("Reading many files at once isn't available in PowerShell here.");
-        if (["excel", "sav", "fastq", "vcf"].includes(o.ftype)) return no(`PowerShell has no built-in ${o.ftype.toUpperCase()} reader.`);
+        if (["excel", "sav", "fastq"].includes(o.ftype)) return no(`PowerShell has no built-in ${o.ftype.toUpperCase()} reader.`);
         if (o.folder) { L.push(`$folder = ${this.path(o.folder)}`); this.folder = "folder"; }
         const base = this.folder ? "$folder" : "(Get-Location).Path";
         if (o.file) L.push(`$path = ${/[\\/]|^[A-Za-z]:/.test(o.file) ? Q(o.file) : `(Join-Path ${base} ${Q(o.file)})`}`);
         else if (!this.argv) L.push(`$path = Get-ChildItem -Path ${base} -Filter ${Q(o.glob)} -File | Sort-Object Name | Select-Object -First 1 -ExpandProperty FullName`, `if (-not $path) { Write-Error 'No ${o.ftype.toUpperCase()} file found'; exit 1 }`, `Write-Output "Reading $path"`);
         if (o.ftype === "fasta") { this.helpers.add("fasta"); L.push(`$records = Read-Fasta $path`, `Write-Output "$($records.Count) sequences"`); this.data = "seqs"; this.v = "records"; this.unit = "sequences"; break; }
         if (o.ftype === "json") { L.push(`$data = Get-Content -Raw -Path $path | ConvertFrom-Json`, `$data | Format-List | Out-String -Width 200 | Write-Output`); this.data = "json"; this.v = "data"; break; }
+        if (o.ftype === "vcf") {
+          L.push(`$lines = @(Get-Content -Path $path | Where-Object { $_ -and -not $_.StartsWith('##') })`, `$header = $lines[0].TrimStart('#').Split([char]9)`,
+            `$rows = @($lines | Select-Object -Skip 1 | ConvertFrom-Csv -Delimiter ([char]9) -Header $header)`, `foreach ($r in $rows) { $r.POS = [long]$r.POS }`, `Write-Output "$($rows.Count) variants"`);
+          this.data = "rows"; this.v = "rows"; this.unit = "variants"; break;
+        }
+        if (o.ftype === "sam") {
+          L.push(`$rows = @(Get-Content -Path $path | Where-Object { $_ -and -not $_.StartsWith('@') } | ForEach-Object { $p = $_.Split([char]9, 12); [pscustomobject]@{ QNAME = $p[0]; FLAG = [int]$p[1]; RNAME = $p[2]; POS = [long]$p[3]; MAPQ = [int]$p[4]; CIGAR = $p[5]; RNEXT = $p[6]; PNEXT = [long]$p[7]; TLEN = [long]$p[8]; SEQ = $p[9]; QUAL = $p[10]; TAGS = $(if ($p.Count -gt 11) { $p[11] } else { '' }) } })`, `Write-Output "$($rows.Count) alignments"`);
+          this.data = "rows"; this.v = "rows"; this.unit = "alignments"; break;
+        }
         if (o.ftype === "bed" || o.ftype === "gff") {
           const cols = o.ftype === "bed" ? "'chrom', 'start', 'end', 'name', 'score', 'strand', 'thickStart', 'thickEnd', 'itemRgb', 'blockCount', 'blockSizes', 'blockStarts'" : "'seqid', 'source', 'type', 'start', 'end', 'score', 'strand', 'phase', 'attributes'";
           L.push(`$rows = @(Get-Content -Path $path | Where-Object { $_.Trim() -and $_ -notmatch '^(#|track|browser)' } | ConvertFrom-Csv -Delimiter ([char]9) -Header ${cols})`,

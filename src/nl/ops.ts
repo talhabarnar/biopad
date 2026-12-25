@@ -105,10 +105,10 @@ function folderIn(s: string): PathSpec | null {
   return null;
 }
 const FT: [RegExp, string, string][] = [[/\b(csv)\b/i, "csv", "*.csv"], [/\b(tsv|tab[- ]separated)\b/i, "tsv", "*.tsv"], [/\b(fasta|fna|faa)\b/i, "fasta", "*.fa*"],
-  [/\b(fastq|reads? file)\b/i, "fastq", "*.f*q*"], [/\b(vcf|variant file)\b/i, "vcf", "*.vcf*"], [/\b(json)\b/i, "json", "*.json"], [/\b(text|txt)\b/i, "text", "*.txt"], [/\b(excel|xlsx)\b/i, "excel", "*.xlsx"], [/\b(sav|\.sav)\b/i, "sav", "*.sav"], [/\b(bed)\b/i, "bed", "*.bed"], [/\b(gff3?|gtf|annotation file)\b/i, "gff", "*.g[tf]f*"]];
+  [/\b(fastq|reads? file)\b/i, "fastq", "*.f*q*"], [/\b(vcf|variant file)\b/i, "vcf", "*.vcf*"], [/\b(json)\b/i, "json", "*.json"], [/\b(text|txt)\b/i, "text", "*.txt"], [/\b(excel|xlsx)\b/i, "excel", "*.xlsx"], [/\b(sav|\.sav)\b/i, "sav", "*.sav"], [/\b(bed)\b/i, "bed", "*.bed"], [/\b(gff3?|gtf|annotation file)\b/i, "gff", "*.g[tf]f*"], [/\b(sam|alignment file)\b/i, "sam", "*.sam"]];
 export function typeFromName(n: string): string {
   const x = n.toLowerCase().replace(/\.gz$/, "");
-  return /\.csv$/.test(x) ? "csv" : /\.(tsv|tab)$/.test(x) ? "tsv" : /\.(fa|fasta|fna|faa|ffn)$/.test(x) ? "fasta" : /\.(fq|fastq)$/.test(x) ? "fastq" : /\.vcf$/.test(x) ? "vcf" : /\.json$/.test(x) ? "json" : /\.xlsx$/.test(x) ? "excel" : /\.sav$/.test(x) ? "sav" : /\.bed$/.test(x) ? "bed" : /\.(gff3?|gtf)$/.test(x) ? "gff" : "text";
+  return /\.csv$/.test(x) ? "csv" : /\.(tsv|tab)$/.test(x) ? "tsv" : /\.(fa|fasta|fna|faa|ffn)$/.test(x) ? "fasta" : /\.(fq|fastq)$/.test(x) ? "fastq" : /\.vcf$/.test(x) ? "vcf" : /\.json$/.test(x) ? "json" : /\.xlsx$/.test(x) ? "excel" : /\.sav$/.test(x) ? "sav" : /\.bed$/.test(x) ? "bed" : /\.(gff3?|gtf)$/.test(x) ? "gff" : /\.sam$/.test(x) ? "sam" : "text";
 }
 const STOPCOL = /^(the|a|an|each|every|all|it|them|column|columns|rows?|values?|data|dataset|and|with|of|on|by|in|to|between|for)$/i;
 export function colAfter(s: string, after: RegExp): string | null {
@@ -264,7 +264,7 @@ export function parseSentence(raw: string, ctx: PCtx): ParseResult {
     const ft = FT.find(([re]) => re.test(s)); const ext = /\.(\w{1,6})\b/.exec(s);
     return { op: { t: "list", glob: ext ? `*.${ext[1]}` : ft ? ft[2] : "*", rec: /\b(recursive(ly)?|subfolders?|sub-?directories|all folders|inside)\b/i.test(s), folder: folderIn(s) ?? undefined } };
   }
-  if (/\b(read|load|open|import|pull|take|parse|get)\b/i.test(s) && (/\bfiles?\b|\b(csv|tsv|fasta|fastq|vcf|json|excel|text|bed|gff3?|gtf)\b/i.test(s) || fileNameIn(s))) {
+  if (/\b(read|load|open|import|pull|take|parse|get)\b/i.test(s) && (/\bfiles?\b|\b(csv|tsv|fasta|fastq|vcf|json|excel|text|bed|gff3?|gtf|sam)\b/i.test(s) || fileNameIn(s))) {
     const name = fileNameIn(s); const ft = name ? [null, typeFromName(name), "*"] : FT.find(([re]) => re.test(s));
     if (ft || name || ctx.argv) {
       const type = ft ? (ft[1] as string) : "text";

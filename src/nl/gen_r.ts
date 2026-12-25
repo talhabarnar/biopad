@@ -8,6 +8,16 @@ const S = JSON.stringify;
 const R_RESERVED = new Set("if else repeat while function for next break TRUE FALSE NULL Inf NaN NA NA_integer_ NA_real_ NA_character_ in".split(" "));
 const q = (c: string) => (/^[A-Za-z.][\w.]*$/.test(c) && !R_RESERVED.has(c) ? c : "`" + c.replace(/`/g, "") + "`");
 const HELP: Record<string, string> = {
+  read_sam: `read_sam <- function(path) {
+  # the alignment lines of a SAM file; optional tags are kept together in TAGS
+  lines <- readLines(path, warn = FALSE)
+  lines <- lines[nzchar(lines) & !startsWith(lines, "@")]
+  parts <- lapply(strsplit(lines, "\\t", fixed = TRUE), function(p) c(p[1:min(11, length(p))], rep("", max(0, 11 - length(p))), paste(p[-(1:11)], collapse = "\\t")))
+  df <- as.data.frame(do.call(rbind, parts), stringsAsFactors = FALSE)
+  names(df) <- c("QNAME", "FLAG", "RNAME", "POS", "MAPQ", "CIGAR", "RNEXT", "PNEXT", "TLEN", "SEQ", "QUAL", "TAGS")
+  for (c in c("FLAG", "POS", "MAPQ", "PNEXT", "TLEN")) df[[c]] <- as.integer(df[[c]])
+  df
+}`,
   read_bed: `read_bed <- function(path) {
   # BED -> data frame; start is 0-based, end is exclusive
   lines <- readLines(path, warn = FALSE)
@@ -201,7 +211,7 @@ export class RGen implements Backend {
             case "fasta": this.help("read_fasta"); return `read_fasta(${pv})`;
             case "fastq": this.help("read_fastq"); return `read_fastq(${pv})`;
             case "vcf": this.help("read_vcf"); return `read_vcf(${pv})`;
-            case "bed": case "gff": this.help("read_" + type); return `read_${type}(${pv})`;
+            case "bed": case "gff": case "sam": this.help("read_" + type); return `read_${type}(${pv})`;
             case "json": this.lib("jsonlite"); return `jsonlite::fromJSON(${pv})`;
             default: return `readLines(${pv}, warn = FALSE)`;
           }
@@ -210,7 +220,7 @@ export class RGen implements Backend {
         const kind: DK = type === "fasta" || type === "fastq" ? "seqs" : type === "json" ? "json" : type === "text" ? "lines" : "df";
         const out = kind === "seqs" ? (type === "fastq" ? "reads" : "records") : kind === "lines" ? "lines" : kind === "json" ? "data" : type === "vcf" ? "variants" : "df";
         L.push(`${out} <- ${reader("path")}`);
-        this.unit = kind === "seqs" ? (type === "fastq" ? "reads" : "sequences") : kind === "lines" ? "lines" : type === "vcf" ? "variants" : type === "bed" ? "intervals" : type === "gff" ? "features" : "rows";
+        this.unit = kind === "seqs" ? (type === "fastq" ? "reads" : "sequences") : kind === "lines" ? "lines" : type === "vcf" ? "variants" : type === "bed" ? "intervals" : type === "gff" ? "features" : type === "sam" ? "alignments" : "rows";
         L.push(kind === "lines" ? `cat(length(${out}), "lines\\n")` : kind === "json" ? `str(${out}, max.level = 1)` : kind === "seqs" ? `cat(nrow(${out}), ${S(this.unit + "\n")})` : `cat(nrow(${out}), "rows,", ncol(${out}), "columns\\n")`);
         this.data = kind; this.v = out; break;
       }
@@ -372,7 +382,7 @@ export class RGen implements Backend {
       `if (nzchar(user_lib)) { dir.create(user_lib, recursive = TRUE, showWarnings = FALSE); .libPaths(c(user_lib, .libPaths())) }`,
       ...(cran.length ? [`for (pkg in c(${cran.map((x) => S(x)).join(", ")})) {`, `  if (!requireNamespace(pkg, quietly = TRUE)) install.packages(pkg, lib = .libPaths()[1], repos = "https://cloud.r-project.org")`, `}`] : []),
       ...(bioc.length ? [`for (pkg in c(${bioc.map((x) => S(x)).join(", ")})) {`, `  if (!requireNamespace(pkg, quietly = TRUE)) {`, `    if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager", lib = .libPaths()[1], repos = "https://cloud.r-project.org")`, `    BiocManager::install(pkg, lib = .libPaths()[1], ask = FALSE, update = FALSE)`, `  }`, `}`] : []));    out.push("");
-    for (const h of ["home", "gc", "revcomp", "translate", "read_fasta", "read_fastq", "read_vcf", "read_bed", "read_gff", "write_fasta", "primes", "isprime", "fib", "gcd", "demo", "solve", "limit"]) if (this.helpers.has(h)) out.push(...HELP[h].split("\n"), "");
+    for (const h of ["home", "gc", "revcomp", "translate", "read_fasta", "read_fastq", "read_vcf", "read_bed", "read_gff", "read_sam", "write_fasta", "primes", "isprime", "fib", "gcd", "demo", "solve", "limit"]) if (this.helpers.has(h)) out.push(...HELP[h].split("\n"), "");
     for (const code of this.extra.values()) out.push(...code.split("\n"), "");
     const spans: [number, number][] = [];
     for (const b of blocks) {

@@ -256,12 +256,20 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Translate ATGGCCATTGTAATGGGCCGCTGA | `translate …`<br>`protein (from\|of\|encoded by) …` | Py · R · C++ |
 | Melting temperature of AGCTTAGCTAGGCTAGCA | `(melting temperature\|tm) of …` | Py · R · C++ · PS |
 | Molecular weight of ATGCGTTA | `molecular weight of [the] [dna] [sequence] …` | Py · R · C++ · PS |
+| Align GATTACA and GCATGCA | `(global )?align(ment of)? … (and\|with\|to) …`<br>`(needleman(-\| )wunsch\|global alignment) (of )?… (and\|with) …` | Py · R · C++ · PS |
+| Local alignment of TTTACGTACGAAA and GGACGTACGCC | `local(ly)? align(ment of)? … (and\|with\|to) …`<br>`(smith(-\| )waterman\|local alignment) (of )?… (and\|with) …` | Py · R · C++ · PS |
+| Hamming distance between GATTACA and GACTATA | `hamming distance (between\|of) … and …` | Py · R · C++ · PS |
+| Edit distance between GATTACA and GCATGCA | `(edit\|levenshtein) distance (between\|of) … and …` | Py · R · C++ · PS |
+| Transcribe ATGCGTTA | `transcribe …`<br>`(rna\|mrna) (of\|from) …` | Py · R · C++ · PS |
+| Complement of ATGCGTTA | `complement of …` | Py · R · C++ · PS |
+| Longest ORF in ATGAAATGCCCTAAGGATGTTTTAG | `(find the )?(open reading frames\|orfs) in …`<br>`longest (orf\|open reading frame) (in\|of) …` | Py · R · C++ |
+| Count the bases in ATGCGTTAGG | `count (the )?(bases\|nucleotides\|letters) (in\|of) …`<br>`(base\|nucleotide) (counts\|composition) of …` | Py · R · C++ · PS |
 
-## Genomic files (VCF, BED, GFF)
+## Genomic files (VCF, BED, GFF, SAM)
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Count the variants per chromosome | `count (the )?(variants\|features\|intervals\|rows) (per\|by\|on each\|for each) (chromosome\|contig\|seqid\|chrom)`<br>`(variants\|features\|intervals) per (chromosome\|contig)` | Py · R · PS |
+| Count the variants per chromosome | `count (the )?(variants\|features\|intervals\|reads\|alignments\|rows) (per\|by\|on each\|for each) (chromosome\|contig\|seqid\|chrom\|reference)`<br>`(variants\|features\|intervals\|reads) per (chromosome\|contig\|reference)` | Py · R · PS |
 | Count the features per strand | `count (the )?(features\|intervals\|genes\|rows) (per\|by\|on each) strand` | Py · R · PS |
 | Transition/transversion ratio | `(ti/tv\|titv\|transition/transversion\|transition-transversion\|transition to transversion)( ratio)?` | Py · R · PS |
 | Count the variant types | `(count )?(the )?variant types`<br>`count (the )?snps? and indels?`<br>`how many snps? and indels?` | Py · R · PS |
@@ -269,13 +277,36 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Keep the variants with a quality of at least 30 | `keep (the )?variants with (a )?(qual\|quality)( score)? (of )?(at least\|above\|over\|greater than\|>=?) …`<br>`(remove\|drop) (the )?variants with (a )?(qual\|quality) (below\|under\|less than) …` | Py · R · PS |
 | Extract DP from the INFO column | `extract … from (the )?info( column\| field)?`<br>`(get\|add) (the )?… (value\|field) from (the )?info( column\| field)?` | Py · R · PS |
 | Count the genotypes per sample | `count (the )?genotypes( per sample)?`<br>`genotype counts( per sample)?`<br>`(het\|heterozygous) and (hom\|homozygous) (counts\|calls)( per sample)?` | Py · R · PS |
-| Keep the variants on chr1 between 10000 and 50000 | `(keep )?(the )?(variants\|features\|intervals\|rows) on … between … and …`<br>`(keep )?(the )?(variants\|features\|intervals\|rows) in (the region )?…:…-…` | Py · R · PS |
+| Keep the variants on chr1 between 10000 and 50000 | `(keep )?(the )?(variants\|features\|intervals\|reads\|alignments\|rows) on … between … and …`<br>`(keep )?(the )?(variants\|features\|intervals\|reads\|alignments\|rows) in (the region )?…:…-…` | Py · R · PS |
 | Total length of the intervals | `(total \|the )?length of (the \|all )?(intervals\|features\|regions\|genes)`<br>`(interval\|feature\|region) lengths`<br>`how many bases (do the\|are in the) (intervals\|regions\|features)( cover)?` | Py · R · PS |
 | Merge the overlapping intervals | `merge (the )?overlapping (intervals\|features\|regions)`<br>`merge (the )?(intervals\|regions)` | Py · R · PS |
 | Count the features by type | `count (the )?features (by\|per) type`<br>`(feature\|annotation) types`<br>`how many (genes\|exons\|features) of each type` | Py · R · PS |
 | Keep only the gene features | `keep (only )?(the )?… features`<br>`keep (only )?(the )?features of type …` | Py · R · PS |
 | Extract gene_id from the attributes | `extract … from (the )?attributes( column)?`<br>`(get\|add) (the )?… (attribute\|from the attributes)` | Py · R · PS |
-| Save the features as a BED file "genes.bed" | `(save\|write\|export) (the )?(variants\|features\|intervals\|regions\|rows) (as\|to) (a )?bed( file)? …` | Py · R · PS |
+| Save the features as a BED file "genes.bed" | `(save\|write\|export) (the )?(variants\|features\|intervals\|regions\|reads\|alignments\|rows) (as\|to) (a )?bed( file)? …` | Py · R · PS |
+| Mapping statistics | `(mapping\|alignment) (statistics\|summary\|stats)`<br>`flag (summary\|statistics\|stats)`<br>`flagstat`<br>`how many reads (are\|were) mapped` | Py · R · PS |
+| Keep only the mapped reads | `keep (only )?(the )?mapped reads`<br>`remove (the )?unmapped reads` | Py · R · PS |
+| Keep only the primary alignments | `keep (only )?(the )?primary (alignments\|reads)`<br>`remove (the )?(secondary\|supplementary)( and (secondary\|supplementary))? alignments` | Py · R · PS |
+| Keep the reads with a mapping quality of at least 30 | `keep (the )?(reads\|alignments) with (a )?mapping quality (of )?(at least\|above\|over\|>=?) …`<br>`(remove\|drop) (the )?(reads\|alignments) with (a )?mapping quality (below\|under\|less than) …` | Py · R · PS |
+| Mapping quality distribution | `mapping quality (distribution\|histogram\|summary)`<br>`(distribution\|histogram\|summary) of (the )?mapping qualit(y\|ies)` | Py · R · PS |
+| Insert size statistics | `insert size (statistics\|distribution\|summary)`<br>`(fragment\|insert) sizes?` | Py · R · PS |
+
+## Omics & ecology tables
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Convert the counts to CPM | `(convert\|normali(s\|z)e) (the )?counts to (cpm\|counts per million)`<br>`counts per million`<br>`cpm normali(s\|z)(e\|ation)` | Py · R |
+| Log2 transform the counts | `log2(-\| )transform (the )?(counts\|values\|data\|matrix\|table)`<br>`take (the )?log2 of (the )?(counts\|values\|data)` | Py · R |
+| Quantile normalize the values | `quantile(-\| )normali(s\|z)e (the )?(counts\|values\|data\|samples\|matrix\|table)`<br>`quantile normali(s\|z)ation` | Py · R |
+| Z-score each gene | `z-?score (each\|every\|the) (gene\|row\|feature\|taxon)s?`<br>`scale (each\|every\|the) (gene\|row\|feature)s?( to z-?scores)?`<br>`standardi(s\|z)e (each\|every\|the) (gene\|row\|feature)s?` | Py · R |
+| Keep the genes with at least 10 counts in 3 samples | `keep (the )?(genes\|rows\|features\|taxa\|peaks) with at least … (counts\|reads) in (at least )?… samples`<br>`(remove\|drop) (the )?low(-\| )count (genes\|rows\|features\|taxa)` | Py · R |
+| Keep the 50 most variable genes | `keep (the \|only the )?… most variable (genes\|rows\|features\|taxa)`<br>`top … most variable (genes\|rows\|features)` | Py · R |
+| Alpha diversity of each sample | `alpha diversity( of (each\|every\|the) samples?)?`<br>`shannon (diversity\|index)( of (each\|every\|the) samples?)?`<br>`(simpson\|species) (diversity\|richness)( of (each\|every\|the) samples?)?`<br>`diversity of (each\|every\|the) samples?` | Py · R |
+| Bray-Curtis distances between the samples | `bray(-\| )curtis( distances?\| dissimilarit(y\|ies))?( between (the )?samples)?`<br>`beta diversity( between (the )?samples)?` | Py · R |
+| Correlation between the samples | `correlation (between\|of\|among) (the )?samples`<br>`sample(-\| )(to(-\| )sample )?correlations?` | Py · R |
+| Cluster the samples | `cluster (the )?samples`<br>`(dendrogram\|hierarchical clustering) of (the )?samples`<br>`sample (dendrogram\|tree)` | Py · R |
+| t-SNE plot of a, b and c colored by group | `t-?sne (plot )?of …( colou?red by …)?`<br>`t-?sne (plot )?of … by …` | Py · R |
+| UMAP plot of a, b and c colored by group | `umap (plot )?of …( colou?red by …)?`<br>`umap (plot )?of … by …` | Py · R |
 
 ## Preparing data
 

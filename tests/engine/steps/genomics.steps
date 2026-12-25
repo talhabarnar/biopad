@@ -7,3 +7,10 @@ Transition/transversion ratio
 Extract DP from the INFO column
 Count the genotypes per sample
 Save the variants as a BED file "variants.bed"
+Read "reads.sam"
+Mapping statistics
+Count the reads per chromosome
+Keep only the primary alignments
+Keep only the mapped reads
+Keep the reads on chr1 between 1000 and 2500
+Save the reads as a BED file "reads.bed"

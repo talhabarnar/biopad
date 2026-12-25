@@ -293,3 +293,182 @@ Write-Output "single-stranded DNA: $([math]::Round($m, 2)) g/mol"` }),
 ];
 helper("cpp", "mapinc", "#include <map>");
 helper("cpp", "setinc", "#include <set>");
+
+// ============================================================ two sequences typed in the sentence
+helper("python", "align", R`def align(a, b, local=False, match=1, mismatch=-1, gap=-2):
+    """Needleman-Wunsch (global) or Smith-Waterman (local) alignment: (aligned a, aligned b, score)."""
+    n, m = len(a), len(b)
+    S = [[0] * (m + 1) for _ in range(n + 1)]
+    if not local:
+        for i in range(1, n + 1):
+            S[i][0] = i * gap
+        for j in range(1, m + 1):
+            S[0][j] = j * gap
+    best, bi, bj = 0, 0, 0
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            s = max(S[i - 1][j - 1] + (match if a[i - 1] == b[j - 1] else mismatch), S[i - 1][j] + gap, S[i][j - 1] + gap)
+            if local:
+                s = max(s, 0)
+                if s > best:
+                    best, bi, bj = s, i, j
+            S[i][j] = s
+    i, j = (bi, bj) if local else (n, m)
+    score = S[i][j]
+    ra, rb = [], []
+    while (i > 0 or j > 0) and not (local and S[i][j] == 0):
+        if i > 0 and j > 0 and S[i][j] == S[i - 1][j - 1] + (match if a[i - 1] == b[j - 1] else mismatch):
+            ra.append(a[i - 1]); rb.append(b[j - 1]); i -= 1; j -= 1
+        elif i > 0 and S[i][j] == S[i - 1][j] + gap:
+            ra.append(a[i - 1]); rb.append("-"); i -= 1
+        else:
+            ra.append("-"); rb.append(b[j - 1]); j -= 1
+    return "".join(reversed(ra)), "".join(reversed(rb)), score
+
+
+def show_alignment(x, y, score):
+    bars = "".join("|" if p == q else " " if "-" in (p, q) else "." for p, q in zip(x, y))
+    for k in range(0, len(x), 60):
+        print(x[k:k + 60]); print(bars[k:k + 60]); print(y[k:k + 60]); print()
+    same = bars.count("|")
+    print(f"score {score}, identity {same}/{len(x)} ({100 * same / max(len(x), 1):.1f}%), gaps {x.count('-') + y.count('-')}")`);
+helper("r", "align", R`align_seqs <- function(a, b, local = FALSE, match = 1, mismatch = -1, gap = -2) {
+  # Needleman-Wunsch (global) or Smith-Waterman (local) alignment
+  a <- strsplit(a, "")[[1]]; b <- strsplit(b, "")[[1]]; n <- length(a); m <- length(b)
+  S <- matrix(0, n + 1, m + 1)
+  if (!local) { S[, 1] <- (0:n) * gap; S[1, ] <- (0:m) * gap }
+  sc <- function(i, j) if (a[i] == b[j]) match else mismatch
+  best <- 0; bi <- 1; bj <- 1
+  for (i in seq_len(n)) for (j in seq_len(m)) {
+    s <- max(S[i, j] + sc(i, j), S[i, j + 1] + gap, S[i + 1, j] + gap)
+    if (local) { s <- max(s, 0); if (s > best) { best <- s; bi <- i + 1; bj <- j + 1 } }
+    S[i + 1, j + 1] <- s
+  }
+  i <- if (local) bi else n + 1; j <- if (local) bj else m + 1
+  score <- S[i, j]; ra <- character(0); rb <- character(0)
+  while ((i > 1 || j > 1) && !(local && S[i, j] == 0)) {
+    if (i > 1 && j > 1 && S[i, j] == S[i - 1, j - 1] + sc(i - 1, j - 1)) { ra <- c(a[i - 1], ra); rb <- c(b[j - 1], rb); i <- i - 1; j <- j - 1 }
+    else if (i > 1 && S[i, j] == S[i - 1, j] + gap) { ra <- c(a[i - 1], ra); rb <- c("-", rb); i <- i - 1 }
+    else { ra <- c("-", ra); rb <- c(b[j - 1], rb); j <- j - 1 }
+  }
+  list(a = paste(ra, collapse = ""), b = paste(rb, collapse = ""), score = score)
+}
+show_alignment <- function(al) {
+  x <- strsplit(al$a, "")[[1]]; y <- strsplit(al$b, "")[[1]]
+  bars <- ifelse(x == y, "|", ifelse(x == "-" | y == "-", " ", "."))
+  for (k in seq(1, length(x), by = 60)) { r <- k:min(k + 59, length(x)); cat(paste(x[r], collapse = ""), paste(bars[r], collapse = ""), paste(y[r], collapse = ""), "", sep = "\n") }
+  same <- sum(bars == "|")
+  cat(sprintf("score %g, identity %d/%d (%.1f%%), gaps %d\n", al$score, same, length(x), 100 * same / max(length(x), 1), sum(x == "-") + sum(y == "-")))
+}`);
+helper("cpp", "align", R`static void align_and_show(const std::string& a, const std::string& b, bool local, int match = 1, int mismatch = -1, int gap = -2) {
+    size_t n = a.size(), m = b.size();
+    std::vector<std::vector<int>> S(n + 1, std::vector<int>(m + 1, 0));
+    if (!local) { for (size_t i = 1; i <= n; ++i) S[i][0] = (int)i * gap; for (size_t j = 1; j <= m; ++j) S[0][j] = (int)j * gap; }
+    auto sc = [&](size_t i, size_t j) { return a[i - 1] == b[j - 1] ? match : mismatch; };
+    int best = 0; size_t bi = 0, bj = 0;
+    for (size_t i = 1; i <= n; ++i) for (size_t j = 1; j <= m; ++j) {
+        int s = std::max({S[i - 1][j - 1] + sc(i, j), S[i - 1][j] + gap, S[i][j - 1] + gap});
+        if (local) { s = std::max(s, 0); if (s > best) { best = s; bi = i; bj = j; } }
+        S[i][j] = s;
+    }
+    size_t i = local ? bi : n, j = local ? bj : m; int score = S[i][j]; std::string x, y;
+    while ((i > 0 || j > 0) && !(local && S[i][j] == 0)) {
+        if (i > 0 && j > 0 && S[i][j] == S[i - 1][j - 1] + sc(i, j)) { x += a[i - 1]; y += b[j - 1]; --i; --j; }
+        else if (i > 0 && S[i][j] == S[i - 1][j] + gap) { x += a[i - 1]; y += '-'; --i; }
+        else { x += '-'; y += b[j - 1]; --j; }
+    }
+    std::reverse(x.begin(), x.end()); std::reverse(y.begin(), y.end());
+    std::string bars; int same = 0, gaps = 0;
+    for (size_t k = 0; k < x.size(); ++k) { char c = x[k] == y[k] ? '|' : (x[k] == '-' || y[k] == '-') ? ' ' : '.'; bars += c; same += c == '|'; gaps += (x[k] == '-') + (y[k] == '-'); }
+    for (size_t k = 0; k < x.size(); k += 60) std::cout << x.substr(k, 60) << "\n" << bars.substr(k, 60) << "\n" << y.substr(k, 60) << "\n\n";
+    std::cout << "score " << score << ", identity " << same << "/" << x.size() << " (" << std::fixed << std::setprecision(1) << 100.0 * same / std::max<size_t>(x.size(), 1) << std::defaultfloat << "%), gaps " << gaps << "\n";
+}`);
+helper("ps", "align", R`function Show-Alignment([string]$a, [string]$b, [bool]$local = $false, [int]$match = 1, [int]$mismatch = -1, [int]$gap = -2) {
+    $n = $a.Length; $m = $b.Length
+    $S = New-Object 'int[,]' ($n + 1), ($m + 1)
+    if (-not $local) { for ($i = 1; $i -le $n; $i++) { $S[$i, 0] = $i * $gap }; for ($j = 1; $j -le $m; $j++) { $S[0, $j] = $j * $gap } }
+    $best = 0; $bi = 0; $bj = 0
+    for ($i = 1; $i -le $n; $i++) { for ($j = 1; $j -le $m; $j++) {
+        $d = $S[($i - 1), ($j - 1)] + $(if ($a[$i - 1] -ceq $b[$j - 1]) { $match } else { $mismatch })
+        $s = [math]::Max($d, [math]::Max($S[($i - 1), $j] + $gap, $S[$i, ($j - 1)] + $gap))
+        if ($local) { $s = [math]::Max($s, 0); if ($s -gt $best) { $best = $s; $bi = $i; $bj = $j } }
+        $S[$i, $j] = $s } }
+    if ($local) { $i = $bi; $j = $bj } else { $i = $n; $j = $m }
+    $score = $S[$i, $j]; $x = ''; $y = ''
+    while (($i -gt 0 -or $j -gt 0) -and -not ($local -and $S[$i, $j] -eq 0)) {
+        if ($i -gt 0 -and $j -gt 0 -and $S[$i, $j] -eq $S[($i - 1), ($j - 1)] + $(if ($a[$i - 1] -ceq $b[$j - 1]) { $match } else { $mismatch })) { $x = $a[$i - 1] + $x; $y = $b[$j - 1] + $y; $i--; $j-- }
+        elseif ($i -gt 0 -and $S[$i, $j] -eq $S[($i - 1), $j] + $gap) { $x = $a[$i - 1] + $x; $y = '-' + $y; $i-- }
+        else { $x = '-' + $x; $y = $b[$j - 1] + $y; $j-- }
+    }
+    $bars = -join (0..($x.Length - 1) | ForEach-Object { if ($x[$_] -ceq $y[$_]) { '|' } elseif ($x[$_] -eq '-' -or $y[$_] -eq '-') { ' ' } else { '.' } })
+    for ($k = 0; $k -lt $x.Length; $k += 60) { $l = [math]::Min(60, $x.Length - $k); Write-Output $x.Substring($k, $l); Write-Output $bars.Substring($k, $l); Write-Output $y.Substring($k, $l); Write-Output '' }
+    $same = ($bars.ToCharArray() | Where-Object { $_ -eq '|' }).Count
+    Write-Output ("score {0}, identity {1}/{2} ({3:N1}%), gaps {4}" -f $score, $same, $x.Length, (100 * $same / [math]::Max($x.Length, 1)), (($x + $y).ToCharArray() | Where-Object { $_ -eq '-' }).Count)
+}`);
+helper("python", "lev", R`def edit_distance(a, b):
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]`);
+helper("cpp", "lev", R`static size_t edit_distance(const std::string& a, const std::string& b) {
+    std::vector<size_t> prev(b.size() + 1), cur(b.size() + 1);
+    for (size_t j = 0; j <= b.size(); ++j) prev[j] = j;
+    for (size_t i = 1; i <= a.size(); ++i) { cur[0] = i; for (size_t j = 1; j <= b.size(); ++j) cur[j] = std::min({prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1])}); std::swap(prev, cur); }
+    return prev[b.size()];
+}`);
+helper("ps", "lev", R`function Get-EditDistance([string]$a, [string]$b) {
+    $prev = 0..$b.Length
+    for ($i = 1; $i -le $a.Length; $i++) { $cur = @($i); for ($j = 1; $j -le $b.Length; $j++) { $cur += [math]::Min([math]::Min($prev[$j] + 1, $cur[$j - 1] + 1), $prev[$j - 1] + [int]($a[$i - 1] -cne $b[$j - 1])) }; $prev = $cur }
+    $prev[$b.Length]
+}`);
+const TWO = (id: string, patterns: string[], example: string, code: Pick<Entry, "py" | "r" | "cpp" | "ps">, more: Partial<Entry> = {}): Entry =>
+  ({ id, group: "A single sequence", patterns, example, out: "none", slots: { a: "seq", b: "seq" }, ...code, ...more });
+SEQUENCES.push(
+  TWO("align_global", ["(global )?align(ment of)? {a} (and|with|to) {b}", "(needleman(-| )wunsch|global alignment) (of )?{a} (and|with) {b}"], "Align GATTACA and GCATGCA",
+    { py: R`x, y, score = align({a}, {b})
+show_alignment(x, y, score)`, r: R`show_alignment(align_seqs({a}, {b}))`, cpp: R`align_and_show({a}, {b}, false);`, ps: R`Show-Alignment {a} {b} $false` },
+    { pyHelpers: ["align"], rHelpers: ["align"], cppHelpers: ["align"], psHelpers: ["align"] }),
+  TWO("align_local", ["local(ly)? align(ment of)? {a} (and|with|to) {b}", "(smith(-| )waterman|local alignment) (of )?{a} (and|with) {b}"], "Local alignment of TTTACGTACGAAA and GGACGTACGCC",
+    { py: R`x, y, score = align({a}, {b}, local=True)
+show_alignment(x, y, score)`, r: R`show_alignment(align_seqs({a}, {b}, local = TRUE))`, cpp: R`align_and_show({a}, {b}, true);`, ps: R`Show-Alignment {a} {b} $true` },
+    { pyHelpers: ["align"], rHelpers: ["align"], cppHelpers: ["align"], psHelpers: ["align"] }),
+  TWO("hamming", ["hamming distance (between|of) {a} and {b}"], "Hamming distance between GATTACA and GACTATA",
+    { py: R`a, b = {a}, {b}
+if len(a) != len(b):
+    raise SystemExit("The Hamming distance needs two sequences of the same length.")
+d = sum(x != y for x, y in zip(a, b))
+print("Hamming distance", d, f"({100 * d / len(a):.1f}% of {len(a)} positions differ)")`,
+      r: R`a <- strsplit({a}, "")[[1]]; b <- strsplit({b}, "")[[1]]
+if (length(a) != length(b)) stop("The Hamming distance needs two sequences of the same length.")
+d <- sum(a != b); cat("Hamming distance", d, sprintf("(%.1f%% of %d positions differ)\n", 100 * d / length(a), length(a)))`,
+      cpp: R`{ std::string a = {a}, b = {b}; if (a.size() != b.size()) throw std::runtime_error("The Hamming distance needs two sequences of the same length.");
+  size_t d = 0; for (size_t i = 0; i < a.size(); ++i) d += a[i] != b[i]; std::cout << "Hamming distance " << d << " of " << a.size() << " positions\n"; }`,
+      ps: R`$a = {a}; $b = {b}; if ($a.Length -ne $b.Length) { throw 'The Hamming distance needs two sequences of the same length.' }
+$d = 0; for ($i = 0; $i -lt $a.Length; $i++) { if ($a[$i] -cne $b[$i]) { $d++ } }; Write-Output "Hamming distance $d of $($a.Length) positions"` }),
+  TWO("edit_distance", ["(edit|levenshtein) distance (between|of) {a} and {b}"], "Edit distance between GATTACA and GCATGCA",
+    { py: R`print("edit distance", edit_distance({a}, {b}))`, r: R`cat("edit distance", adist({a}, {b})[1, 1], "\n")`, cpp: R`std::cout << "edit distance " << edit_distance({a}, {b}) << "\n";`, ps: R`Write-Output "edit distance $(Get-EditDistance {a} {b})"` },
+    { pyHelpers: ["lev"], cppHelpers: ["lev"], psHelpers: ["lev"] }),
+);
+SEQUENCES.push(
+  ONE("transcribe", ["transcribe {s}", "(rna|mrna) (of|from) {s}"], "Transcribe ATGCGTTA",
+    { py: R`print({s}.replace("T", "U"))`, r: R`cat(gsub("T", "U", {s}), "\n")`, cpp: R`{ std::string s = {s}; std::replace(s.begin(), s.end(), 'T', 'U'); std::cout << s << "\n"; }`, ps: R`Write-Output (({s}).Replace('T', 'U'))` }),
+  ONE("one_comp", ["complement of {s}"], "Complement of ATGCGTTA",
+    { py: R`print({s}.translate(str.maketrans("ACGTUN", "TGCAAN")))`, r: R`cat(chartr("ACGTUN", "TGCAAN", {s}), "\n")`,
+      cpp: R`{ std::string s = {s}; for (auto& c : s) c = c == 'A' ? 'T' : c == 'T' || c == 'U' ? 'A' : c == 'C' ? 'G' : c == 'G' ? 'C' : c; std::cout << s << "\n"; }`,
+      ps: R`Write-Output (-join (({s}).ToCharArray() | ForEach-Object { switch -CaseSensitive ($_) { 'A' { 'T' } 'T' { 'A' } 'U' { 'A' } 'C' { 'G' } 'G' { 'C' } default { $_ } } }))` }),
+  ONE("one_orfs", ["(find the )?(open reading frames|orfs) in {s}", "longest (orf|open reading frame) (in|of) {s}"], "Longest ORF in ATGAAATGCCCTAAGGATGTTTTAG",
+    { py: R`start, end, strand, protein = longest_orf({s})
+print("longest ORF:", strand, "strand, length", len(protein), "aa:", protein or "(none)")`,
+      r: R`o <- longest_orf({s}); cat("longest ORF:", o$strand, "strand, length", o$len, "aa:", if (o$len > 0) o$protein else "(none)", "\n")`,
+      cpp: R`{ char strand = '+'; std::string p = longest_orf({s}, strand); std::cout << "longest ORF: " << strand << " strand, length " << p.size() << " aa: " << (p.empty() ? "(none)" : p) << "\n"; }` },
+    { pyHelpers: ["revcomp", "translate", "orf"], rHelpers: ["revcomp", "translate", "orf"], cppNeeds: ["revcomp", "translate"], cppHelpers: ["orf"] }),
+  ONE("one_count", ["count (the )?(bases|nucleotides|letters) (in|of) {s}", "(base|nucleotide) (counts|composition) of {s}"], "Count the bases in ATGCGTTAGG",
+    { py: R`import collections
+for base, n in sorted(collections.Counter({s}).items()):
+    print(base, n)`, r: R`print(table(strsplit({s}, "")[[1]]))`,
+      cpp: R`{ std::string s = {s}; long long c[256] = {0}; for (char ch : s) c[(unsigned char)ch]++; for (int b = 0; b < 256; ++b) if (c[b]) std::cout << (char)b << " " << c[b] << "\n"; }`,
+      ps: R`({s}).ToCharArray() | Group-Object -CaseSensitive | Sort-Object Name | ForEach-Object { Write-Output "$($_.Name) $($_.Count)" }` }),
+);

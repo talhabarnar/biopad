@@ -6,10 +6,11 @@ import { SYSTEM } from "./system";
 import { MODELLING } from "./modelling";
 import { SEQUENCES } from "./sequences";
 import { GENOMICS } from "./genomics";
+import { OMICS } from "./omics";
 import type { Expr } from "../expr";
 
 // procedures on tables come first: their patterns are narrower than the math ones
-export const DICT: Entry[] = [...SYSTEM, ...SEQUENCES, ...GENOMICS, ...STATS, ...MODELLING, ...MATH];
+export const DICT: Entry[] = [...SYSTEM, ...SEQUENCES, ...GENOMICS, ...OMICS, ...STATS, ...MODELLING, ...MATH];
 export const BY_ID = new Map(DICT.map((e) => [e.id, e]));
 let compiled: Compiled[] | null = null;
 const all = () => (compiled ??= DICT.flatMap(compile));
@@ -43,7 +44,7 @@ export function matchDict(sentence: string, ctx: DictCtx): DictMatch | null {
     c.names.forEach((n, i) => { if (!ok || m[i + 1] === undefined || slots[n]) return; const v = slotVal(c.entry.slots?.[n] ?? "expr", m[i + 1], ctx); if (v) slots[n] = v; else ok = false; });
     if (!ok) continue;
     for (const [n, d] of Object.entries(c.entry.defaults || {})) if (!slots[n]) { const v = slotVal(c.entry.slots?.[n] ?? "expr", d, ctx); if (v) slots[n] = v; }
-    if (c.names.some((n) => !slots[n])) continue;
+    if (c.names.some((n) => !slots[n] && !c.entry.optional?.includes(n))) continue;
     slots.__sentence = { k: "text", s };   // some entries pick details (units, hash type) from the words
     return { entry: c.entry, slots, out: out ?? c.entry.outName ?? "result" };
   }

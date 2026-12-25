@@ -17,10 +17,10 @@ jobs:
       - run: npm ci
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: python -m pip install --quiet numpy pandas scipy statsmodels sympy matplotlib scikit-learn lifelines pyreadstat psutil openpyxl seaborn pydeseq2
+      - run: python -m pip install --quiet numpy pandas scipy statsmodels sympy matplotlib scikit-learn lifelines pyreadstat psutil openpyxl seaborn pydeseq2 umap-learn
       - uses: r-lib/actions/setup-r@v2
         with: { r-version: release }
-      - run: Rscript -e "install.packages(c('haven', 'Ryacas', 'jsonlite', 'ggplot2', 'tidyr', 'pheatmap', 'glmnet', 'pROC', 'randomForest', 'readxl', 'BiocManager'), repos = 'https://cloud.r-project.org'); BiocManager::install('DESeq2', ask = FALSE, update = FALSE)"
+      - run: Rscript -e "install.packages(c('haven', 'Ryacas', 'jsonlite', 'ggplot2', 'tidyr', 'pheatmap', 'glmnet', 'pROC', 'randomForest', 'readxl', 'Rtsne', 'umap', 'BiocManager'), repos = 'https://cloud.r-project.org'); BiocManager::install('DESeq2', ask = FALSE, update = FALSE)"
       - uses: ilammy/msvc-dev-cmd@v1
       - run: npx tsc --ignoreConfig src/nl/engine.ts src/nl/reverse.ts --outDir build/eng --module commonjs --target es2020 --skipLibCheck
       - name: Python
