@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.14.0
+- **More C++**: cleaning sentences, missing-row and column handling, ranks, z-scores, Kruskal-Wallis, Friedman, goodness of fit, binomial test, Cronbach's alpha, Levene's test.
 - **C++ file and folder sentences** (copy, move, rename, delete, create, size, find, recent, count, folders, search, replace, prefix, extension, compare, lines, head, tail, current folder) with `std::filesystem`.
 - Translate reads PowerShell system commands.
 

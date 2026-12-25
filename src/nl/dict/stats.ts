@@ -61,11 +61,13 @@ export const STATS: Entry[] = [
 print(n_before - len({df}), "rows with missing values removed,", len({df}), "left")`,
       r: R`n_before <- nrow({df})
 {df} <- na.omit({df})
-cat(n_before - nrow({df}), "rows with missing values removed,", nrow({df}), "left\n")` }),
+cat(n_before - nrow({df}), "rows with missing values removed,", nrow({df}), "left\n")`,
+      cpp: R`{ size_t n = {df}.rows.size(); std::vector<std::vector<std::string>> keep; for (auto& r : {df}.rows) { bool ok = true; for (auto& v : r) if (v.empty() || v == "NA") ok = false; if (ok) keep.push_back(r); } {df}.rows = keep; std::cout << n - keep.size() << " rows with missing values removed, " << keep.size() << " left\n"; }` }, { cppNeeds: ["table"] }),
   P("dropna_col", "Preparing data", ["(remove|drop|delete|exclude) (rows|cases) with (a )?missing {y}", "(remove|drop|delete|exclude) (rows|cases) where {y} is missing"], "Remove rows with missing gc",
     { py: R`{df} = {df}.dropna(subset=[{y}])
 print(len({df}), "rows left")`, r: R`{df} <- {df}[!is.na({df}[[{y}]]) & {df}[[{y}]] != "", , drop = FALSE]
-cat(nrow({df}), "rows left\n")` }, { slots: { y: "col" } }),
+cat(nrow({df}), "rows left\n")`,
+      cpp: R`{ int c = {df}.idx({y}); size_t n = {df}.rows.size(); std::vector<std::vector<std::string>> keep; for (auto& r : {df}.rows) if (!r[c].empty() && r[c] != "NA") keep.push_back(r); {df}.rows = keep; std::cout << n - keep.size() << " rows removed, " << keep.size() << " left\n"; }` }, { cppNeeds: ["table"], slots: { y: "col" } }),
   P("compute", "Preparing data", ["compute {name} = {f}", "(create|make|add) (a )?(new )?(column|variable) {name} = {f}", "(create|make|add) (a )?(new )?(column|variable) (called|named) {name} (as|=) {f}"], "Compute ratio = reads / 1000000",
     {}, { slots: { name: "var" }, pyImports: ["import numpy as np"], pyPkgs: ["numpy"], fn: {
       python: (s) => `{df}["${sv(s, "name").n}"] = ${colExpr(sv(s, "f").e, "py")}\nprint({df}[["${sv(s, "name").n}"]].head())`,
@@ -89,23 +91,31 @@ print(table({df}[["{y:txt}_group"]]))` }, { slots: { y: "col", k: "int" } }),
   P("rank", "Preparing data", ["rank {y}", "(add|compute) ranks (of|for) {y}"], "Rank reads",
     { py: R`{df}["{y:txt}_rank"] = {df}[{y}].rank()
 print({df}[[{y}, "{y:txt}_rank"]].head())`, r: R`{df}[["{y:txt}_rank"]] <- rank({df}[[{y}]], na.last = "keep")
-print(head({df}[c({y}, "{y:txt}_rank")]))` }, { slots: { y: "col" } }),
+print(head({df}[c({y}, "{y:txt}_rank")]))`,
+      cpp: R`{ auto x = {df}.num({y}); std::vector<size_t> o; for (size_t i = 0; i < x.size(); ++i) if (!std::isnan(x[i])) o.push_back(i); std::sort(o.begin(), o.end(), [&](size_t a, size_t b) { return x[a] < x[b]; });
+  std::vector<double> rk(x.size(), NAN); for (size_t i = 0; i < o.size();) { size_t j = i; while (j < o.size() && x[o[j]] == x[o[i]]) ++j; for (size_t k = i; k < j; ++k) rk[o[k]] = (i + 1 + j) / 2.0; i = j; }
+  {df}.cols.push_back("{y:txt}_rank"); for (size_t i = 0; i < x.size(); ++i) { std::ostringstream os; if (!std::isnan(rk[i])) os << rk[i]; {df}.rows[i].push_back(os.str()); } std::cout << "added {y:txt}_rank\n"; }` }, { cppNeeds: ["table"], slots: { y: "col" } }),
   P("zcol", "Preparing data", ["standardi(s|z)e (the column )?{y}", "(add|save) z(-| )?scores (of|for) {y}( as a (new )?column)?"], "Standardize reads",
     { py: R`{df}["z_{y:txt}"] = ({df}[{y}] - {df}[{y}].mean()) / {df}[{y}].std()
 print({df}[[{y}, "z_{y:txt}"]].head())`, r: R`{df}[["z_{y:txt}"]] <- as.numeric(scale({df}[[{y}]]))
-print(head({df}[c({y}, "z_{y:txt}")]))` }, { slots: { y: "col" } }),
+print(head({df}[c({y}, "z_{y:txt}")]))`,
+      cpp: R`{ auto x = {df}.num({y}); std::vector<double> v; for (double d : x) if (!std::isnan(d)) v.push_back(d); double m = v_mean(v), sd = v_sd(v);
+  {df}.cols.push_back("{y:txt}_z"); for (size_t i = 0; i < x.size(); ++i) { std::ostringstream os; if (!std::isnan(x[i])) os << std::setprecision(8) << (x[i] - m) / sd; {df}.rows[i].push_back(os.str()); } std::cout << "added {y:txt}_z (mean " << m << ", sd " << sd << ")\n"; }` }, { cppNeeds: ["table", "stats"], slots: { y: "col" } }),
   P("keepcols", "Preparing data", ["keep (only )?(the )?columns {cols}", "select (the )?(columns|variables) {cols}"], "Keep only the columns sample, tissue and reads",
     { py: R`{df} = {df}[{cols}]
 print(list({df}.columns))`, r: R`{df} <- {df}[{cols}]
-print(names({df}))`, cpp: undefined }, { slots: { cols: "cols" } }),
+print(names({df}))`,
+      cpp: R`{ std::vector<std::string> want = {cols}; std::vector<int> ix; for (auto& c : want) ix.push_back({df}.idx(c)); for (auto& r : {df}.rows) { std::vector<std::string> nr; for (int i : ix) nr.push_back(r[i]); r = nr; } {df}.cols = want; std::cout << "kept " << want.size() << " columns\n"; }` }, { cppNeeds: ["table"], slots: { cols: "cols" } }),
   P("dropcols", "Preparing data", ["(drop|remove|delete) (the )?columns? {cols}"], "Drop the column batch",
     { py: R`{df} = {df}.drop(columns={cols})
 print(list({df}.columns))`, r: R`{df} <- {df}[setdiff(names({df}), {cols})]
-print(names({df}))` }, { slots: { cols: "cols" } }),
+print(names({df}))`,
+      cpp: R`{ for (auto& c : std::vector<std::string>{cols}) { int i = {df}.idx(c); {df}.cols.erase({df}.cols.begin() + i); for (auto& r : {df}.rows) r.erase(r.begin() + i); } std::cout << {df}.cols.size() << " columns left\n"; }` }, { cppNeeds: ["table"], slots: { cols: "cols" } }),
   P("rename", "Preparing data", ["rename (the column )?{y} (to|as) {name}"], "Rename gc to gc_content",
     { py: R`{df} = {df}.rename(columns={{y}: "{name}"})
 print(list({df}.columns))`, r: R`names({df})[names({df}) == {y}] <- "{name}"
-print(names({df}))` }, { slots: { y: "col", name: "var" } }),
+print(names({df}))`,
+      cpp: R`{df}.cols[{df}.idx({y})] = "{name}"; std::cout << "renamed {y:txt} to {name}\n";` }, { cppNeeds: ["table"], slots: { y: "col", name: "var" } }),
   P("merge", "Preparing data", ["merge (it )?with {file} (by|on|using) {key}", "join (it )?with {file} (by|on|using) {key}"], "Merge with \"clinical.csv\" by sample",
     {}, { slots: { file: "raw", key: "col" }, fn: {
       python: (s) => { const f = sv(s, "file").s.replace(/^["']|["']$/g, ""); const rd = /\.xlsx?$/i.test(f) ? "read_excel" : /\.(tsv|tab|txt)$/i.test(f) ? "read_table" : /\.sav$/i.test(f) ? "sav" : "read_csv";
@@ -244,8 +254,11 @@ cat("Cohen's d =", round((mean(x1) - mean(x2)) / pooled, 4), "\n")` },
 print("Levene's test: F =", round(res.statistic, 4), " p =", round(res.pvalue, 4))`,
       r: R`d <- {df}[!is.na({df}[[{y}]]), ]; f <- factor(d[[{g}]])
 res <- anova(lm(abs(d[[{y}]] - ave(d[[{y}]], f)) ~ f))
-cat("Levene's test: F =", round(res$"F value"[1], 4), " p =", round(res$"Pr(>F)"[1], 4), "\n")` },
-    { slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
+cat("Levene's test: F =", round(res$"F value"[1], 4), " p =", round(res$"Pr(>F)"[1], 4), "\n")`,
+      cpp: R`{ auto g = groups_of({df}, {y}, {g}); std::vector<std::vector<double>> dev; double N = 0, grand = 0; for (auto& [n, v] : g) { double m = v_mean(v); std::vector<double> d; for (double x : v) { d.push_back(std::fabs(x - m)); grand += std::fabs(x - m); } N += v.size(); dev.push_back(d); }
+  grand /= N; double ssb = 0, ssw = 0; for (auto& d : dev) { double m = v_mean(d); ssb += d.size() * (m - grand) * (m - grand); for (double x : d) ssw += (x - m) * (x - m); } double k = g.size(), F = (ssb / (k - 1)) / (ssw / (N - k));
+  std::cout << "Levene's test: F = " << F << "  p = " << f_p_upper(F, k - 1, N - k) << "\n"; }` },
+    { cppNeeds: ["tests"], slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
   P("cohen_d", "Comparing groups", ["cohen'?s d (of|for) {y} by {g}", "effect size (of|for) {y} by {g}"], "Cohen's d of a by group",
     { py: R`(n1, x1), (n2, x2) = [(name, g[{y}].dropna()) for name, g in {df}.groupby({g})][:2]
 pooled = (((len(x1) - 1) * x1.var() + (len(x2) - 1) * x2.var()) / (len(x1) + len(x2) - 2)) ** 0.5
@@ -288,13 +301,23 @@ print(round(coef(model), 4))` },
     { slots: { y: "col", g: "col", c: "col" }, pyImports: SM, pyPkgs: SMP }),
   P("kruskal", "Comparing groups", ["kruskal(-| )wallis (test )?(of|for) {y} by {g}"], "Kruskal-Wallis test of a by group",
     { py: R`res = stats.kruskal(*[g[{y}].dropna() for _, g in {df}.groupby({g})])
-print("Kruskal-Wallis H =", round(res.statistic, 4), " p =", round(res.pvalue, 6))`, r: R`print(kruskal.test({y:f} ~ factor({g:f}), data = {df}))` },
-    { slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
+print("Kruskal-Wallis H =", round(res.statistic, 4), " p =", round(res.pvalue, 6))`, r: R`print(kruskal.test({y:f} ~ factor({g:f}), data = {df}))`,
+      cpp: R`{ auto x = {df}.num({y}); auto g = {df}.str({g}); std::vector<std::pair<double, std::string>> d; for (size_t i = 0; i < x.size(); ++i) if (!std::isnan(x[i])) d.push_back({x[i], g[i]});
+  std::sort(d.begin(), d.end(), [](auto& a, auto& b) { return a.first < b.first; }); double N = d.size(), ties = 0; std::map<std::string, std::pair<double, double>> R;
+  for (size_t i = 0; i < d.size();) { size_t j = i; while (j < d.size() && d[j].first == d[i].first) ++j; double t = j - i; ties += t * t * t - t; for (size_t k = i; k < j; ++k) { R[d[k].second].first += (i + 1 + j) / 2.0; R[d[k].second].second += 1; } i = j; }
+  double H = 0; for (auto& [k, v] : R) H += v.first * v.first / v.second; H = 12 / (N * (N + 1)) * H - 3 * (N + 1); H /= 1 - ties / (N * N * N - N);
+  std::cout << "Kruskal-Wallis H = " << H << "  df = " << R.size() - 1 << "  p = " << chisq_p_upper(H, R.size() - 1) << "\n"; }` },
+    { cppNeeds: ["tests"], cppHelpers: ["mapinc"], slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
   P("friedman", "Comparing groups", ["friedman (test )?(of|on|for) {cols}"], "Friedman test of a, b and c",
     { py: R`d = {df}[{cols}].dropna()
 res = stats.friedmanchisquare(*[d[c] for c in {cols}])
-print("Friedman chi-square =", round(res.statistic, 4), " p =", round(res.pvalue, 6))`, r: R`print(friedman.test(as.matrix(na.omit({df}[{cols}]))))` },
-    { slots: { cols: "cols" }, pyImports: SC, pyPkgs: SCP }),
+print("Friedman chi-square =", round(res.statistic, 4), " p =", round(res.pvalue, 6))`, r: R`print(friedman.test(as.matrix(na.omit({df}[{cols}]))))`,
+      cpp: R`{ std::vector<std::vector<double>> cols; for (auto& c : std::vector<std::string>{cols}) cols.push_back({df}.num(c)); size_t k = cols.size(); std::vector<double> R(k, 0); double n = 0, ties = 0;
+  for (size_t i = 0; i < cols[0].size(); ++i) { std::vector<std::pair<double, size_t>> row; bool ok = true; for (size_t j = 0; j < k; ++j) { if (std::isnan(cols[j][i])) ok = false; row.push_back({cols[j][i], j}); } if (!ok) continue; n += 1;
+    std::sort(row.begin(), row.end()); for (size_t a = 0; a < k;) { size_t b = a; while (b < k && row[b].first == row[a].first) ++b; double t = b - a; ties += t * t * t - t; for (size_t c = a; c < b; ++c) R[row[c].second] += (a + 1 + b) / 2.0; a = b; } }
+  double S = 0; for (double r : R) S += r * r; double Q = (12 / (n * k * (k + 1)) * S - 3 * n * (k + 1)) / (1 - ties / (n * k * (k * k - 1.0)));
+  std::cout << "Friedman chi-square = " << Q << "  df = " << k - 1 << "  p = " << chisq_p_upper(Q, k - 1) << "\n"; }` },
+    { cppNeeds: ["tests"], slots: { cols: "cols" }, pyImports: SC, pyPkgs: SCP }),
   P("mcnemar", "Comparing groups", ["mcnemar'?s? test (of|for) {a} and {b}"], "McNemar test of before and after",
     { py: R`from statsmodels.stats.contingency_tables import mcnemar
 table = pd.crosstab({df}[{a}], {df}[{b}])
@@ -314,8 +337,10 @@ else:
     { py: R`counts = {df}[{y}].value_counts()
 print(counts)
 res = stats.chisquare(counts)
-print("chi-square =", round(res.statistic, 4), " df =", len(counts) - 1, " p =", round(res.pvalue, 6))`, r: R`counts <- table({df}[[{y}]]); print(counts); print(chisq.test(counts))` },
-    { slots: { y: "col" }, pyImports: SC, pyPkgs: SCP }),
+print("chi-square =", round(res.statistic, 4), " df =", len(counts) - 1, " p =", round(res.pvalue, 6))`, r: R`counts <- table({df}[[{y}]]); print(counts); print(chisq.test(counts))`,
+      cpp: R`{ std::map<std::string, double> c; double n = 0; for (auto& v : {df}.str({y})) if (!v.empty() && v != "NA") { c[v] += 1; n += 1; } double e = n / c.size(), chi = 0;
+  for (auto& [k, o] : c) { std::cout << k << "\t" << o << "\n"; chi += (o - e) * (o - e) / e; } std::cout << "chi-square = " << chi << "  df = " << c.size() - 1 << "  p = " << chisq_p_upper(chi, c.size() - 1) << "\n"; }` },
+    { cppNeeds: ["tests"], cppHelpers: ["mapinc"], slots: { y: "col" }, pyImports: SC, pyPkgs: SCP }),
   P("ks", "Comparing groups", ["kolmogorov(-| )smirnov (test )?(of|for) {y}", "ks test (of|for) {y}"], "Kolmogorov-Smirnov test of gc",
     { py: R`x = {df}[{y}].dropna()
 res = stats.kstest((x - x.mean()) / x.std(), "norm")
@@ -326,8 +351,10 @@ cat("Kolmogorov-Smirnov D =", round(res$statistic, 4), " p =", round(res$p.value
     { slots: { y: "col" }, pyImports: SC, pyPkgs: SCP }),
   P("binom_test", "Comparing groups", ["binomial test (of|for) {k} (successes )?(in|out of) {n} (trials )?(against|with) (p|probability)( =)? {p}"], "Binomial test of 7 successes out of 20 against p = 0.5",
     { py: R`res = stats.binomtest({k}, {n}, {p})
-print("binomial test: p =", round(res.pvalue, 6), " estimate =", {k} / {n})`, r: R`print(binom.test({k}, {n}, {p}))` },
-    { slots: { k: "int", n: "int", p: "num" }, needsTable: false, pyImports: SC, pyPkgs: SCP }),
+print("binomial test: p =", round(res.pvalue, 6), " estimate =", {k} / {n})`, r: R`print(binom.test({k}, {n}, {p}))`,
+      cpp: R`{ int k = {k}, n = {n}; double p = {p}; auto pmf = [&](int x) { return std::exp(std::lgamma(n + 1.0) - std::lgamma(x + 1.0) - std::lgamma(n - x + 1.0) + x * std::log(p) + (n - x) * std::log(1 - p)); };
+  double obs = pmf(k), pv = 0; for (int x = 0; x <= n; ++x) if (pmf(x) <= obs * (1 + 1e-7)) pv += pmf(x); std::cout << "binomial test: p = " << std::min(1.0, pv) << "  estimate = " << (double)k / n << "\n"; }` },
+    { cppNeeds: ["dist"], slots: { k: "int", n: "int", p: "num" }, needsTable: false, pyImports: SC, pyPkgs: SCP }),
 
   // ============================================================ Relationships
   P("corr_matrix", "Correlation & regression", ["(pearson )?correlation matrix (of|for) {cols}", "correlations (between|of|among) {cols}"], "Correlation matrix of a, b and c",
@@ -452,8 +479,13 @@ for c in {cols}:
     print("  alpha if", c, "is removed:", round(cronbach_alpha(items.drop(columns=c)), 4))`,
       r: R`items <- {df}[{cols}]
 cat("Cronbach's alpha =", round(cronbach_alpha(items), 4), " (", nrow(na.omit(items)), "complete rows,", length({cols}), "items )\n")
-for (v in {cols}) cat("  alpha if", v, "is removed:", round(cronbach_alpha(items[setdiff({cols}, v)]), 4), "\n")` },
-    { slots: { cols: "cols" }, pyHelpers: ["cronbach"], rHelpers: ["cronbach"] }),
+for (v in {cols}) cat("  alpha if", v, "is removed:", round(cronbach_alpha(items[setdiff({cols}, v)]), 4), "\n")`,
+      cpp: R`{ std::vector<std::vector<double>> it; for (auto& c : std::vector<std::string>{cols}) it.push_back({df}.num(c)); std::vector<std::vector<double>> rows;
+  for (size_t i = 0; i < it[0].size(); ++i) { std::vector<double> r; bool ok = true; for (auto& c : it) { if (std::isnan(c[i])) ok = false; r.push_back(c[i]); } if (ok) rows.push_back(r); }
+  double k = it.size(), sv = 0; std::vector<double> tot; for (auto& r : rows) { double t = 0; for (double x : r) t += x; tot.push_back(t); }
+  for (size_t j = 0; j < k; ++j) { std::vector<double> col; for (auto& r : rows) col.push_back(r[j]); sv += v_var(col); }
+  std::cout << "Cronbach's alpha = " << k / (k - 1) * (1 - sv / v_var(tot)) << "  (" << rows.size() << " complete rows, " << k << " items)\n"; }` },
+    { cppNeeds: ["table", "stats"], slots: { cols: "cols" }, pyHelpers: ["cronbach"], rHelpers: ["cronbach"] }),
   P("pca", "Scales & dimensions", ["(principal component analysis|principal components|pca) (of|on|for) {cols}"], "Principal component analysis of a, b and c",
     { py: R`d = {df}[{cols}].dropna()
 z = (d - d.mean()) / d.std()
