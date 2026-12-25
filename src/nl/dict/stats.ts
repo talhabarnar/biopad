@@ -191,11 +191,17 @@ print(list({df}.columns))`, r: R`names({df})[names({df}) == {y}] <- "{name}"
 print(names({df}))`,
       cpp: R`{df}.cols[{df}.idx({y})] = "{name}"; std::cout << "renamed {y:txt} to {name}\n";` }, { cppNeeds: ["table"], slots: { y: "col", name: "var" } }),
   P("merge", "Preparing data", ["merge (it )?with {file} (by|on|using) {key}", "join (it )?with {file} (by|on|using) {key}"], "Merge with \"clinical.csv\" by sample",
-    {}, { slots: { file: "raw", key: "col" }, fn: {
+    {}, { slots: { file: "raw", key: "col" }, cppNeeds: ["table"], cppHelpers: ["mapinc"], fn: {
       python: (s) => { const f = sv(s, "file").s.replace(/^["']|["']$/g, ""); const rd = /\.xlsx?$/i.test(f) ? "read_excel" : /\.(tsv|tab|txt)$/i.test(f) ? "read_table" : /\.sav$/i.test(f) ? "sav" : "read_csv";
         return (rd === "sav" ? `import pyreadstat\nother, _ = pyreadstat.read_sav(${JSON.stringify(f)})` : `other = pd.${rd}(${JSON.stringify(f)})`) + `\n{df} = {df}.merge(other, on={key})\nprint(len({df}), "rows,", len({df}.columns), "columns after merging")`; },
       r: (s) => { const f = sv(s, "file").s.replace(/^["']|["']$/g, ""); const rd = /\.sav$/i.test(f) ? `as.data.frame(haven::read_sav(${JSON.stringify(f)}))` : /\.(tsv|tab|txt)$/i.test(f) ? `read.delim(${JSON.stringify(f)})` : `read.csv(${JSON.stringify(f)})`;
         return `other <- ${rd}\n{df} <- merge({df}, other, by = {key})\ncat(nrow({df}), "rows,", ncol({df}), "columns after merging\\n")`; },
+
+      cpp: (s) => { const f = sv(s, "file").s.replace(/^["']|["']$/g, ""); if (/\.(xlsx?|sav)$/i.test(f)) return { unsupported: "C++ reads CSV and TSV files; switch to Python or R to merge an Excel or .sav file." };
+        return `{ Table other = read_table(${JSON.stringify(f)}, '${/\.(tsv|tab|txt)$/i.test(f) ? "\\t" : ","}'); int a = {df}.idx({key}), b = other.idx({key}); std::multimap<std::string, size_t> at; for (size_t i = 0; i < other.rows.size(); ++i) at.insert({other.rows[i][b], i});
+  Table out; out.cols = {df}.cols; for (size_t c = 0; c < other.cols.size(); ++c) if ((int)c != b) out.cols.push_back(std::find({df}.cols.begin(), {df}.cols.end(), other.cols[c]) != {df}.cols.end() ? other.cols[c] + "_y" : other.cols[c]);
+  for (auto& r : {df}.rows) { auto range = at.equal_range(r[a]); for (auto it = range.first; it != range.second; ++it) { auto nr = r; for (size_t c = 0; c < other.cols.size(); ++c) if ((int)c != b) nr.push_back(other.rows[it->second][c]); out.rows.push_back(nr); } }
+  {df} = out; std::cout << {df}.rows.size() << " rows, " << {df}.cols.size() << " columns after merging\\n"; }`; },
     } }),
   P("save_sav", "Preparing data", ["save (the result |the data |it )?(to|as) {file} as a sav file", "save (the result |the data |it )?(to|as) {file}\\.sav"], "Save the data to \"cleaned.sav\" as a sav file",
     {}, { slots: { file: "raw" }, pyImports: ["import pyreadstat"], pyPkgs: ["pyreadstat"], rPkgs: ["haven"], fn: {

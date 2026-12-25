@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.16.0
-- **C++ reshaping**: long and wide format, sums by group, top/bottom rows, duplicate removal.
+- **C++ reshaping**: long and wide format, sums by group, top/bottom rows, duplicate removal, merging with another CSV/TSV file.
 
 ## 0.15.0
 - **More C++**: quantile groups, partial correlation, VIF, full t-test and ANOVA reports, Tukey HSD (its own studentized range distribution, matching R), two-way ANOVA, ANCOVA, standardized regression, Poisson regression (IRLS), principal component analysis (Jacobi eigen decomposition), Ward hierarchical clustering, Kaplan-Meier by group with the log-rank test, Cox regression (Efron ties, matching R exactly), p-value adjustment, hypergeometric test.
