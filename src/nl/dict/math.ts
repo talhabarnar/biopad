@@ -3,7 +3,7 @@ import { Entry, helper } from "./core";
 import { derive, emit, simplify, vars, pretty, parseExpr, Expr } from "../expr";
 
 const L = (...lines: string[]) => lines.join("\n");
-const E = (id: string, group: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r" | "cpp">, more: Partial<Entry> = {}): Entry =>
+const E = (id: string, group: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r" | "cpp"> & Partial<Pick<Entry, "ps">>, more: Partial<Entry> = {}): Entry =>
   ({ id, group, patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "scalar", ...code, ...more });
 // a scalar result in all three languages: value = formula using placeholders written in each language
 const S3 = (label: string, py: string, r: string, cpp: string, ps: string | undefined = cppToPs(cpp)) => ({
@@ -117,6 +117,7 @@ const varsOf = (e: Expr) => [...vars(e)].filter((x) => x !== "pi" && x !== "e").
 const unit = (id: string, from: string, to: string, py: string, r: string, cpp: string, ex: string, extra: string[] = []): Entry =>
   E(id, "Units & money", [`(convert )?{a} ${from} (to|in) ${to}`, ...extra], ex, S3(Q(`${to}:`), py, r, cpp));
 
+const G_LAB = "Lab calculations";
 export const MATH: Entry[] = [
   // ============================================================ Arithmetic
   E("percent_of", "Arithmetic", ["{p}( percent|%) of {x}"], "15 percent of 80", S3(Q("{p:txt}% of {x:txt} ="), "{p} / 100 * {x}", "{p} / 100 * {x}", "{p} / 100.0 * {x}")),
@@ -507,7 +508,49 @@ export const MATH: Entry[] = [
     { py: "print(\"r =\", abs(complex({a}, {b})), \" angle =\", cmath.phase(complex({a}, {b})))", r: "cat(\"r =\", Mod(complex(real = {a}, imaginary = {b})), \" angle =\", Arg(complex(real = {a}, imaginary = {b})), \"\\n\")", cpp: "std::cout << \"r = \" << std::hypot({a}, {b}) << \"  angle = \" << std::atan2({b}, {a}) << \"\\n\";" }, { out: "none", pyImports: ["import cmath"] }),
   E("cmul", "Complex numbers", ["(multiply|product of) \\({a} \\+ {b}i\\) (and|by|times) \\({c} \\+ {d}i\\)"], "multiply (2 + 3i) by (4 + 5i)",
     { py: "print(complex({a}, {b}) * complex({c}, {d}))", r: "print(complex(real = {a}, imaginary = {b}) * complex(real = {c}, imaginary = {d}))", cpp: "std::cout << ({a}) * ({c}) - ({b}) * ({d}) << \" + \" << ({a}) * ({d}) + ({b}) * ({c}) << \"i\\n\";" }, { out: "none" }),
+  // ============================================================ lab calculations
+  E("dilution", G_LAB, ["(how much|volume) of (a )?{c1} (stock )?(to make|for|needed for) {v2} (of|at) {c2}", "dilute {c1} to {c2} in (a )?(final )?volume of {v2}", "c1v1 ?= ?c2v2 with c1 = {c1}, c2 = {c2} and v2 = {v2}"], "how much of a 10 stock to make 50 of 1",
+    S3(Q("stock volume needed (same units as the final volume):"), "{c2} * {v2} / {c1}", "{c2} * {v2} / {c1}", "(double)({c2}) * ({v2}) / ({c1})", "{c2} * {v2} / {c1}")),
+  E("molarity", G_LAB, ["molarity of {m} (g|grams) in {v} (ml|milliliters) with (a )?molar mass (of )?{mw}", "concentration of {m} g in {v} ml with molar mass {mw}"], "molarity of 5 g in 250 ml with molar mass 58.44",
+    S3(Q("molarity (mol/L):"), "{m} / {mw} / ({v} / 1000)", "{m} / {mw} / ({v} / 1000)", "(double)({m}) / ({mw}) / (({v}) / 1000.0)", "{m} / {mw} / ({v} / 1000)")),
+  E("mass_needed", G_LAB, ["(mass|grams|how many grams) (needed |of solute )?(for|to make) {v} (ml|mL) of (a )?{c} (m|M|molar)( solution)? with (a )?molar mass (of )?{mw}"], "grams needed for 100 ml of 0.5 M with molar mass 58.44",
+    S3(Q("grams needed:"), "{c} * {v} / 1000 * {mw}", "{c} * {v} / 1000 * {mw}", "(double)({c}) * ({v}) / 1000.0 * ({mw})", "{c} * {v} / 1000 * {mw}")),
+  E("hh_ph", G_LAB, ["(ph|pH) of a buffer with pka {pka}(,)? (acid|weak acid) {ha} and (base|conjugate base|salt) {a}", "henderson(-| )hasselbalch with pka {pka}(,)? acid {ha} and base {a}"], "pH of a buffer with pKa 4.76, acid 0.1 and base 0.2",
+    S3(Q("pH:"), "{pka} + math.log10({a} / {ha})", "{pka} + log10({a} / {ha})", "({pka}) + std::log10((double)({a}) / ({ha}))", "{pka} + [math]::Log10({a} / {ha})"), { pyImports: ["import math"] }),
+  E("mm_rate", G_LAB, ["michaelis(-| )menten (rate|velocity) (at|with) (a )?substrate (of )?{s}(,)? (with )?vmax {vmax} and km {km}"], "Michaelis-Menten rate at substrate 5 with Vmax 10 and Km 2",
+    S3(Q("reaction rate:"), "{vmax} * {s} / ({km} + {s})", "{vmax} * {s} / ({km} + {s})", "(double)({vmax}) * ({s}) / (({km}) + ({s}))", "{vmax} * {s} / ({km} + {s})")),
+  E("decay", G_LAB, ["(amount|activity) (left|remaining) (of|from) {n0} after {t} (hours|days|minutes|years|seconds) with (a )?half(-| )life (of )?{h}( (hours|days|minutes|years|seconds))?"], "amount left of 100 after 10 hours with a half-life of 3 hours",
+    S3(Q("amount left:"), "{n0} * 0.5 ** ({t} / {h})", "{n0} * 0.5^({t} / {h})", "(double)({n0}) * std::pow(0.5, (double)({t}) / ({h}))", "{n0} * [math]::Pow(0.5, {t} / {h})")),
+  E("doubling", G_LAB, ["doubling time (from|of) {n0} to {n1} in {t}( (hours|days|minutes|generations))?"], "doubling time from 1000 to 8000 in 6 hours",
+    S3(Q("doubling time (same time unit):"), "{t} * math.log(2) / math.log({n1} / {n0})", "{t} * log(2) / log({n1} / {n0})", "(double)({t}) * std::log(2.0) / std::log((double)({n1}) / ({n0}))", "{t} * [math]::Log(2) / [math]::Log({n1} / {n0})"), { pyImports: ["import math"] }),
+  E("hemocytometer", G_LAB, ["cells per ml (from|with) {n} cells (counted )?in {sq} squares( with (a )?dilution (factor )?(of )?{d})?"], "cells per ml from 120 cells counted in 4 squares with a dilution of 2",
+    S3(Q("cells per mL:"), "{n} / {sq} * {d} * 1e4", "{n} / {sq} * {d} * 1e4", "(double)({n}) / ({sq}) * ({d}) * 1e4", "{n} / {sq} * {d} * 1e4"), { defaults: { d: "1" } }),
+  E("dna_copies", G_LAB, ["(number of |how many )?copies (of dna )?in {ng} ng of (a )?{bp} (bp|base pairs?)( (plasmid|fragment|amplicon|genome|insert|vector))?"], "copies in 10 ng of a 3000 bp plasmid",
+    S3(Q("copies:"), "{ng} * 6.02214076e23 / ({bp} * 650 * 1e9)", "{ng} * 6.02214076e23 / ({bp} * 650 * 1e9)", "(double)({ng}) * 6.02214076e23 / (({bp}) * 650.0 * 1e9)", "{ng} * 6.02214076e23 / ({bp} * 650 * 1e9)")),
+  E("a260", G_LAB, ["(dna|dsdna|rna|ssdna|oligo) concentration (from|with|at) (an )?a260 (of )?{a}( with (a )?dilution (factor )?(of )?{d})?"], "DNA concentration from A260 of 0.5 with a dilution of 10",
+    { py: L(`{out} = {a} * FACTOR * {d}`, `print("concentration (ng/uL):", {out})`), r: L(`{out} <- {a} * FACTOR * {d}`, `cat("concentration (ng/uL):", {out}, "\\n")`),
+      cpp: L(`{out} = (double)({a}) * FACTOR * ({d});`, `show("concentration (ng/uL):", {out});`), ps: L(`{out} = {a} * FACTOR * {d}`, `Write-Output ("concentration (ng/uL): " + {out})`) },
+    { defaults: { d: "1" }, fn: undefined }),
+  E("beer_lambert", G_LAB, ["concentration from (an )?absorbance (of )?{a} with (an )?(extinction coefficient|epsilon|molar absorptivity) (of )?{eps}( and (a )?path (length )?(of )?{l}( cm)?)?"], "concentration from absorbance 0.8 with epsilon 6220",
+    S3(Q("concentration (mol/L):"), "{a} / ({eps} * {l})", "{a} / ({eps} * {l})", "(double)({a}) / (({eps}) * ({l}))", "{a} / ({eps} * {l})"), { defaults: { l: "1" } }),
+  E("rcf", G_LAB, ["(rcf|g(-| )?force|xg) (at|from|of) {rpm} rpm (with|and) (a )?(rotor )?radius (of )?{r}( cm)?"], "rcf at 3000 rpm with a radius of 10 cm",
+    S3(Q("RCF (x g):"), "1.118e-5 * {r} * {rpm} ** 2", "1.118e-5 * {r} * {rpm}^2", "1.118e-5 * ({r}) * std::pow((double)({rpm}), 2)", "1.118e-5 * {r} * [math]::Pow({rpm}, 2)")),
+  E("rpm", G_LAB, ["rpm (for|to get|from) {g} ?(x ?g|g|rcf) (with|and) (a )?(rotor )?radius (of )?{r}( cm)?"], "rpm for 1000 x g with a radius of 10 cm",
+    S3(Q("rpm:"), "({g} / (1.118e-5 * {r})) ** 0.5", "sqrt({g} / (1.118e-5 * {r}))", "std::sqrt((double)({g}) / (1.118e-5 * ({r})))", "[math]::Sqrt({g} / (1.118e-5 * {r}))")),
+  E("ligation", G_LAB, ["insert (mass|amount) for {vng} ng (of )?(a )?{vbp} bp vector (and|with) (a )?{ibp} bp insert( at (a )?{ratio}(:| to )1( ratio)?)?"], "insert mass for 50 ng of a 3000 bp vector and a 1000 bp insert at 3:1",
+    S3(Q("insert needed (ng):"), "{vng} * {ibp} / {vbp} * {ratio}", "{vng} * {ibp} / {vbp} * {ratio}", "(double)({vng}) * ({ibp}) / ({vbp}) * ({ratio})", "{vng} * {ibp} / {vbp} * {ratio}"), { defaults: { ratio: "3" } }),
+  E("bmi", G_LAB, ["(bmi|body mass index) (of|for) {kg} kg and {m} m"], "BMI of 70 kg and 1.75 m",
+    S3(Q("BMI:"), "{kg} / {m} ** 2", "{kg} / {m}^2", "(double)({kg}) / std::pow((double)({m}), 2)", "{kg} / [math]::Pow({m}, 2)")),
 ];
+
+// A260 factor depends on the molecule named in the sentence
+for (const e of MATH.filter((x) => x.id === "a260")) {
+  const t: Record<string, string> = { python: e.py!, r: e.r!, cpp: e.cpp!, ps: e.ps! };
+  e.fn = Object.fromEntries(Object.entries(t).map(([lang, tpl]) => [lang, (sl: Record<string, any>) => {
+    const w = sl.__sentence?.k === "text" ? String(sl.__sentence.s).toLowerCase() : "";
+    return tpl.replace("FACTOR", /\brna\b/.test(w) ? "40" : /ssdna|oligo/.test(w) ? "33" : "50");
+  }]));
+}
 
 function eqs(s: Record<string, any>): [Expr, Expr][] {
   return [s.e1.s, s.e2.s].map((t: string) => { const [l, r] = t.split(/\s*=\s*/); return [parseExpr(l), r ? parseExpr(r) : { k: "num", v: 0 }] as [Expr, Expr]; });

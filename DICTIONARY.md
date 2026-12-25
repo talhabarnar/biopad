@@ -295,15 +295,15 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Convert the counts to CPM | `(convert\|normali(s\|z)e) (the )?counts to (cpm\|counts per million)`<br>`counts per million`<br>`cpm normali(s\|z)(e\|ation)` | Py · R |
-| Log2 transform the counts | `log2(-\| )transform (the )?(counts\|values\|data\|matrix\|table)`<br>`take (the )?log2 of (the )?(counts\|values\|data)` | Py · R |
-| Quantile normalize the values | `quantile(-\| )normali(s\|z)e (the )?(counts\|values\|data\|samples\|matrix\|table)`<br>`quantile normali(s\|z)ation` | Py · R |
-| Z-score each gene | `z-?score (each\|every\|the) (gene\|row\|feature\|taxon)s?`<br>`scale (each\|every\|the) (gene\|row\|feature)s?( to z-?scores)?`<br>`standardi(s\|z)e (each\|every\|the) (gene\|row\|feature)s?` | Py · R |
-| Keep the genes with at least 10 counts in 3 samples | `keep (the )?(genes\|rows\|features\|taxa\|peaks) with at least … (counts\|reads) in (at least )?… samples`<br>`(remove\|drop) (the )?low(-\| )count (genes\|rows\|features\|taxa)` | Py · R |
-| Keep the 50 most variable genes | `keep (the \|only the )?… most variable (genes\|rows\|features\|taxa)`<br>`top … most variable (genes\|rows\|features)` | Py · R |
-| Alpha diversity of each sample | `alpha diversity( of (each\|every\|the) samples?)?`<br>`shannon (diversity\|index)( of (each\|every\|the) samples?)?`<br>`(simpson\|species) (diversity\|richness)( of (each\|every\|the) samples?)?`<br>`diversity of (each\|every\|the) samples?` | Py · R |
-| Bray-Curtis distances between the samples | `bray(-\| )curtis( distances?\| dissimilarit(y\|ies))?( between (the )?samples)?`<br>`beta diversity( between (the )?samples)?` | Py · R |
-| Correlation between the samples | `correlation (between\|of\|among) (the )?samples`<br>`sample(-\| )(to(-\| )sample )?correlations?` | Py · R |
+| Convert the counts to CPM | `(convert\|normali(s\|z)e) (the )?counts to (cpm\|counts per million)`<br>`counts per million`<br>`cpm normali(s\|z)(e\|ation)` | Py · R · C++ |
+| Log2 transform the counts | `log2(-\| )transform (the )?(counts\|values\|data\|matrix\|table)`<br>`take (the )?log2 of (the )?(counts\|values\|data)` | Py · R · C++ |
+| Quantile normalize the values | `quantile(-\| )normali(s\|z)e (the )?(counts\|values\|data\|samples\|matrix\|table)`<br>`quantile normali(s\|z)ation` | Py · R · C++ |
+| Z-score each gene | `z-?score (each\|every\|the) (gene\|row\|feature\|taxon)s?`<br>`scale (each\|every\|the) (gene\|row\|feature)s?( to z-?scores)?`<br>`standardi(s\|z)e (each\|every\|the) (gene\|row\|feature)s?` | Py · R · C++ |
+| Keep the genes with at least 10 counts in 3 samples | `keep (the )?(genes\|rows\|features\|taxa\|peaks) with at least … (counts\|reads) in (at least )?… samples`<br>`(remove\|drop) (the )?low(-\| )count (genes\|rows\|features\|taxa)` | Py · R · C++ |
+| Keep the 50 most variable genes | `keep (the \|only the )?… most variable (genes\|rows\|features\|taxa)`<br>`top … most variable (genes\|rows\|features)` | Py · R · C++ |
+| Alpha diversity of each sample | `alpha diversity( of (each\|every\|the) samples?)?`<br>`shannon (diversity\|index)( of (each\|every\|the) samples?)?`<br>`(simpson\|species) (diversity\|richness)( of (each\|every\|the) samples?)?`<br>`diversity of (each\|every\|the) samples?` | Py · R · C++ |
+| Bray-Curtis distances between the samples | `bray(-\| )curtis( distances?\| dissimilarit(y\|ies))?( between (the )?samples)?`<br>`beta diversity( between (the )?samples)?` | Py · R · C++ |
+| Correlation between the samples | `correlation (between\|of\|among) (the )?samples`<br>`sample(-\| )(to(-\| )sample )?correlations?` | Py · R · C++ |
 | Cluster the samples | `cluster (the )?samples`<br>`(dendrogram\|hierarchical clustering) of (the )?samples`<br>`sample (dendrogram\|tree)` | Py · R |
 | t-SNE plot of a, b and c colored by group | `t-?sne (plot )?of …( colou?red by …)?`<br>`t-?sne (plot )?of … by …` | Py · R |
 | UMAP plot of a, b and c colored by group | `umap (plot )?of …( colou?red by …)?`<br>`umap (plot )?of … by …` | Py · R |
@@ -347,15 +347,15 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Cohen's kappa between q1 and q2 | `cohen('s)? kappa (between\|of\|for) … and …`<br>`(inter(-\| )rater )?agreement (between\|of) … and …` | Py · R |
-| Bland-Altman plot of sepal_length and petal_length | `bland(-\| )altman( plot\| analysis)? (of\|for\|between) … and …`<br>`limits of agreement (of\|for\|between) … and …` | Py · R |
+| Cohen's kappa between q1 and q2 | `cohen('s)? kappa (between\|of\|for) … and …`<br>`(inter(-\| )rater )?agreement (between\|of) … and …` | Py · R · C++ · PS |
+| Bland-Altman plot of sepal_length and petal_length | `bland(-\| )altman( plot\| analysis)? (of\|for\|between) … and …`<br>`limits of agreement (of\|for\|between) … and …` | Py · R · C++ |
 
 ## 2x2 tables
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Odds ratio of treated and response | `(odds ratio\|relative risk\|risk ratio\|risk difference)( and (odds ratio\|relative risk\|risk ratio))? (of\|for) … (and\|on\|with) …`<br>`2(x\| by )2 table (of\|for) … (and\|by) …` | Py · R |
-| Sensitivity and specificity of before against after | `(sensitivity and specificity\|diagnostic accuracy\|diagnostic test (statistics\|performance)) of … (against\|for\|versus\|vs.?\|compared to) …` | Py · R |
+| Odds ratio of treated and response | `(odds ratio\|relative risk\|risk ratio\|risk difference)( and (odds ratio\|relative risk\|risk ratio))? (of\|for) … (and\|on\|with) …`<br>`2(x\| by )2 table (of\|for) … (and\|by) …` | Py · R · C++ · PS |
+| Sensitivity and specificity of before against after | `(sensitivity and specificity\|diagnostic accuracy\|diagnostic test (statistics\|performance)) of … (against\|for\|versus\|vs.?\|compared to) …` | Py · R · C++ · PS |
 
 ## Models
 
@@ -367,7 +367,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Find the outliers in a | `(find\|show\|list) (the )?outliers (in\|of) …`<br>`outliers (in\|of) …` | Py · R |
+| Find the outliers in a | `(find\|show\|list) (the )?outliers (in\|of) …`<br>`outliers (in\|of) …` | Py · R · C++ · PS |
 | Test the normality of a by group | `(test\|check) (the )?normality of … (by\|in each\|for each\|within each) …`<br>`shapiro(-\| )wilk test of … by …` | Py · R |
 | Bootstrap confidence interval for the median of a | `bootstrap (95% )?confidence interval (for\|of) the … of …`<br>`bootstrap (the )?… of …` | Py · R |
 
@@ -392,14 +392,21 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Merge with "clinical.csv" by sample | `merge (it )?with … (by\|on\|using) …`<br>`join (it )?with … (by\|on\|using) …` | Py · R |
 | Save the data to "cleaned.sav" as a sav file | `save (the result \|the data \|it )?(to\|as) … as a sav file`<br>`save (the result \|the data \|it )?(to\|as) ….sav` | Py · R |
 
+## Any R or Python function
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Apply psych::describe to reads and gc | `(apply\|use\|run\|call) (the function )?… (to\|on\|with\|for) …`<br>`(apply\|use\|run\|call) (the function )?… (to\|on) the (whole )?(table\|data)` | Py · R |
+| Apply scipy.stats.skew to each of reads and gc | `(apply\|use\|run\|call) (the function )?… (to\|on) each (of )?(the columns )?…`<br>`… of each (of )?(the columns )?…` | Py · R |
+
 ## Describing data
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Frequencies of tissue | `frequenc(y\|ies) (table )?(of\|for) …`<br>`frequency table (of\|for) …`<br>`frequencies …` | Py · R · C++ |
-| Descriptive statistics of reads and gc | `descriptive statistics (of\|for) …`<br>`descriptives (of\|for) …`<br>`describe (the columns )?…` | Py · R · C++ |
-| Means of reads and gc by tissue | `(means\|averages) of … by …`<br>`compare (the )?means of … by …`<br>`(summari(s\|z)e\|describe\|explore) … by …`<br>`aggregate … by …` | Py · R · C++ |
-| Crosstab of tissue by batch | `cross(-\| )?tab(ulation\|ulate)? (of )?… (by\|and\|with) …`<br>`contingency table (of\|for) … (and\|by) …` | Py · R · C++ |
+| Frequencies of tissue | `frequenc(y\|ies) (table )?(of\|for) …`<br>`frequency table (of\|for) …`<br>`frequencies …` | Py · R · C++ · PS |
+| Descriptive statistics of reads and gc | `descriptive statistics (of\|for) …`<br>`descriptives (of\|for) …`<br>`describe (the columns )?…` | Py · R · C++ · PS |
+| Means of reads and gc by tissue | `(means\|averages) of … by …`<br>`compare (the )?means of … by …`<br>`(summari(s\|z)e\|describe\|explore) … by …`<br>`aggregate … by …` | Py · R · C++ · PS |
+| Crosstab of tissue by batch | `cross(-\| )?tab(ulation\|ulate)? (of )?… (by\|and\|with) …`<br>`contingency table (of\|for) … (and\|by) …` | Py · R · C++ · PS |
 | Q-Q plot of gc | `(q-?q\|quantile-quantile\|normal probability) plot (of\|for) …` | Py · R |
 | Scatter matrix of a, b and c | `scatter(plot)? matrix (of\|for) …`<br>`pairs plot (of\|for) …` | Py · R |
 
@@ -701,4 +708,24 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | argument of 1 + 1i | `(argument\|angle\|phase) of … + …i` | Py · R · C++ · PS |
 | polar form of 1 + 1i | `polar form of … + …i` | Py · R · C++ |
 | multiply (2 + 3i) by (4 + 5i) | `(multiply\|product of) (… + …i) (and\|by\|times) (… + …i)` | Py · R · C++ |
+
+## Lab calculations
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| how much of a 10 stock to make 50 of 1 | `(how much\|volume) of (a )?… (stock )?(to make\|for\|needed for) … (of\|at) …`<br>`dilute … to … in (a )?(final )?volume of …`<br>`c1v1 ?= ?c2v2 with c1 = …, c2 = … and v2 = …` | Py · R · C++ · PS |
+| molarity of 5 g in 250 ml with molar mass 58.44 | `molarity of … (g\|grams) in … (ml\|milliliters) with (a )?molar mass (of )?…`<br>`concentration of … g in … ml with molar mass …` | Py · R · C++ · PS |
+| grams needed for 100 ml of 0.5 M with molar mass 58.44 | `(mass\|grams\|how many grams) (needed \|of solute )?(for\|to make) … (ml\|mL) of (a )?… (m\|M\|molar)( solution)? with (a )?molar mass (of )?…` | Py · R · C++ · PS |
+| pH of a buffer with pKa 4.76, acid 0.1 and base 0.2 | `(ph\|pH) of a buffer with pka …(,)? (acid\|weak acid) … and (base\|conjugate base\|salt) …`<br>`henderson(-\| )hasselbalch with pka …(,)? acid … and base …` | Py · R · C++ · PS |
+| Michaelis-Menten rate at substrate 5 with Vmax 10 and Km 2 | `michaelis(-\| )menten (rate\|velocity) (at\|with) (a )?substrate (of )?…(,)? (with )?vmax … and km …` | Py · R · C++ · PS |
+| amount left of 100 after 10 hours with a half-life of 3 hours | `(amount\|activity) (left\|remaining) (of\|from) … after … (hours\|days\|minutes\|years\|seconds) with (a )?half(-\| )life (of )?…( (hours\|days\|minutes\|years\|seconds))?` | Py · R · C++ · PS |
+| doubling time from 1000 to 8000 in 6 hours | `doubling time (from\|of) … to … in …( (hours\|days\|minutes\|generations))?` | Py · R · C++ · PS |
+| cells per ml from 120 cells counted in 4 squares with a dilution of 2 | `cells per ml (from\|with) … cells (counted )?in … squares( with (a )?dilution (factor )?(of )?…)?` | Py · R · C++ · PS |
+| copies in 10 ng of a 3000 bp plasmid | `(number of \|how many )?copies (of dna )?in … ng of (a )?… (bp\|base pairs?)( (plasmid\|fragment\|amplicon\|genome\|insert\|vector))?` | Py · R · C++ · PS |
+| DNA concentration from A260 of 0.5 with a dilution of 10 | `(dna\|dsdna\|rna\|ssdna\|oligo) concentration (from\|with\|at) (an )?a260 (of )?…( with (a )?dilution (factor )?(of )?…)?` | Py · R · C++ · PS |
+| concentration from absorbance 0.8 with epsilon 6220 | `concentration from (an )?absorbance (of )?… with (an )?(extinction coefficient\|epsilon\|molar absorptivity) (of )?…( and (a )?path (length )?(of )?…( cm)?)?` | Py · R · C++ · PS |
+| rcf at 3000 rpm with a radius of 10 cm | `(rcf\|g(-\| )?force\|xg) (at\|from\|of) … rpm (with\|and) (a )?(rotor )?radius (of )?…( cm)?` | Py · R · C++ · PS |
+| rpm for 1000 x g with a radius of 10 cm | `rpm (for\|to get\|from) … ?(x ?g\|g\|rcf) (with\|and) (a )?(rotor )?radius (of )?…( cm)?` | Py · R · C++ · PS |
+| insert mass for 50 ng of a 3000 bp vector and a 1000 bp insert at 3:1 | `insert (mass\|amount) for … ng (of )?(a )?… bp vector (and\|with) (a )?… bp insert( at (a )?…(:\| to )1( ratio)?)?` | Py · R · C++ · PS |
+| BMI of 70 kg and 1.75 m | `(bmi\|body mass index) (of\|for) … kg and … m` | Py · R · C++ · PS |
 
