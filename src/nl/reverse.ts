@@ -193,6 +193,15 @@ function bioconductor(c: string, ctx: Ctx): R | null {
   return null;
 }
 
+function psListIdiom(c: string, ctx: Ctx): R | null {
+  const body = c.replace(/^(?:Write-Output|Write-Host)\s+/i, "").replace(/^\$\w+\s*=\s*/, "").trim();
+  let m = /^\(\s*\$(\w+)\s*\|\s*Measure-Object\s+-(Sum|Average|Maximum|Minimum)\s*\)\.(Sum|Average|Maximum|Minimum)$/i.exec(body);
+  if (m && ctx.lists.has(m[1])) return { sentence: `${({ sum: "Sum", average: "Mean", maximum: "Largest", minimum: "Smallest" } as Record<string, string>)[m[2].toLowerCase()]} of ${m[1]}` };
+  m = /^\$(\w+)\s*\|\s*Sort-Object(\s+-Descending)?$/i.exec(body); if (m && ctx.lists.has(m[1])) return { sentence: `Sort ${m[1]}${m[2] ? " descending" : ""}` };
+  m = /^\$(\w+)\.Count$/i.exec(body); if (m && ctx.lists.has(m[1])) return { sentence: `How many numbers in ${m[1]}` };
+  m = /^\[array\]::Reverse\(\s*\$(\w+)\s*\)$/i.exec(c); if (m && ctx.lists.has(m[1])) return { sentence: `Reverse ${m[1]}` };
+  return null;
+}
 // ---------------------------------------------------------------- table idioms (pandas, dplyr, base R)
 const unq = (x: string) => x.trim().replace(/^["'`]|["'`]$/g, "");
 const splitArgs = (s: string): string[] => { const out: string[] = []; let d = 0, cur = "", qch = ""; for (const ch of s) { if (qch) { cur += ch; if (ch === qch) qch = ""; continue; } if (ch === '"' || ch === "'") { qch = ch; cur += ch; continue; } if ("([{".includes(ch)) d++; if (")]}".includes(ch)) d--; if (ch === "," && d === 0) { out.push(cur.trim()); cur = ""; } else cur += ch; } if (cur.trim()) out.push(cur.trim()); return out; };
@@ -374,6 +383,7 @@ function stmt(st: Stmt, ctx: Ctx): R {
     c = c.replace(/^(\w+)\s*<-\s*/, "$1 = ");
   }
   if (L === "powershell") {
+    { const r = psListIdiom(c, ctx); if (r) return r; }
     if (/^(\$ErrorActionPreference|\$ProgressPreference|Set-StrictMode|param\s*\(|#Requires)/i.test(c)) return { skip: true, note: "PowerShell setting." };
     m = /Where-Object\s*\{\s*(?:\[double\]|\[int\])?\s*\$_\.(\w+)\s+-(gt|lt|ge|le|eq|ne|like|match)\s+(.+?)\s*\}/i.exec(c);
     if (m) { const op = ({ gt: ">", lt: "<", ge: ">=", le: "<=", eq: "is", ne: "is not", like: "contains", match: "contains" } as Record<string, string>)[m[2].toLowerCase()]; return { sentence: `Keep rows where ${m[1]} ${op} ${(strArg(m[3]) ?? m[3]).replace(/\*/g, "")}` }; }
