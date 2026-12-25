@@ -1,0 +1,5 @@
+x <- c(4, 8, 15, 16, 23, 42)
+print(mean(x))
+cat(sd(x), "\n")
+y <- cumsum(x)
+print(rev(x))

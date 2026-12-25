@@ -125,6 +125,51 @@ const strArg = (s: string) => { const m = /^\s*(["'])(.*)\1\s*$/.exec(s); return
 const q = (s: string) => `"${s}"`;
 const cols = (xs: string[]) => xs.length === 1 ? xs[0] : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
 
+// ---------------------------------------------------------------- list idioms (C++ <algorithm>/<numeric>, Python built-ins)
+const LISTFN: [RegExp, (v: string, m: RegExpExecArray) => string][] = [
+  [/^(?:\w+\s*=\s*)?accumulate\(\s*(\w+)\.begin\(\)\s*,\s*\1\.end\(\)\s*,\s*0(?:\.0)?\s*\)\s*\/\s*\(?(?:double\)?\s*)?\1\.size\(\)$/, (v) => `Mean of ${v}`],
+  [/^(?:\w+\s*=\s*)?accumulate\(\s*(\w+)\.begin\(\)\s*,\s*\1\.end\(\)\s*,\s*0(?:\.0)?\s*\)$/, (v) => `Sum of ${v}`],
+  [/^(?:\w+\s*=\s*)?\*max_element\(\s*(\w+)\.begin\(\)\s*,\s*\1\.end\(\)\s*\)$/, (v) => `Largest of ${v}`],
+  [/^(?:\w+\s*=\s*)?\*min_element\(\s*(\w+)\.begin\(\)\s*,\s*\1\.end\(\)\s*\)$/, (v) => `Smallest of ${v}`],
+  [/^sort\(\s*(\w+)\.begin\(\)\s*,\s*\1\.end\(\)\s*\)$/, (v) => `Sort ${v}`],
+  [/^sort\(\s*(\w+)\.(?:rbegin\(\)\s*,\s*\1\.rend\(\)|begin\(\)\s*,\s*\1\.end\(\)\s*,\s*greater<\w*>\(\))\s*\)$/, (v) => `Sort ${v} descending`],
+  [/^reverse\(\s*(\w+)\.begin\(\)\s*,\s*\1\.end\(\)\s*\)$/, (v) => `Reverse ${v}`],
+];
+function cppIdiom(c: string, ctx: Ctx): R | null {
+  let m = /^(?:const\s+)?(?:double|int|float|long)\s+(\w+)\s*\[\s*\d*\s*\]\s*=\s*\{([^}]*)\}$/.exec(c);
+  if (m) { ctx.lists.add(m[1]); return { sentence: `Let ${m[1]} be ${m[2].split(",").map((x) => x.trim()).join(", ")}` }; }
+  const out = /^std::cout\s*<<\s*(.+?)\s*(?:<<\s*(?:std::endl|"\\n"))?$/.exec(c);
+  const expr = out ? out[1] : c.replace(/^(?:const\s+)?(?:double|int|float|long|auto|size_t)\s+/, "");
+  for (const [re, f] of LISTFN) { m = re.exec(expr); if (m && ctx.lists.has(m[1])) return { sentence: f(m[1], m) }; }
+  m = /^printf\(\s*"([^"%]*)(?:\\n)?"\s*\)$/.exec(c); if (m) return { sentence: `Print ${q(m[1].replace(/\\n$/, ""))}` };
+  m = /^printf\(\s*"[^"]*%[\d.]*[dfgile][^"]*"\s*,\s*(\w+)\s*\)$/.exec(c); if (m) return { sentence: `Print ${m[1]}` };
+  return null;
+}
+const PYLIST: [RegExp, (v: string) => string][] = [
+  [/^sum\((\w+)\)\s*\/\s*len\(\1\)$/, (v) => `Mean of ${v}`], [/^(?:statistics\.)?mean\((\w+)\)$/, (v) => `Mean of ${v}`], [/^(?:statistics\.)?median\((\w+)\)$/, (v) => `Median of ${v}`],
+  [/^(?:statistics\.)?stdev\((\w+)\)$/, (v) => `Standard deviation of ${v}`], [/^(?:statistics\.)?variance\((\w+)\)$/, (v) => `Variance of ${v}`],
+  [/^sum\((\w+)\)$/, (v) => `Sum of ${v}`], [/^max\((\w+)\)$/, (v) => `Largest of ${v}`], [/^min\((\w+)\)$/, (v) => `Smallest of ${v}`], [/^len\((\w+)\)$/, (v) => `How many numbers in ${v}`],
+  [/^sorted\((\w+)\)$/, (v) => `Sort ${v}`], [/^sorted\((\w+)\s*,\s*reverse\s*=\s*True\)$/, (v) => `Sort ${v} descending`],
+];
+const RLIST: [RegExp, (v: string) => string][] = [
+  [/^mean\((\w+)\)$/, (v) => `Mean of ${v}`], [/^median\((\w+)\)$/, (v) => `Median of ${v}`], [/^sd\((\w+)\)$/, (v) => `Standard deviation of ${v}`], [/^var\((\w+)\)$/, (v) => `Variance of ${v}`],
+  [/^sum\((\w+)\)$/, (v) => `Sum of ${v}`], [/^max\((\w+)\)$/, (v) => `Largest of ${v}`], [/^min\((\w+)\)$/, (v) => `Smallest of ${v}`], [/^length\((\w+)\)$/, (v) => `How many numbers in ${v}`],
+  [/^sort\((\w+)\)$/, (v) => `Sort ${v}`], [/^sort\((\w+)\s*,\s*decreasing\s*=\s*TRUE\)$/, (v) => `Sort ${v} descending`], [/^rev\((\w+)\)$/, (v) => `Reverse ${v}`], [/^cumsum\((\w+)\)$/, (v) => `Cumulative sum of ${v}`],
+];
+function rListIdiom(c: string, ctx: Ctx): R | null {
+  const body = /^(?:print|cat)\((.+?)(?:\s*,\s*"\\n")?\)$/.exec(c)?.[1] ?? c.replace(/^\w+\s*<-\s*/, "");
+  for (const [re, f] of RLIST) { const m = re.exec(body.trim()); if (m && ctx.lists.has(m[1])) return { sentence: f(m[1]) }; }
+  return null;
+}
+function pyListIdiom(c: string, ctx: Ctx): R | null {
+  const body = /^print\((.+)\)$/.exec(c)?.[1] ?? c.replace(/^\w+\s*=\s*/, "");
+  for (const [re, f] of PYLIST) { const m = re.exec(body.trim()); if (m && ctx.lists.has(m[1])) return { sentence: f(m[1]) }; }
+  let m = /^(\w+)\.sort\(\)$/.exec(c); if (m && ctx.lists.has(m[1])) return { sentence: `Sort ${m[1]}` };
+  m = /^(\w+)\.sort\(\s*reverse\s*=\s*True\s*\)$/.exec(c); if (m && ctx.lists.has(m[1])) return { sentence: `Sort ${m[1]} descending` };
+  m = /^(\w+)\.reverse\(\)$/.exec(c); if (m && ctx.lists.has(m[1])) return { sentence: `Reverse ${m[1]}` };
+  return null;
+}
+
 // ---------------------------------------------------------------- table idioms (pandas, dplyr, base R)
 const unq = (x: string) => x.trim().replace(/^["'`]|["'`]$/g, "");
 const splitArgs = (s: string): string[] => { const out: string[] = []; let d = 0, cur = "", qch = ""; for (const ch of s) { if (qch) { cur += ch; if (ch === qch) qch = ""; continue; } if (ch === '"' || ch === "'") { qch = ch; cur += ch; continue; } if ("([{".includes(ch)) d++; if (")]}".includes(ch)) d--; if (ch === "," && d === 0) { out.push(cur.trim()); cur = ""; } else cur += ch; } if (cur.trim()) out.push(cur.trim()); return out; };
@@ -227,6 +272,7 @@ function stmt(st: Stmt, ctx: Ctx): R {
     m = /\[(["'])([^"']+)\1\]\.value_counts\(\)/.exec(c); if (m) return { sentence: `Frequencies of ${m[2]}` };
     m = /\.groupby\(\s*(["'])([^"']+)\1\s*\)\.size\(\)/.exec(c); if (m) return { sentence: `Count rows by ${m[2]}` };
     { const r = pandasIdiom(c); if (r) return r; }
+    { const r = pyListIdiom(c, ctx); if (r) return r; }
     m = /\.groupby\(\s*(["'])([^"']+)\1\s*\)\[\s*\[?(.+?)\]?\s*\]\.mean\(\)/.exec(c); if (m) return { sentence: `Means of ${cols(m[3].split(",").map((x) => x.trim().replace(/["']/g, "")))} by ${m[2]}` };
     m = /\[(["'])([^"']+)\1\]\.(mean|median|sum|max|min|std|var)\(\)/.exec(c);
     if (m) return { sentence: `Calculate the ${({ std: "standard deviation", var: "variance", max: "maximum", min: "minimum" } as Record<string, string>)[m[3]] ?? m[3]} of ${m[2]}` };
@@ -258,7 +304,7 @@ function stmt(st: Stmt, ctx: Ctx): R {
   }
   if (L === "r") {
     if (/^(library|require|suppressMessages|set\.seed)\(/.test(c)) { const s = /^set\.seed\((\d+)\)/.exec(c); return s ? { sentence: `Set the seed to ${s[1]}` } : { note: `Uses the ${c.replace(/^\w+\(([^)]*)\).*/, "$1")} package.`, skip: true }; }
-    { const r = dplyrPipeline(c) ?? rIdiom(c); if (r) return r; }
+    { const r = dplyrPipeline(c) ?? rIdiom(c) ?? rListIdiom(c, ctx); if (r) return r; }
     m = /^(\w+)\s*<-\s*\1\[\s*\1\$(\w+)\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*,\s*\]$/.exec(c) || /^(\w+)\s*<-\s*subset\(\s*\1\s*,\s*(\w+)\s*(>=|<=|==|!=|>|<)\s*(.+?)\)$/.exec(c);
     if (m) return { sentence: `Keep rows where ${m[2]} ${m[3] === "==" ? "is" : m[3]} ${strArg(m[4]) ?? m[4]}` };
     m = /^(\w+)\s*<-\s*\1\[order\(\s*(-)?\s*\1\$(\w+)(\s*,\s*decreasing\s*=\s*TRUE)?\)\s*,\s*\]$/.exec(c); if (m) return { sentence: `Sort by ${m[3]}${m[2] || m[4] ? " descending" : ""}` };
@@ -342,6 +388,8 @@ function stmt(st: Stmt, ctx: Ctx): R {
     c = c.replace(/^\$(\w+)/, "$1");
   }
   if (L === "cpp") {
+    if (!/^#/.test(c)) c = c.replace(/\bstd::/g, "").replace(/\bendl\b/g, "std::endl").replace(/^cout\b/, "std::cout");
+    { const r = cppIdiom(c, ctx); if (r) return r; }
     if (/^#include|^using\s+namespace|^#define|^#ifndef|^#endif|^return\s+0$/.test(c)) return { skip: true, note: c.startsWith("#include") ? `Uses ${c.replace(/#include\s*/, "")}.` : "Setup line." };
     m = /^int\s+main\s*\(.*\)$/.exec(c); if (m && st.body) return { skip: true, note: "The program starts here.", ...{} };
     m = /^std::cout\s*<<\s*"([^"]*)"\s*(?:<<\s*(?:std::endl|"\\n"))?$/.exec(c); if (m) return { sentence: `Print ${q(m[1].replace(/\\n$/, ""))}` };
