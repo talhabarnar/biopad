@@ -504,8 +504,12 @@ print(mcnemar(table, exact=False, correction=True))`, r: R`tab <- table({df}[[{a
       cpp: R`{ auto a = {df}.str({a}), b = {df}.str({b}); std::map<std::string, std::map<std::string, double>> t; std::vector<std::string> lv;
   for (size_t i = 0; i < a.size(); ++i) { if (a[i].empty() || b[i].empty()) continue; t[a[i]][b[i]] += 1; lv.push_back(a[i]); lv.push_back(b[i]); } std::sort(lv.begin(), lv.end()); lv.erase(std::unique(lv.begin(), lv.end()), lv.end());
   if (lv.size() != 2) { std::cout << "McNemar's test needs two categories\n"; } else { double bc = t[lv[0]][lv[1]], cb = t[lv[1]][lv[0]]; double chi = (bc + cb) > 0 ? (std::fabs(bc - cb) - 1) * (std::fabs(bc - cb) - 1) / (bc + cb) : 0;
-    std::cout << "discordant pairs: " << bc << " and " << cb << "\nMcNemar chi-square (continuity corrected) = " << chi << "  p = " << chisq_p_upper(chi, 1) << "\n"; } }` },
-    { cppNeeds: ["tests"], cppHelpers: ["mapinc"], slots: { a: "col", b: "col" }, pyPkgs: SMP }),
+    std::cout << "discordant pairs: " << bc << " and " << cb << "\nMcNemar chi-square (continuity corrected) = " << chi << "  p = " << chisq_p_upper(chi, 1) << "\n"; } }`,
+      ps: R`$pairs = @{}; $levels = @(); foreach ($row in {df}) { $x = [string]$row.({a}); $y = [string]$row.({b}); if ($x -eq '' -or $y -eq '') { continue }; $pairs["$x|$y"] += 1; $levels += $x; $levels += $y }
+$levels = @($levels | Sort-Object -Unique); if ($levels.Count -ne 2) { Write-Output "McNemar's test needs two categories" } else {
+  $bc = [double]$pairs["$($levels[0])|$($levels[1])"]; $cb = [double]$pairs["$($levels[1])|$($levels[0])"]; $chi = if ($bc + $cb -gt 0) { [math]::Pow([math]::Abs($bc - $cb) - 1, 2) / ($bc + $cb) } else { 0 }
+  Write-Output "discordant pairs: $bc and $cb"; Write-Output ("McNemar chi-square (continuity corrected) = {0:G6}  p = {1:G6}" -f $chi, (Get-ChiSqP $chi 1)) }` },
+    { psHelpers: ["num", "pdist"], cppNeeds: ["tests"], cppHelpers: ["mapinc"], slots: { a: "col", b: "col" }, pyPkgs: SMP }),
   P("fisher", "Comparing groups", ["fisher'?s? exact test (of|for|on) {a} (and|by) {b}"], "Fisher's exact test of treated and response",
     { py: R`table = pd.crosstab({df}[{a}], {df}[{b}])
 print(table)
@@ -545,8 +549,12 @@ cat("Kolmogorov-Smirnov D =", round(res$statistic, 4), " p =", round(res$p.value
     { py: R`res = stats.binomtest({k}, {n}, {p})
 print("binomial test: p =", round(res.pvalue, 6), " estimate =", {k} / {n})`, r: R`print(binom.test({k}, {n}, {p}))`,
       cpp: R`{ int k = {k}, n = {n}; double p = {p}; auto pmf = [&](int x) { return std::exp(std::lgamma(n + 1.0) - std::lgamma(x + 1.0) - std::lgamma(n - x + 1.0) + x * std::log(p) + (n - x) * std::log(1 - p)); };
-  double obs = pmf(k), pv = 0; for (int x = 0; x <= n; ++x) if (pmf(x) <= obs * (1 + 1e-7)) pv += pmf(x); std::cout << "binomial test: p = " << std::min(1.0, pv) << "  estimate = " << (double)k / n << "\n"; }` },
-    { cppNeeds: ["dist"], slots: { k: "int", n: "int", p: "num" }, needsTable: false, pyImports: SC, pyPkgs: SCP }),
+  double obs = pmf(k), pv = 0; for (int x = 0; x <= n; ++x) if (pmf(x) <= obs * (1 + 1e-7)) pv += pmf(x); std::cout << "binomial test: p = " << std::min(1.0, pv) << "  estimate = " << (double)k / n << "\n"; }`,
+      ps: R`$bk = {k}; $bn = {n}; $bp = {p}
+function Get-BinomPmf($x) { [math]::Exp((Get-LnGamma ($bn + 1)) - (Get-LnGamma ($x + 1)) - (Get-LnGamma ($bn - $x + 1)) + $x * [math]::Log($bp) + ($bn - $x) * [math]::Log(1 - $bp)) }
+$obs = Get-BinomPmf $bk; $pv = 0; for ($x = 0; $x -le $bn; $x++) { $px = Get-BinomPmf $x; if ($px -le $obs * (1 + 1e-7)) { $pv += $px } }
+Write-Output ("binomial test: p = {0:G6}  estimate = {1}" -f [math]::Min(1, $pv), ($bk / $bn))` },
+    { psHelpers: ["num", "pdist"], cppNeeds: ["dist"], slots: { k: "int", n: "int", p: "num" }, needsTable: false, pyImports: SC, pyPkgs: SCP }),
 
   // ============================================================ Relationships
   P("corr_matrix", "Correlation & regression", ["(pearson )?correlation matrix (of|for) {cols}", "correlations (between|of|among) {cols}"], "Correlation matrix of a, b and c",
@@ -700,8 +708,13 @@ for (v in {cols}) cat("  alpha if", v, "is removed:", round(cronbach_alpha(items
   for (size_t i = 0; i < it[0].size(); ++i) { std::vector<double> r; bool ok = true; for (auto& c : it) { if (std::isnan(c[i])) ok = false; r.push_back(c[i]); } if (ok) rows.push_back(r); }
   double k = it.size(), sv = 0; std::vector<double> tot; for (auto& r : rows) { double t = 0; for (double x : r) t += x; tot.push_back(t); }
   for (size_t j = 0; j < k; ++j) { std::vector<double> col; for (auto& r : rows) col.push_back(r[j]); sv += v_var(col); }
-  std::cout << "Cronbach's alpha = " << k / (k - 1) * (1 - sv / v_var(tot)) << "  (" << rows.size() << " complete rows, " << k << " items)\n"; }` },
-    { cppNeeds: ["table", "stats"], slots: { cols: "cols" }, pyHelpers: ["cronbach"], rHelpers: ["cronbach"] }),
+  std::cout << "Cronbach's alpha = " << k / (k - 1) * (1 - sv / v_var(tot)) << "  (" << rows.size() << " complete rows, " << k << " items)\n"; }`,
+      ps: R`$items = {cols}; $rowsOk = @({df} | Where-Object { $r = $_; @($items | Where-Object { $null -eq (ConvertTo-Number $r.$_) }).Count -eq 0 })
+function Get-Var2($v) { $mu = ($v | Measure-Object -Average).Average; (($v | ForEach-Object { ($_ - $mu) * ($_ - $mu) } | Measure-Object -Sum).Sum) / ($v.Count - 1) }
+$sv = 0; foreach ($c in $items) { $sv += Get-Var2 @($rowsOk | ForEach-Object { ConvertTo-Number $_.$c }) }
+$tot = @($rowsOk | ForEach-Object { $r = $_; ($items | ForEach-Object { ConvertTo-Number $r.$_ } | Measure-Object -Sum).Sum }); $kk = $items.Count
+Write-Output ("Cronbach's alpha = {0:N4}  ({1} complete rows, {2} items)" -f ($kk / ($kk - 1) * (1 - $sv / (Get-Var2 $tot))), $rowsOk.Count, $kk)` },
+    { psHelpers: ["num", "pdist"], cppNeeds: ["table", "stats"], slots: { cols: "cols" }, pyHelpers: ["cronbach"], rHelpers: ["cronbach"] }),
   P("pca", "Scales & dimensions", ["(principal component analysis|principal components|pca) (of|on|for) {cols}"], "Principal component analysis of a, b and c",
     { py: R`d = {df}[{cols}].dropna()
 z = (d - d.mean()) / d.std()
