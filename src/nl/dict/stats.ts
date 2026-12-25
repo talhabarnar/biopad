@@ -68,6 +68,19 @@ static void complete_rows(const Table& t, const std::string& yname, const std::v
     for (size_t i = 0; i < yv.size(); ++i) { std::vector<double> r{1.0}; bool ok = !std::isnan(yv[i]); for (auto& v : c) { ok = ok && !std::isnan(v[i]); r.push_back(v[i]); } if (ok) { y.push_back(yv[i]); X.push_back(r); } }
 }`);
 
+helper("cpp", "jacobi", R`// eigenvalues and eigenvectors of a symmetric matrix (Jacobi rotations), sorted from largest
+static void sym_eigen(Mat a, std::vector<double>& vals, Mat& vecs) {
+    size_t n = a.size(); vecs.assign(n, std::vector<double>(n, 0)); for (size_t i = 0; i < n; ++i) vecs[i][i] = 1;
+    for (int sweep = 0; sweep < 100; ++sweep) { double off = 0; for (size_t p = 0; p < n; ++p) for (size_t q = p + 1; q < n; ++q) off += a[p][q] * a[p][q]; if (off < 1e-22) break;
+        for (size_t p = 0; p < n; ++p) for (size_t q = p + 1; q < n; ++q) { if (std::fabs(a[p][q]) < 1e-300) continue;
+            double th = (a[q][q] - a[p][p]) / (2 * a[p][q]), t = (th >= 0 ? 1 : -1) / (std::fabs(th) + std::sqrt(th * th + 1)), c = 1 / std::sqrt(t * t + 1), s = t * c;
+            for (size_t k = 0; k < n; ++k) { double akp = a[k][p], akq = a[k][q]; a[k][p] = c * akp - s * akq; a[k][q] = s * akp + c * akq; }
+            for (size_t k = 0; k < n; ++k) { double apk = a[p][k], aqk = a[q][k]; a[p][k] = c * apk - s * aqk; a[q][k] = s * apk + c * aqk; }
+            for (size_t k = 0; k < n; ++k) { double vkp = vecs[k][p], vkq = vecs[k][q]; vecs[k][p] = c * vkp - s * vkq; vecs[k][q] = s * vkp + c * vkq; } } }
+    std::vector<size_t> o(n); for (size_t i = 0; i < n; ++i) o[i] = i; std::sort(o.begin(), o.end(), [&](size_t x, size_t y) { return a[x][x] > a[y][y]; });
+    vals.clear(); Mat v(n, std::vector<double>(n)); for (size_t j = 0; j < n; ++j) { vals.push_back(a[o[j]][o[j]]); for (size_t i = 0; i < n; ++i) v[i][j] = vecs[i][o[j]]; } vecs = v;
+}`);
+
 helper("r", "describe_cols", R`describe_cols <- function(d) {
   # n, mean, sd, min, max, skewness and kurtosis (sample-adjusted, like most statistics packages)
   out <- t(sapply(d, function(x) {
@@ -623,8 +636,15 @@ print(pd.DataFrame(vectors * np.sqrt(values), index={cols}, columns=["PC" + str(
       r: R`d <- na.omit({df}[{cols}])
 p <- prcomp(d, scale. = TRUE)
 print(summary(p))
-cat("\nloadings:\n"); print(round(p$rotation %*% diag(p$sdev), 3))` },
-    { slots: { cols: "cols" }, pyImports: ["import numpy as np"], pyPkgs: ["numpy"] }),
+cat("\nloadings:\n"); print(round(p$rotation %*% diag(p$sdev), 3))`,
+      cpp: R`{ std::vector<std::string> names = {cols}; std::vector<std::vector<double>> c; for (auto& nm : names) c.push_back({df}.num(nm));
+  std::vector<std::vector<double>> rows; for (size_t i = 0; i < c[0].size(); ++i) { std::vector<double> r; bool ok = true; for (auto& v : c) { if (std::isnan(v[i])) ok = false; r.push_back(v[i]); } if (ok) rows.push_back(r); }
+  size_t k = names.size(); Mat R(k, std::vector<double>(k)); for (size_t a = 0; a < k; ++a) for (size_t b = 0; b < k; ++b) { std::vector<double> va, vb; for (auto& r : rows) { va.push_back(r[a]); vb.push_back(r[b]); } R[a][b] = pearson(va, vb); }
+  std::vector<double> vals; Mat vecs; sym_eigen(R, vals, vecs); double tot = 0, cum = 0; for (double v : vals) tot += v;
+  std::cout << std::left << std::setw(6) << "" << std::right << std::setw(12) << "eigenvalue" << std::setw(14) << "% of variance" << std::setw(14) << "cumulative %" << "\n";
+  for (size_t j = 0; j < k; ++j) { cum += vals[j]; std::cout << std::left << std::setw(6) << ("PC" + std::to_string(j + 1)) << std::right << std::setw(12) << vals[j] << std::setw(14) << 100 * vals[j] / tot << std::setw(14) << 100 * cum / tot << "\n"; }
+  std::cout << "\nloadings (signs may be flipped compared with other programs):\n"; for (size_t i = 0; i < k; ++i) { std::cout << std::left << std::setw(14) << names[i] << std::right; for (size_t j = 0; j < k; ++j) std::cout << std::setw(10) << std::fixed << std::setprecision(3) << vecs[i][j] * std::sqrt(std::max(0.0, vals[j])) << std::defaultfloat; std::cout << "\n"; } }` },
+    { cppNeeds: ["mat", "corr", "table"], cppHelpers: ["jacobi"], slots: { cols: "cols" }, pyImports: ["import numpy as np"], pyPkgs: ["numpy"] }),
   P("factor", "Scales & dimensions", ["factor analysis (of|on|for) {cols} with {k} factors?", "extract {k} factors? from {cols}"], "Factor analysis of q1, q2, q3, q4, q5 and q6 with 2 factors",
     { py: R`from sklearn.decomposition import FactorAnalysis
 d = {df}[{cols}].dropna()
