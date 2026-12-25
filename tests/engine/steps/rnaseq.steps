@@ -1,0 +1,7 @@
+Differential expression of "counts.csv" with groups from "design.csv" column condition
+Read "de_results.csv"
+Volcano plot of log2FoldChange and padj
+MA plot of log2FoldChange and baseMean
+Keep the significant genes with padj below 0.05 and log2FoldChange above 1
+Save the result to "significant_genes.csv"
+Enrichment of gene in "sets.gmt"

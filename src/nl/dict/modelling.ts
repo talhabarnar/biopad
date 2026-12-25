@@ -238,6 +238,7 @@ levels = sorted(design["{g:txt}"].astype(str).unique())
 res = DeseqStats(dds, contrast=["{g:txt}", levels[1], levels[0]])
 res.summary()
 table = res.results_df.sort_values("padj")
+table.index.name = "gene"
 table.to_csv("de_results.csv")
 print((table["padj"] < 0.05).sum(), "genes with padj < 0.05 (", levels[1], "vs", levels[0], "); saved de_results.csv")
 print(table.head(10).round(4))`,
@@ -249,7 +250,7 @@ dds <- DESeqDataSetFromMatrix(round(counts), design, ~ {g:txt})
 dds <- DESeq(dds, quiet = TRUE)
 res <- results(dds)
 res <- res[order(res$padj), ]
-write.csv(as.data.frame(res), "de_results.csv")
+write.csv(data.frame(gene = rownames(res), as.data.frame(res)), "de_results.csv", row.names = FALSE)
 lv <- levels(design[["{g:txt}"]])
 cat(sum(res$padj < 0.05, na.rm = TRUE), "genes with padj < 0.05 (", lv[2], "vs", lv[1], "); saved de_results.csv\n")
 print(head(as.data.frame(res), 10))` },

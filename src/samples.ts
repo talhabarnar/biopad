@@ -57,6 +57,17 @@ Melting temperature of AGCTTAGCTAGGCTAGCA
 #   Read "genes.gff3"   then  Count the features by type / Keep only the gene features / Save the features as a BED file "genes.bed"
 #   Read "peaks.bed"    then  Merge the overlapping intervals / Total length of the intervals
 ` },
+  { name: "rnaseq.steps", label: "RNA-seq in English", text: () => `# RNA-seq differential expression in plain English. Try "Do it in R" at the end.
+# Needs counts.csv (genes as rows, samples as columns), design.csv (samples as rows, a condition column)
+# and a gene set file such as pathways.gmt (from MSigDB, Reactome or your own lists).
+Differential expression of "counts.csv" with groups from "design.csv" column condition
+Read "de_results.csv"
+Volcano plot of log2FoldChange and padj
+MA plot of log2FoldChange and baseMean
+Keep the significant genes with padj below 0.05 and log2FoldChange above 1
+Save the result to "significant_genes.csv"
+Enrichment of gene in "pathways.gmt"
+` },
   { name: "broken.py", label: "Python with mistakes", text: () => `# BioPad finds these mistakes and offers fixes (Problems panel, or click the lightbulb)
 import math
 

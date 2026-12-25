@@ -287,7 +287,7 @@ keep <- filterByExpr(y, group = group); y <- y[keep, , keep.lib.sizes = FALSE]
 mm <- model.matrix(~ group)
 fit <- eBayes(lmFit(voom(y, mm), mm))
 res <- topTable(fit, coef = 2, number = Inf)
-write.csv(res, "limma_results.csv")
+write.csv(data.frame(gene = rownames(res), res), "limma_results.csv", row.names = FALSE)
 cat(sum(res$adj.P.Val < 0.05), "genes with adjusted p < 0.05 (", levels(group)[2], "vs", levels(group)[1], "); saved limma_results.csv\n")
 print(head(res, 10), digits = 4)` },
     { slots: { counts: "path", design: "path", g: "var" }, needsTable: false, rPkgs: ["bioc:limma", "bioc:edgeR"], why: "limma-voom is an R (Bioconductor) method; switch the language to R, or use \"Differential expression of …\" (DESeq2) in Python." }),
