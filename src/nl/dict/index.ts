@@ -3,10 +3,11 @@ import { Entry, SlotVal, compile, Compiled } from "./core";
 import { MATH } from "./math";
 import { STATS } from "./stats";
 import { SYSTEM } from "./system";
+import { MODELLING } from "./modelling";
 import type { Expr } from "../expr";
 
 // procedures on tables come first: their patterns are narrower than the math ones
-export const DICT: Entry[] = [...SYSTEM, ...STATS, ...MATH];
+export const DICT: Entry[] = [...SYSTEM, ...STATS, ...MODELLING, ...MATH];
 export const BY_ID = new Map(DICT.map((e) => [e.id, e]));
 let compiled: Compiled[] | null = null;
 const all = () => (compiled ??= DICT.flatMap(compile));
@@ -72,7 +73,7 @@ function slotVal(type: string, raw: string | undefined, ctx: DictCtx): SlotVal |
   return null;
 }
 
-const NOT_COLS = /^(the|data|table|dataset|file|rows?|values?|all|it|them|each|every|of|by|and|with|for|in|on)$/i;
+const NOT_COLS = /^(the|data|table|dataset|file|rows?|all|it|them|each|every|of|by|and|with|for|in|on)$/i;
 function colName(raw: string): string | null {
   const t = raw.trim().replace(/^(the\s+)?(column|variable)\s+/i, "");
   const q = /^["'`]([^"'`]+)["'`]$/.exec(t); if (q) return q[1];

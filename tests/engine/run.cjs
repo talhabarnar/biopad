@@ -10,6 +10,7 @@ const { compile } = require(path.resolve(engineDir, "engine.js"));
 const { MATH } = require(path.resolve(engineDir, "dict/math.js"));
 const { STATS } = require(path.resolve(engineDir, "dict/stats.js"));
 const { SYSTEM } = require(path.resolve(engineDir, "dict/system.js"));
+const { MODELLING } = require(path.resolve(engineDir, "dict/modelling.js"));
 const here = __dirname;
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "biopad-engine-"));
 for (const f of fs.readdirSync(path.join(here, "data"))) fs.copyFileSync(path.join(here, "data", f), path.join(work, f));
@@ -33,7 +34,8 @@ const SAFE_SYSTEM = new Map(Object.entries({
 }));
 
 const cases = [];
-for (const e of [...MATH, ...STATS]) cases.push({ name: "dict_" + e.id, text: (e.needsTable === false || MATH.includes(e) ? "" : "Load big.csv\n") + (MATH.includes(e) ? "Let A be [[4, 1], [1, 3]]\nLet B be [[1, 2], [3, 4]]\n" : "") + e.example, id: e.id });
+const PRE = { wide: "Keep only the columns sample, a and b\nConvert to long format keeping sample\n" };   // examples that need a prepared table
+for (const e of [...MATH, ...STATS, ...MODELLING]) cases.push({ name: "dict_" + e.id, text: (e.needsTable === false || MATH.includes(e) ? "" : "Load big.csv\n") + (PRE[e.id] || "") + (MATH.includes(e) ? "Let A be [[4, 1], [1, 3]]\nLet B be [[1, 2], [3, 4]]\n" : "") + e.example, id: e.id });
 for (const e of SYSTEM) if (SAFE_SYSTEM.has(e.id)) cases.push({ name: "sys_" + e.id, text: SAFE_SYSTEM.get(e.id), id: e.id });
 // translation: existing code -> sentences -> each other language
 if (fs.existsSync(path.resolve(engineDir, "reverse.js"))) {

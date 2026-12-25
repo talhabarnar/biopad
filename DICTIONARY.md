@@ -1,51 +1,51 @@
 # BioPad sentence dictionary
 
-Every sentence BioPad turns into code. Write one per line in a `.steps` file (✎ English → Code). Numbers, names, columns and formulas are yours to change; `…` marks where they go. In BioPad the same list is under **📖 Dictionary**, with search.
+Every sentence BioPad turns into code. Write one per line in a `.steps` file (✎ English → Code). Numbers, names, columns, paths and formulas are yours to change; `…` marks where they go. In BioPad the same list is under **📖 Dictionary**, with search.
 
-Languages: Py = Python, R, C++. A sentence without a language becomes a `TODO` comment there that says which language can do it.
+Languages: Py = Python, R, C++, PS = PowerShell. In a language a sentence isn't available in, the code gets a `TODO` comment that says which language can do it.
 
-This file is generated from `src/nl/dict/` and the built-in phrases; to add a sentence, add an entry there.
+This file is generated from `src/nl/dict/` and the built-in phrases (`node tests/engine/dictionary.cjs <compiled engine>`); to add a sentence, add an entry there.
 
 ## Files & data
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Open the downloads folder |  | Py · R · C++ |
-| Open the folder "C:\Users\me\data" |  | Py · R · C++ |
-| Take the file name from the command line |  | Py · R · C++ |
-| List all csv files |  | Py · R · C++ |
+| Open the downloads folder |  | Py · R · C++ · PS |
+| Open the folder "C:\Users\me\data" |  | Py · R · C++ · PS |
+| Take the file name from the command line |  | Py · R · C++ · PS |
+| List all csv files |  | Py · R · C++ · PS |
 | Find all fastq files in subfolders |  | Py · R · C++ |
-| Read the csv file |  | Py · R · C++ |
-| Load a.csv |  | Py · R · C++ |
-| Use the example data |  | Py · R · C++ |
+| Read the csv file |  | Py · R · C++ · PS |
+| Load a.csv |  | Py · R · C++ · PS |
+| Use the example data |  | Py · R · C++ · PS |
 | Load the iris data |  | Py · R |
 
 ## Tables
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Show the first 5 rows |  | Py · R · C++ |
-| Show the column names |  | Py · R · C++ |
-| Summarize the data |  | Py · R · C++ |
-| Count the rows |  | Py · R · C++ |
-| Count rows by tissue |  | Py · R · C++ |
-| Keep rows where tissue is liver |  | Py · R · C++ |
-| Keep rows where reads > 1000000 |  | Py · R · C++ |
-| Remove rows where gc is empty |  | Py · R · C++ |
-| Sort by reads descending |  | Py · R · C++ |
-| Calculate the mean of gc |  | Py · R · C++ |
-| Show unique values of batch |  | Py · R · C++ |
+| Show the first 5 rows |  | Py · R · C++ · PS |
+| Show the column names |  | Py · R · C++ · PS |
+| Summarize the data |  | Py · R · C++ · PS |
+| Count the rows |  | Py · R · C++ · PS |
+| Count rows by tissue |  | Py · R · C++ · PS |
+| Keep rows where tissue is liver |  | Py · R · C++ · PS |
+| Keep rows where reads > 1000000 |  | Py · R · C++ · PS |
+| Remove rows where gc is empty |  | Py · R · C++ · PS |
+| Sort by reads descending |  | Py · R · C++ · PS |
+| Calculate the mean of gc |  | Py · R · C++ · PS |
+| Show unique values of batch |  | Py · R · C++ · PS |
 
 ## Sequences (FASTA / FASTQ / VCF)
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Read the fasta file |  | Py · R · C++ |
+| Read the fasta file |  | Py · R · C++ · PS |
 | Read the fastq file |  | Py · R · C++ |
 | Read the vcf file |  | Py · R · C++ |
-| Calculate the GC content of each sequence |  | Py · R · C++ |
-| Keep sequences longer than 500 |  | Py · R · C++ |
-| Reverse complement each sequence |  | Py · R · C++ |
+| Calculate the GC content of each sequence |  | Py · R · C++ · PS |
+| Keep sequences longer than 500 |  | Py · R · C++ · PS |
+| Reverse complement each sequence |  | Py · R · C++ · PS |
 | Translate each sequence |  | Py · R · C++ |
 
 ## Statistics
@@ -55,7 +55,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases; to add a se
 | Spearman correlation between b and c |  | Py · R · C++ |
 | Pearson correlation of height and weight |  | Py · R · C++ |
 | Linear regression of a on b and c |  | Py · R · C++ |
-| Fit a ~ b + c |  | Py · R · C++ |
+| Fit a ~ b + c |  | Py · R · C++ · PS |
 | Logistic regression of outcome on age and dose |  | Py · R · C++ |
 | Quadratic regression of y on x |  | Py · R · C++ |
 | T-test of reads by tissue |  | Py · R · C++ |
@@ -73,43 +73,43 @@ This file is generated from `src/nl/dict/` and the built-in phrases; to add a se
 | Plot reads against gc |  | Py · R |
 | Make a bar chart of counts by tissue |  | Py · R |
 | Plot sin(x) from 0 to 10 |  | Py · R |
-| Save the result to "filtered.csv" |  | Py · R · C++ |
+| Save the result to "filtered.csv" |  | Py · R · C++ · PS |
 
 ## Variables & arithmetic
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Let x be 5 |  | Py · R · C++ |
-| Set total to 0 |  | Py · R · C++ |
-| y = 3x^2 + 2x - 1 |  | Py · R · C++ |
-| Calculate 2 plus 3 times 4 |  | Py · R · C++ |
-| What is the square root of 144 |  | Py · R · C++ |
-| Add 5 to x |  | Py · R · C++ |
-| Multiply total by 2 |  | Py · R · C++ |
-| Let v be the numbers from 1 to 10 |  | Py · R · C++ |
+| Let x be 5 |  | Py · R · C++ · PS |
+| Set total to 0 |  | Py · R · C++ · PS |
+| y = 3x^2 + 2x - 1 |  | Py · R · C++ · PS |
+| Calculate 2 plus 3 times 4 |  | Py · R · C++ · PS |
+| What is the square root of 144 |  | Py · R · C++ · PS |
+| Add 5 to x |  | Py · R · C++ · PS |
+| Multiply total by 2 |  | Py · R · C++ · PS |
+| Let v be the numbers from 1 to 10 |  | Py · R · C++ · PS |
 
 ## Loops & conditions
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| For i from 1 to 10, add i to total |  | Py · R · C++ |
-| Repeat 3 times: print "hello" |  | Py · R · C++ |
-| While x < 100, double x |  | Py · R · C++ |
-| If x > 10, print "big" otherwise print "small" |  | Py · R · C++ |
-| Sum of i^2 for i from 1 to 100 |  | Py · R · C++ |
+| For i from 1 to 10, add i to total |  | Py · R · C++ · PS |
+| Repeat 3 times: print "hello" |  | Py · R · C++ · PS |
+| While x < 100, double x |  | Py · R · C++ · PS |
+| If x > 10, print "big" otherwise print "small" |  | Py · R · C++ · PS |
+| Sum of i^2 for i from 1 to 100 |  | Py · R · C++ · PS |
 
 ## Calculus & algebra
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Define f(x) = x^2 + 3x |  | Py · R · C++ |
-| Take the derivative of x^3 + 2x |  | Py · R · C++ |
-| Second derivative of sin(x) * x |  | Py · R · C++ |
-| Derivative of f at x = 2 |  | Py · R · C++ |
-| Integrate x^2 from 0 to 3 |  | Py · R · C++ |
+| Define f(x) = x^2 + 3x |  | Py · R · C++ · PS |
+| Take the derivative of x^3 + 2x |  | Py · R · C++ · PS |
+| Second derivative of sin(x) * x |  | Py · R · C++ · PS |
+| Derivative of f at x = 2 |  | Py · R · C++ · PS |
+| Integrate x^2 from 0 to 3 |  | Py · R · C++ · PS |
 | Integral of cos(x) |  | Py · R |
-| Solve x^2 - 5x + 6 = 0 |  | Py · R · C++ |
-| Limit of sin(x)/x as x approaches 0 |  | Py · R · C++ |
+| Solve x^2 - 5x + 6 = 0 |  | Py · R · C++ · PS |
+| Limit of sin(x)/x as x approaches 0 |  | Py · R · C++ · PS |
 | Simplify (x^2 - 1)/(x - 1) |  | Py · R |
 | Expand (x + 1)^3 |  | Py · R |
 
@@ -117,36 +117,115 @@ This file is generated from `src/nl/dict/` and the built-in phrases; to add a se
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Let A be [[1, 2], [3, 4]] |  | Py · R · C++ |
+| Let A be [[1, 2], [3, 4]] |  | Py · R · C++ · PS |
 | Inverse of A |  | Py · R · C++ |
 | Determinant of A |  | Py · R · C++ |
-| Eigenvalues of A |  | Py · R · C++ |
+| Eigenvalues of A |  | Py · R · C++ · PS |
 | Multiply A by B |  | Py · R · C++ |
 
 ## Numbers & random
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Primes up to 100 |  | Py · R · C++ |
-| First 15 fibonacci numbers |  | Py · R · C++ |
-| Is 97 prime |  | Py · R · C++ |
-| Generate 100 random numbers from a normal distribution with mean 5 and sd 2 called noise |  | Py · R · C++ |
-| Set the seed to 42 |  | Py · R · C++ |
+| Primes up to 100 |  | Py · R · C++ · PS |
+| First 15 fibonacci numbers |  | Py · R · C++ · PS |
+| Is 97 prime |  | Py · R · C++ · PS |
+| Generate 100 random numbers from a normal distribution with mean 5 and sd 2 called noise |  | Py · R · C++ · PS |
+| Set the seed to 42 |  | Py · R · C++ · PS |
 
 ## Program
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Ask the user for a minimum length |  | Py · R · C++ |
-| Print "done" |  | Py · R · C++ |
+| Ask the user for a minimum length |  | Py · R · C++ · PS |
+| Print "done" |  | Py · R · C++ · PS |
 
 ## Language
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Do it in R |  | Py · R · C++ |
-| Do it in C++ |  | Py · R · C++ |
-| Do it in Python |  | Py · R · C++ |
+| Do it in R |  | Py · R · C++ · PS |
+| Do it in C++ |  | Py · R · C++ · PS |
+| Do it in Python |  | Py · R · C++ · PS |
+
+## Files & folders
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| copy "results.csv" to "D:\backup" | `copy … (to\|into) …` | Py · R · PS |
+| move "old_runs" to "D:\archive" | `move … (to\|into) …` | Py · R · PS |
+| rename the file "run1.fastq" to "sample1.fastq" | `rename (the )?(file\|folder) … to …` | Py · R · PS |
+| delete the file "temp.txt" | `delete (the )?(file\|folder)? …`<br>`remove (the )?(file\|folder) …` | Py · R · PS |
+| create a folder "results\plots" | `(create\|make) (a \|the )?(new )?(folder\|directory) …`<br>`new folder …` | Py · R · PS |
+| zip "results" into "results.zip" | `(zip\|compress) … (into\|to\|as) …` | Py · R · PS |
+| unzip "data.zip" into "data" | `(unzip\|extract) … (into\|to) …`<br>`(unzip\|extract) …` | Py · R · PS |
+| decompress "reads.fastq.gz" | `(decompress\|gunzip\|ungzip) …` | Py · R · PS |
+| gzip "reads.fastq" | `(gzip\|compress) (the file )?… (with\|using) gzip`<br>`gzip …` | Py · PS |
+| size of "D:\data" | `(size\|disk usage) of …`<br>`how (big\|large) is …` | Py · R · PS |
+| find files named "*.bam" in "D:\runs" | `find (all )?files (named\|called\|matching) … in …`<br>`find (all )?files (named\|called\|matching) …`<br>`search for files (named\|matching) … in …` | Py · R · PS |
+| find files larger than 500 MB in "D:\" | `(find\|list\|show) files (larger\|bigger) than … ?(gb\|mb\|kb) in …`<br>`(find\|list\|show) files (larger\|bigger) than … ?(gb\|mb\|kb)` | Py · PS |
+| find files changed in the last 7 days in "Documents" | `(find\|list\|show) files (changed\|modified\|edited) in the last … days?( in …)?` | Py · PS |
+| count the files in "D:\runs" | `count (the )?files in …`<br>`how many files (are )?in …` | Py · R · PS |
+| list the folders in "D:\projects" | `list (the )?(folders\|directories\|subfolders) in …` | Py · R · PS |
+| search for "BRCA1" in all *.txt files | `search for … in (all )?(the )?… files( in …)?`<br>`find … in (all )?(the )?… files( in …)?` | Py · PS |
+| replace "chr" with "" in "calls.bed" | `replace … with … in …` | Py · R · PS |
+| add the prefix "run1_" to all *.fastq files | `(add\|put) (the )?prefix … to (all )?(the )?… files( in …)?`<br>`rename all … files (with\|adding) (the )?prefix …` | Py · PS |
+| change the extension of all *.txt files to ".tsv" | `change the extension of (all )?… files to …( in …)?` | Py · PS |
+| sha256 checksum of "reads.fastq.gz" | `(md5\|sha256\|sha1\|sha512) (hash\|checksum\|sum) of …`<br>`(hash\|checksum) of …` | Py · PS |
+| compare "a.bam" and "b.bam" | `(are\|is) … and … (the same\|identical)`<br>`compare (the files )?… (and\|with) …` | Py · R · PS |
+| how many lines in "reads.fastq" | `(how many lines (are )?in\|line count of\|count (the )?lines (in\|of)) …` | Py · R · PS |
+| first 8 lines of "reads.fastq" | `(show the )?first … lines (of\|in) …`<br>`head of …` | Py · R · PS |
+| last 5 lines of "run.log" | `(show the )?last … lines (of\|in) …`<br>`tail of …` | Py · R · PS |
+| watch "run.log" | `(follow\|watch) (the file )?…` | Py · PS |
+| back up "Documents\thesis" to "E:\backups" | `back ?up … to …( with (the )?date)?` | Py · PS |
+| open "report.pdf" with the default app | `open (the )?(file\|folder)? … (in\|with) (the default app\|explorer\|its app)`<br>`show … in explorer` | Py · PS |
+| show the current folder | `(show\|print\|what is) the current (folder\|directory)`<br>`where am i` | Py · R · PS |
+| change folder to "D:\runs" | `(change\|switch) (the current )?(folder\|directory) to …`<br>`cd (to )?…` | Py · R · PS |
+| download "https://example.org/data.csv" to "data.csv" | `download … (to\|as\|into) …`<br>`download …` | Py · R · PS |
+
+## Running programs
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| run "fastqc --version" | `run (the command )?…`<br>`execute …` | Py · R · PS |
+| run "samtools flagstat a.bam" and save the output to "flagstat.txt" | `run … and save (the )?(output\|result) (to\|in\|as) …` | Py · PS |
+| time how long "python align.py" takes | `(time\|measure) how long … takes`<br>`how long does … take` | Py · R · PS |
+| run "gzip -k {}" on every *.fastq file with 8 jobs at once | `run … on (each\|every) … file( in …)?( with … (jobs\|workers\|threads) at once\| in parallel with … (jobs\|workers\|threads))?` | Py · PS |
+| run "analysis.py" with python | `run (the script )?… (with\|in\|using) python` | Py · PS |
+| run "analysis.R" with Rscript | `run (the script )?… (with\|in\|using) (r\|rscript)` | Py · R · PS |
+| install the python package biopython | `install (the )?python (package\|library\|module) …`<br>`pip install …` | Py · R · PS |
+| install the R package ggplot2 | `install (the )?r (package\|library) …` | Py · R · PS |
+| install Git.Git with winget | `install … (with\|using) winget`<br>`winget install …` | Py · PS |
+| wait 5 seconds | `wait (for )?… (seconds\|second\|secs\|s)`<br>`sleep (for )?… (seconds\|second\|s)`<br>`pause (for )?… seconds` | Py · R · PS |
+| is samtools installed | `where is … installed`<br>`(find\|locate) the program …`<br>`is … installed` | Py · R · PS |
+
+## System & network
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| show the running processes by memory | `(list\|show) (the )?(running )?(processes\|programs)( by (memory\|cpu))?`<br>`what is (using\|eating) (the most )?(memory\|cpu\|ram)` | Py · PS |
+| stop the process notepad | `(stop\|kill\|end\|close) (the )?(process\|program) …` | Py · PS |
+| is chrome running | `is … running` | Py · PS |
+| show the free disk space | `(show\|how much) (the )?(free )?disk space( is left)?`<br>`(show\|list) (the )?drives` | Py · PS |
+| show the memory usage | `(show\|how much) (the )?(memory\|ram)( usage\| is used\| is free)?` | Py · PS |
+| show the CPU usage | `(show\|what is) (the )?cpu (usage\|load)`<br>`how busy is the cpu` | Py · PS |
+| show the system information | `(show\|what are) (the )?(system\|computer\|pc) (info\|information\|specs\|specifications)`<br>`(what\|which) (windows\|os\|operating system) version` | Py · R · PS |
+| show the GPU | `(show\|what is\|which) (the )?(gpu\|graphics card\|video card)( info)?` | Py · PS |
+| show the GPU temperature | `(show\|what is) (the )?(cpu \|gpu )?temperature` | Py · PS |
+| show the uptime | `(show\|what is) (the )?uptime`<br>`when did (the )?(pc\|computer) (start\|boot)` | Py · PS |
+| who am I | `who am i`<br>`(show\|what is) (the\|my) user ?name` | Py · R · PS |
+| list the running services | `(list\|show) (the )?(running )?services` | PS |
+| restart the service Spooler | `(start\|stop\|restart) (the )?service …` | PS |
+| list the installed programs | `(list\|show) (the )?installed (programs\|apps\|software)` | PS |
+| show the environment variable PATH | `(show\|get\|what is) (the )?environment variable …`<br>`(show\|print) $…` | Py · R · PS |
+| set the environment variable OMP_NUM_THREADS to 30 | `set (the )?environment variable … to …` | Py · R · PS |
+| show the PATH | `(show\|list) (the )?path`<br>`what is on (the\|my) path` | Py · R · PS |
+| add "C:\tools\bin" to the PATH | `add … to (the\|my) path` | PS |
+| show my IP address | `(show\|what is) (the\|my) ip( address)?`<br>`(show\|list) (the )?network adapters` | Py · PS |
+| ping github.com | `ping …( … times)?` | Py · PS |
+| is port 443 open on github.com | `is port … open on …`<br>`(check\|test) port … on …` | Py · PS |
+| is "https://github.com" up | `is … (up\|online\|reachable)`<br>`check if … is (up\|online\|reachable)` | Py · PS |
+| show the open connections | `(list\|show) (the )?(open\|network) connections`<br>`what is (listening\|connected)` | Py · PS |
 
 ## Preparing data
 
@@ -236,25 +315,73 @@ This file is generated from `src/nl/dict/` and the built-in phrases; to add a se
 | Sample size for a t-test with effect size 0.5 and power 0.8 | `sample size for a t(-\| )?test with effect size … and power …( at alpha …)?`<br>`how many (subjects\|samples\|people) (per group )?for (an )?effect size … (and\|with) power …` | Py · R |
 | Power of a t-test with effect size 0.5 and 30 per group | `power of a t(-\| )?test with effect size … and … (per group\|in each group)( at alpha …)?` | Py · R |
 
+## Plots
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Box plot of a by group with points | `box ?plot of … by … with (the )?points`<br>`box ?plots? of … (by\|per\|for each) … showing (the )?points` | Py · R |
+| Violin plot of a by group | `violin plot of … by …` | Py · R |
+| Bar chart of the mean a by group with error bars | `bar (chart\|plot\|graph) of (the )?mean … by …( with error bars)?`<br>`mean … by … as a bar (chart\|plot)` | Py · R |
+| Line plot of a over b | `line (plot\|chart\|graph) of … (over\|against\|by) …`<br>`plot … over … as a line` | Py · R |
+| Density plot of a by group | `density (plot\|curve) of … by …`<br>`density plots of … (for each\|per) …` | Py · R |
+| Histogram of a by group | `histogram of … by …`<br>`histograms of … (for each\|per) …` | Py · R |
+| Scatter plot of a against b colored by group | `scatter ?plot of … against … colou?red by …`<br>`plot … against … colou?red by …` | Py · R |
+| Scatter plot of a against b with a regression line | `scatter ?plot of … against … with a (regression\|trend\|fitted) line`<br>`plot … against … with a (regression\|trend\|fitted) line` | Py · R |
+| Heatmap of a, b and c | `(clustered )?heatmap of …`<br>`heat ?map of (the columns )?…` | Py · R |
+| Correlation heatmap of a, b and c | `correlation heat ?map of …`<br>`heat ?map of the correlations (of\|between) …` | Py · R |
+| PCA plot of a, b and c colored by group | `pca plot of … colou?red by …`<br>`plot the principal components of … colou?red by …` | Py · R |
+| Volcano plot of log2fc and padj | `volcano plot (of\|with\|from) … and …`<br>`volcano plot with fold change … and p(-\| )?values? …` | Py · R |
+
+## Machine learning
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Random forest of species from sepal_length, sepal_width and petal_length | `random forest (model )?(of\|for\|predicting) … (on\|from\|using\|with) …` | Py · R |
+| Lasso regression of a on b and c | `(lasso\|ridge\|elastic net) regression of … on …` | Py · R |
+| ROC curve of a predicting response | `roc curve (of\|for) … (predicting\|for\|against) …`<br>`(auc\|area under the curve) of … (for\|predicting) …` | Py · R |
+| Silhouette score of 3 clusters of a, b and c | `silhouette (score\|width) (of\|for) … clusters (of\|on\|for) …`<br>`how good are … clusters (of\|for) …` | Py · R |
+| Forecast of a for the next 5 steps | `(arima\|forecast) (of\|for) … for (the next )?… (steps\|periods\|points\|values)`<br>`forecast the next … values of …` | Py · R |
+
+## Genes & multiple testing
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Adjust the p-values in pvalue with fdr | `(adjust\|correct) (the )?p(-\| )?values (in\|of) …( (with\|using) (bonferroni\|holm\|fdr\|bh\|benjamini(-\| )hochberg))?`<br>`multiple testing correction (of\|for) …` | Py · R |
+| Hypergeometric test with 12 genes in common, 150 in the set, 300 in my list and 20000 in total | `hypergeometric test with … (genes )?in common,? … (genes )?in the (set\|pathway),? … (genes )?in (my\|the) list,? (and\|out of) … (genes )?(in total\|total)`<br>`enrichment of … overlapping genes with a set of …, a list of … and … genes in total` | Py · R |
+| Differential expression of "counts.csv" with groups from "design.csv" column condition | `differential expression (of\|for\|from) … with (the )?(groups\|conditions\|samples) (from\|in) … (column\|by\|using) …` | Py · R |
+
+## Reshaping tables
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Convert to long format keeping sample | `(make\|convert\|reshape\|turn) (it \|the table )?(in)?to long format (keeping\|with) …`<br>`long format (keeping\|with) …`<br>`melt (the table )?(keeping\|by) …` | Py · R |
+| Convert to wide format with variable as columns and value as values | `(make\|convert\|reshape\|turn) (it \|the table )?(in)?to wide format with … as columns and … as values`<br>`pivot … by …` | Py · R |
+| Sum of reads by tissue | `(sum\|total\|totals) of … (by\|per\|for each) …` | Py · R |
+| Top 10 rows by reads | `top … rows by …`<br>`(the )?… (rows\|samples\|genes) with the (highest\|largest\|biggest) …` | Py · R |
+| Bottom 5 rows by reads | `bottom … rows by …`<br>`(the )?… (rows\|samples\|genes) with the (lowest\|smallest) …` | Py · R |
+| Random sample of 10 rows | `(take a )?random sample of … rows`<br>`(pick\|choose) … random rows` | Py · R |
+| Remove duplicate rows | `(remove\|drop\|delete) duplicate (rows\|records\|entries)` | Py · R |
+| Remove duplicates by sample | `(remove\|drop\|delete) duplicates (by\|of\|in) …`<br>`keep one row (per\|for each) …` | Py · R |
+
 ## Arithmetic
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| 15 percent of 80 | `…( percent\|%) of …` | Py · R · C++ |
-| what percent of 80 is 12 | `what percent(age)? of … is …`<br>`what percent is … of …`<br>`… as a percent(age)? of …` | Py · R · C++ |
-| percent change from 40 to 50 | `percent(age)? change from … to …`<br>`percent(age)? (increase\|decrease) from … to …` | Py · R · C++ |
-| ratio of 3 to 4 | `ratio of … to …` | Py · R · C++ |
-| reciprocal of 8 | `reciprocal of …`<br>`inverse of the number …` | Py · R · C++ |
-| absolute value of -7.5 | `absolute value of …` | Py · R · C++ |
-| integer division of 17 by 5 | `integer division of … by …`<br>`… divided by … rounded down`<br>`whole number part of … divided by …` | Py · R · C++ |
+| 15 percent of 80 | `…( percent\|%) of …` | Py · R · C++ · PS |
+| what percent of 80 is 12 | `what percent(age)? of … is …`<br>`what percent is … of …`<br>`… as a percent(age)? of …` | Py · R · C++ · PS |
+| percent change from 40 to 50 | `percent(age)? change from … to …`<br>`percent(age)? (increase\|decrease) from … to …` | Py · R · C++ · PS |
+| ratio of 3 to 4 | `ratio of … to …` | Py · R · C++ · PS |
+| reciprocal of 8 | `reciprocal of …`<br>`inverse of the number …` | Py · R · C++ · PS |
+| absolute value of -7.5 | `absolute value of …` | Py · R · C++ · PS |
+| integer division of 17 by 5 | `integer division of … by …`<br>`… divided by … rounded down`<br>`whole number part of … divided by …` | Py · R · C++ · PS |
 | remainder of 17 divided by 5 | `remainder (of\|when) … (is )?(divided by\|by) …`<br>`… mod …` | Py · R · C++ |
-| 4th root of 81 | `…(th\|st\|nd\|rd) root of …` | Py · R · C++ |
-| log base 2 of 1024 | `log(arithm)? base … of …`<br>`log(arithm)? of … (in\|with\|to) base …` | Py · R · C++ |
-| round 3.14159 to 2 decimal places | `round … to … (decimal places\|decimals\|digits\|places)`<br>`… rounded to … (decimal places\|decimals\|digits\|places)` | Py · R · C++ |
-| floor of 7.8 | `floor of …`<br>`… rounded down` | Py · R · C++ |
-| ceiling of 7.2 | `ceiling of …`<br>`… rounded up` | Py · R · C++ |
-| average of 7 and 10 | `average of … and …`<br>`mean of … and …` | Py · R · C++ |
-| difference between 12 and 30 | `difference between … and …` | Py · R · C++ |
+| 4th root of 81 | `…(th\|st\|nd\|rd) root of …` | Py · R · C++ · PS |
+| log base 2 of 1024 | `log(arithm)? base … of …`<br>`log(arithm)? of … (in\|with\|to) base …` | Py · R · C++ · PS |
+| round 3.14159 to 2 decimal places | `round … to … (decimal places\|decimals\|digits\|places)`<br>`… rounded to … (decimal places\|decimals\|digits\|places)` | Py · R · C++ · PS |
+| floor of 7.8 | `floor of …`<br>`… rounded down` | Py · R · C++ · PS |
+| ceiling of 7.2 | `ceiling of …`<br>`… rounded up` | Py · R · C++ · PS |
+| average of 7 and 10 | `average of … and …`<br>`mean of … and …` | Py · R · C++ · PS |
+| difference between 12 and 30 | `difference between … and …` | Py · R · C++ · PS |
 
 ## Numbers
 
@@ -283,19 +410,19 @@ This file is generated from `src/nl/dict/` and the built-in phrases; to add a se
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| sum of 4, 8, 15, 16, 23, 42 | `(sum\|total) of …` | Py · R · C++ |
+| sum of 4, 8, 15, 16, 23, 42 | `(sum\|total) of …` | Py · R · C++ · PS |
 | product of 2, 3, 4 | `product of …` | Py · R · C++ |
-| mean of 4, 8, 15, 16, 23, 42 | `(mean\|average) of …` | Py · R · C++ |
-| median of 3, 1, 4, 1, 5, 9 | `median of …` | Py · R · C++ |
+| mean of 4, 8, 15, 16, 23, 42 | `(mean\|average) of …` | Py · R · C++ · PS |
+| median of 3, 1, 4, 1, 5, 9 | `median of …` | Py · R · C++ · PS |
 | mode of 1, 2, 2, 3, 3, 3 | `mode of …` | Py · R · C++ |
-| standard deviation of 2, 4, 4, 4, 5, 5, 7, 9 | `(standard deviation\|sd) of …` | Py · R · C++ |
-| variance of 2, 4, 4, 4, 5, 5, 7, 9 | `variance of …` | Py · R · C++ |
-| largest of 3, 17, 8 | `(maximum\|max\|largest\|biggest) (value )?(of\|in) …` | Py · R · C++ |
-| smallest of 3, 17, 8 | `(minimum\|min\|smallest) (value )?(of\|in) …` | Py · R · C++ |
-| range of 3, 17, 8 | `range of …` | Py · R · C++ |
+| standard deviation of 2, 4, 4, 4, 5, 5, 7, 9 | `(standard deviation\|sd) of …` | Py · R · C++ · PS |
+| variance of 2, 4, 4, 4, 5, 5, 7, 9 | `variance of …` | Py · R · C++ · PS |
+| largest of 3, 17, 8 | `(maximum\|max\|largest\|biggest) (value )?(of\|in) …` | Py · R · C++ · PS |
+| smallest of 3, 17, 8 | `(minimum\|min\|smallest) (value )?(of\|in) …` | Py · R · C++ · PS |
+| range of 3, 17, 8 | `range of …` | Py · R · C++ · PS |
 | geometric mean of 2, 8, 4 | `geometric mean of …` | Py · R · C++ |
 | harmonic mean of 40, 60 | `harmonic mean of …` | Py · R · C++ |
-| how many numbers in 3, 5, 7, 9 | `(how many numbers (are )?in\|count of\|length of\|number of values in) …` | Py · R · C++ |
+| how many numbers in 3, 5, 7, 9 | `(how many numbers (are )?in\|count of\|length of\|number of values in) …` | Py · R · C++ · PS |
 | standard error of 5, 7, 8, 9, 10 | `standard error (of the mean )?of …` | Py · R · C++ |
 | coefficient of variation of 5, 7, 8, 9, 10 | `coefficient of variation of …` | Py · R · C++ |
 | interquartile range of 1, 3, 5, 7, 9, 11 | `(iqr\|interquartile range) of …` | Py · R · C++ |
@@ -329,29 +456,29 @@ This file is generated from `src/nl/dict/` and the built-in phrases; to add a se
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| area of a circle with radius 3 | `area of [a] circle (with\|of) radius …`<br>`circle area (with )?radius …` | Py · R · C++ |
-| area of a circle with diameter 10 | `area of [a] circle (with\|of) diameter …` | Py · R · C++ |
-| circumference of a circle with radius 3 | `circumference of [a] circle (with\|of) radius …`<br>`perimeter of [a] circle (with\|of) radius …` | Py · R · C++ |
-| area of a rectangle 4 by 7 | `area of [a] rectangle (with width … and height …\|… by …)`<br>`area of [a] … by … rectangle` | Py · R · C++ |
-| perimeter of a rectangle 4 by 7 | `perimeter of [a] rectangle (with width … and height …\|… by …)` | Py · R · C++ |
-| area of a square with side 5 | `area of [a] square (with\|of) side …` | Py · R · C++ |
-| area of a triangle with base 6 and height 4 | `area of [a] triangle (with\|of) base … and height …` | Py · R · C++ |
+| area of a circle with radius 3 | `area of [a] circle (with\|of) radius …`<br>`circle area (with )?radius …` | Py · R · C++ · PS |
+| area of a circle with diameter 10 | `area of [a] circle (with\|of) diameter …` | Py · R · C++ · PS |
+| circumference of a circle with radius 3 | `circumference of [a] circle (with\|of) radius …`<br>`perimeter of [a] circle (with\|of) radius …` | Py · R · C++ · PS |
+| area of a rectangle 4 by 7 | `area of [a] rectangle (with width … and height …\|… by …)`<br>`area of [a] … by … rectangle` | Py · R · C++ · PS |
+| perimeter of a rectangle 4 by 7 | `perimeter of [a] rectangle (with width … and height …\|… by …)` | Py · R · C++ · PS |
+| area of a square with side 5 | `area of [a] square (with\|of) side …` | Py · R · C++ · PS |
+| area of a triangle with base 6 and height 4 | `area of [a] triangle (with\|of) base … and height …` | Py · R · C++ · PS |
 | area of a triangle with sides 3, 4 and 5 | `area of [a] triangle (with\|of) sides …, …(,\| and) …` | Py · R · C++ |
-| area of a trapezoid with bases 3 and 5 and height 4 | `area of [a] trapezoid with (sides\|bases) … and … and height …` | Py · R · C++ |
-| volume of a sphere with radius 2 | `volume of [a] sphere (with\|of) radius …` | Py · R · C++ |
-| surface area of a sphere with radius 2 | `surface area of [a] sphere (with\|of) radius …` | Py · R · C++ |
-| volume of a cube with side 3 | `volume of [a] cube (with\|of) side …` | Py · R · C++ |
-| volume of a box 2 by 3 by 4 | `volume of [a] (box\|cuboid\|rectangular prism) … by … by …` | Py · R · C++ |
-| volume of a cylinder with radius 2 and height 5 | `volume of [a] cylinder (with\|of) radius … and height …` | Py · R · C++ |
-| surface area of a cylinder with radius 2 and height 5 | `surface area of [a] cylinder (with\|of) radius … and height …` | Py · R · C++ |
-| volume of a cone with radius 2 and height 6 | `volume of [a] cone (with\|of) radius … and height …` | Py · R · C++ |
+| area of a trapezoid with bases 3 and 5 and height 4 | `area of [a] trapezoid with (sides\|bases) … and … and height …` | Py · R · C++ · PS |
+| volume of a sphere with radius 2 | `volume of [a] sphere (with\|of) radius …` | Py · R · C++ · PS |
+| surface area of a sphere with radius 2 | `surface area of [a] sphere (with\|of) radius …` | Py · R · C++ · PS |
+| volume of a cube with side 3 | `volume of [a] cube (with\|of) side …` | Py · R · C++ · PS |
+| volume of a box 2 by 3 by 4 | `volume of [a] (box\|cuboid\|rectangular prism) … by … by …` | Py · R · C++ · PS |
+| volume of a cylinder with radius 2 and height 5 | `volume of [a] cylinder (with\|of) radius … and height …` | Py · R · C++ · PS |
+| surface area of a cylinder with radius 2 and height 5 | `surface area of [a] cylinder (with\|of) radius … and height …` | Py · R · C++ · PS |
+| volume of a cone with radius 2 and height 6 | `volume of [a] cone (with\|of) radius … and height …` | Py · R · C++ · PS |
 | hypotenuse of 3 and 4 | `hypotenuse (of\|with legs\|for sides) … and …` | Py · R · C++ |
-| other side of a right triangle with hypotenuse 13 and side 5 | `(other side\|missing side\|leg) of [a] right triangle with hypotenuse … and (side\|leg) …` | Py · R · C++ |
-| convert 180 degrees to radians | `(convert )?… degrees (to\|in) radians` | Py · R · C++ |
-| convert pi/2 radians to degrees | `(convert )?… radians (to\|in) degrees` | Py · R · C++ |
-| sine of 30 degrees | `(sin\|sine) of … degrees` | Py · R · C++ |
-| cosine of 60 degrees | `(cos\|cosine) of … degrees` | Py · R · C++ |
-| tangent of 45 degrees | `(tan\|tangent) of … degrees` | Py · R · C++ |
+| other side of a right triangle with hypotenuse 13 and side 5 | `(other side\|missing side\|leg) of [a] right triangle with hypotenuse … and (side\|leg) …` | Py · R · C++ · PS |
+| convert 180 degrees to radians | `(convert )?… degrees (to\|in) radians` | Py · R · C++ · PS |
+| convert pi/2 radians to degrees | `(convert )?… radians (to\|in) degrees` | Py · R · C++ · PS |
+| sine of 30 degrees | `(sin\|sine) of … degrees` | Py · R · C++ · PS |
+| cosine of 60 degrees | `(cos\|cosine) of … degrees` | Py · R · C++ · PS |
+| tangent of 45 degrees | `(tan\|tangent) of … degrees` | Py · R · C++ · PS |
 
 ## Algebra
 
@@ -413,7 +540,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases; to add a se
 | probability below 130 with mean 100 and sd 15 | `(normal )?probability (of a value )?(below\|less than\|under) … (with\|for a normal (distribution )?with) mean … and (sd\|standard deviation) …` | Py · R · C++ |
 | probability above 130 with mean 100 and sd 15 | `(normal )?probability (of a value )?(above\|more than\|greater than\|over) … (with\|for a normal (distribution )?with) mean … and (sd\|standard deviation) …` | Py · R · C++ |
 | probability between 85 and 115 with mean 100 and sd 15 | `(normal )?probability (of a value )?between … and … (with\|for a normal (distribution )?with) mean … and (sd\|standard deviation) …` | Py · R · C++ |
-| z-score of 130 with mean 100 and sd 15 | `z(-\| )?score (of\|for) … (with\|when the) mean (is )?… and (sd\|standard deviation) (is )?…` | Py · R · C++ |
+| z-score of 130 with mean 100 and sd 15 | `z(-\| )?score (of\|for) … (with\|when the) mean (is )?… and (sd\|standard deviation) (is )?…` | Py · R · C++ · PS |
 | 95th percentile of a normal distribution with mean 100 and sd 15 | `…(th\|st\|nd\|rd) percentile of a normal (distribution )?with mean … and (sd\|standard deviation) …` | Py · R · C++ |
 | t critical value for 95% confidence with 10 degrees of freedom | `t critical value (for\|at) …% (confidence )?(with\|and) … degrees of freedom` | Py · R |
 | p-value for t = 2.3 with 15 degrees of freedom | `p(-\| )?value (of\|for) t = … with … degrees of freedom` | Py · R · C++ |
@@ -421,36 +548,36 @@ This file is generated from `src/nl/dict/` and the built-in phrases; to add a se
 | p-value for chi-square = 7.8 with 3 degrees of freedom | `p(-\| )?value (of\|for) (chi(-\| )?square\|chi2) = … with … degrees of freedom` | Py · R · C++ |
 | chi-square critical value at alpha 0.05 with 3 degrees of freedom | `chi(-\| )?square critical value (at\|for) (alpha\|significance) … with … degrees of freedom` | Py · R |
 | expected value of 1, 2, 3, 4, 5, 6 with probabilities 0.1, 0.1, 0.1, 0.1, 0.1, 0.5 | `expected value of … with probabilities …` | Py · R · C++ |
-| posterior probability with prior 0.01, true positive rate 0.9 and false positive rate 0.05 | `posterior probability with prior …,? (hit rate\|true positive rate\|likelihood) …,? and false positive rate …` | Py · R · C++ |
+| posterior probability with prior 0.01, true positive rate 0.9 and false positive rate 0.05 | `posterior probability with prior …,? (hit rate\|true positive rate\|likelihood) …,? and false positive rate …` | Py · R · C++ · PS |
 
 ## Units & money
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| simple interest on 1000 at 5 percent for 3 years | `simple interest on … at … percent for … years` | Py · R · C++ |
-| future value of 1000 at 5 percent for 10 years compounded 12 times a year | `(compound interest\|future value) (on\|of) … at … percent for … years compounded … times (a\|per) year`<br>`(compound interest\|future value) (on\|of) … at … percent for … years` | Py · R · C++ |
-| monthly payment for a loan of 200000 at 4 percent for 30 years | `monthly payment (for\|on) a loan of … at … percent for … years` | Py · R · C++ |
-| convert 37 celsius to fahrenheit | `(convert )?… (celsius\|degrees celsius\|°c\|c) (to\|in) (fahrenheit\|°f\|f)` | Py · R · C++ |
-| convert 98.6 fahrenheit to celsius | `(convert )?… (fahrenheit\|degrees fahrenheit\|°f\|f) (to\|in) (celsius\|°c\|c)` | Py · R · C++ |
-| convert 25 celsius to kelvin | `(convert )?… (celsius\|degrees celsius) (to\|in) kelvin` | Py · R · C++ |
-| convert 10 km to miles | `(convert )?… (km\|kilometers\|kilometres) (to\|in) miles` | Py · R · C++ |
-| convert 26.2 miles to km | `(convert )?… miles (to\|in) (km\|kilometers\|kilometres)` | Py · R · C++ |
-| convert 70 kg to pounds | `(convert )?… (kg\|kilograms\|kilos) (to\|in) (pounds\|lb\|lbs)` | Py · R · C++ |
-| convert 150 pounds to kg | `(convert )?… (pounds\|lb\|lbs) (to\|in) (kg\|kilograms\|kilos)` | Py · R · C++ |
-| convert 180 cm to inches | `(convert )?… (cm\|centimeters\|centimetres) (to\|in) (inches\|in)` | Py · R · C++ |
-| convert 12 inches to cm | `(convert )?… (inches\|inch) (to\|in) (cm\|centimeters\|centimetres)` | Py · R · C++ |
-| convert 10 liters to gallons | `(convert )?… (liters\|litres\|l) (to\|in) (us )?gallons` | Py · R · C++ |
-| convert 500 ml to fluid ounces | `(convert )?… (ml\|milliliters\|millilitres) (to\|in) (fluid ounces\|fl oz)` | Py · R · C++ |
-| convert 2 moles to molecules | `(convert )?… (moles\|mol) (to\|in) molecules` | Py · R · C++ |
-| molarity of 5.85 grams of a solute with molar mass 58.44 in 0.5 liters | `molarity of … (g\|grams) of [a] (substance\|solute) with molar mass … in … (l\|liters\|litres)` | Py · R · C++ |
-| dilute 10 to 2 with a final volume of 50 | `dilute … (to\|down to) … (with\|for) [a] final volume (of )?…`<br>`c1v1 with c1 = …,? c2 = …,? (and )?v2 = …` | Py · R · C++ |
+| simple interest on 1000 at 5 percent for 3 years | `simple interest on … at … percent for … years` | Py · R · C++ · PS |
+| future value of 1000 at 5 percent for 10 years compounded 12 times a year | `(compound interest\|future value) (on\|of) … at … percent for … years compounded … times (a\|per) year`<br>`(compound interest\|future value) (on\|of) … at … percent for … years` | Py · R · C++ · PS |
+| monthly payment for a loan of 200000 at 4 percent for 30 years | `monthly payment (for\|on) a loan of … at … percent for … years` | Py · R · C++ · PS |
+| convert 37 celsius to fahrenheit | `(convert )?… (celsius\|degrees celsius\|°c\|c) (to\|in) (fahrenheit\|°f\|f)` | Py · R · C++ · PS |
+| convert 98.6 fahrenheit to celsius | `(convert )?… (fahrenheit\|degrees fahrenheit\|°f\|f) (to\|in) (celsius\|°c\|c)` | Py · R · C++ · PS |
+| convert 25 celsius to kelvin | `(convert )?… (celsius\|degrees celsius) (to\|in) kelvin` | Py · R · C++ · PS |
+| convert 10 km to miles | `(convert )?… (km\|kilometers\|kilometres) (to\|in) miles` | Py · R · C++ · PS |
+| convert 26.2 miles to km | `(convert )?… miles (to\|in) (km\|kilometers\|kilometres)` | Py · R · C++ · PS |
+| convert 70 kg to pounds | `(convert )?… (kg\|kilograms\|kilos) (to\|in) (pounds\|lb\|lbs)` | Py · R · C++ · PS |
+| convert 150 pounds to kg | `(convert )?… (pounds\|lb\|lbs) (to\|in) (kg\|kilograms\|kilos)` | Py · R · C++ · PS |
+| convert 180 cm to inches | `(convert )?… (cm\|centimeters\|centimetres) (to\|in) (inches\|in)` | Py · R · C++ · PS |
+| convert 12 inches to cm | `(convert )?… (inches\|inch) (to\|in) (cm\|centimeters\|centimetres)` | Py · R · C++ · PS |
+| convert 10 liters to gallons | `(convert )?… (liters\|litres\|l) (to\|in) (us )?gallons` | Py · R · C++ · PS |
+| convert 500 ml to fluid ounces | `(convert )?… (ml\|milliliters\|millilitres) (to\|in) (fluid ounces\|fl oz)` | Py · R · C++ · PS |
+| convert 2 moles to molecules | `(convert )?… (moles\|mol) (to\|in) molecules` | Py · R · C++ · PS |
+| molarity of 5.85 grams of a solute with molar mass 58.44 in 0.5 liters | `molarity of … (g\|grams) of [a] (substance\|solute) with molar mass … in … (l\|liters\|litres)` | Py · R · C++ · PS |
+| dilute 10 to 2 with a final volume of 50 | `dilute … (to\|down to) … (with\|for) [a] final volume (of )?…`<br>`c1v1 with c1 = …,? c2 = …,? (and )?v2 = …` | Py · R · C++ · PS |
 
 ## Complex numbers
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
 | modulus of 3 + 4i | `(modulus\|absolute value\|magnitude) of … + …i` | Py · R · C++ |
-| argument of 1 + 1i | `(argument\|angle\|phase) of … + …i` | Py · R · C++ |
+| argument of 1 + 1i | `(argument\|angle\|phase) of … + …i` | Py · R · C++ · PS |
 | polar form of 1 + 1i | `polar form of … + …i` | Py · R · C++ |
 | multiply (2 + 3i) by (4 + 5i) | `(multiply\|product of) (… + …i) (and\|by\|times) (… + …i)` | Py · R · C++ |
 
