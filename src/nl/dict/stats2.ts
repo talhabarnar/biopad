@@ -302,4 +302,85 @@ print({df}[[{y}, "{y:txt}_cumsum"]].tail().to_string())`,
 print({df}["{y:txt}_01"].describe().round(4).to_string())`,
       r: R`x <- {df}[[{y}]]; {df}[["{y:txt}_01"]] <- (x - min(x, na.rm = TRUE)) / (max(x, na.rm = TRUE) - min(x, na.rm = TRUE)); print(summary({df}[["{y:txt}_01"]]))` },
     { slots: { y: "col" } }),
+  P("icc", "Agreement", ["(intraclass correlation|icc) (of|for|between) {cols}"], "Intraclass correlation of q1, q2 and q3",
+    { py: R`d = {df}[{cols}].dropna().values.astype(float)
+n, k = d.shape
+grand = d.mean()
+ss_rows = k * ((d.mean(axis=1) - grand) ** 2).sum()
+ss_cols = n * ((d.mean(axis=0) - grand) ** 2).sum()
+ss_err = ((d - grand) ** 2).sum() - ss_rows - ss_cols
+msr, msc, mse = ss_rows / (n - 1), ss_cols / (k - 1), ss_err / ((n - 1) * (k - 1))
+msw = (ss_cols + ss_err) / (n * (k - 1))
+print(f"subjects {n}, raters {k}")
+print(f"ICC(1,1) one-way random, single rater     = {(msr - msw) / (msr + (k - 1) * msw):.4f}")
+print(f"ICC(2,1) two-way random, absolute agreement = {(msr - mse) / (msr + (k - 1) * mse + k * (msc - mse) / n):.4f}")
+print(f"ICC(3,1) two-way mixed, consistency       = {(msr - mse) / (msr + (k - 1) * mse):.4f}")`,
+      r: R`d <- as.matrix(na.omit({df}[{cols}])); n <- nrow(d); k <- ncol(d); grand <- mean(d)
+ss_rows <- k * sum((rowMeans(d) - grand)^2); ss_cols <- n * sum((colMeans(d) - grand)^2); ss_err <- sum((d - grand)^2) - ss_rows - ss_cols
+msr <- ss_rows / (n - 1); msc <- ss_cols / (k - 1); mse <- ss_err / ((n - 1) * (k - 1)); msw <- (ss_cols + ss_err) / (n * (k - 1))
+cat(sprintf("subjects %d, raters %d\n", n, k))
+cat(sprintf("ICC(1,1) one-way random, single rater     = %.4f\n", (msr - msw) / (msr + (k - 1) * msw)))
+cat(sprintf("ICC(2,1) two-way random, absolute agreement = %.4f\n", (msr - mse) / (msr + (k - 1) * mse + k * (msc - mse) / n)))
+cat(sprintf("ICC(3,1) two-way mixed, consistency       = %.4f\n", (msr - mse) / (msr + (k - 1) * mse)))` },
+    { slots: { cols: "cols" } }),
+  P("fleiss", "Agreement", ["fleiss('s|'|s)? kappa (of|for|between) {cols}"], "Fleiss' kappa of q1, q2 and q3",
+    { py: R`d = {df}[{cols}].dropna().astype(str)
+cats = sorted(set(d.values.ravel()))
+counts = np.array([[(row == c).sum() for c in cats] for row in d.values])
+n, m = counts.shape[0], len({cols})
+p_j = counts.sum(axis=0) / (n * m)
+P_i = ((counts ** 2).sum(axis=1) - m) / (m * (m - 1))
+pbar, pe = P_i.mean(), (p_j ** 2).sum()
+print(f"subjects {n}, raters {m}, categories {len(cats)}")
+print(f"Fleiss' kappa = {(pbar - pe) / (1 - pe):.4f}")`,
+      r: R`d <- na.omit({df}[{cols}]); v <- as.matrix(sapply(d, as.character)); cats <- sort(unique(as.vector(v)))
+counts <- t(apply(v, 1, function(r) sapply(cats, function(c) sum(r == c)))); n <- nrow(counts); m <- length({cols})
+p_j <- colSums(counts) / (n * m); P_i <- (rowSums(counts^2) - m) / (m * (m - 1)); pbar <- mean(P_i); pe <- sum(p_j^2)
+cat(sprintf("subjects %d, raters %d, categories %d\nFleiss' kappa = %.4f\n", n, m, length(cats), (pbar - pe) / (1 - pe)))` },
+    { slots: { cols: "cols" } }),
+  P("cramers_v", "Describing", ["cram(e|é)r('s)? v (of|for|between) {a} and {b}", "(strength of )?association between {a} and {b}"], "Cramér's V of tissue and batch",
+    { py: R`from scipy import stats
+table = pd.crosstab({df}[{a}], {df}[{b}])
+chi2, p, dof, _ = stats.chi2_contingency(table, correction=False)
+v = np.sqrt(chi2 / (table.values.sum() * (min(table.shape) - 1)))
+print(table.to_string())
+print(f"chi-square = {chi2:.4f}, df = {dof}, p = {p:.4g}, Cramér's V = {v:.4f}")`,
+      r: R`tab <- table({df}[[{a}]], {df}[[{b}]]); print(tab); ct <- suppressWarnings(chisq.test(tab, correct = FALSE))
+v <- sqrt(unname(ct$statistic) / (sum(tab) * (min(dim(tab)) - 1)))
+cat(sprintf("chi-square = %.4f, df = %d, p = %.4g, Cramér's V = %.4f\n", ct$statistic, ct$parameter, ct$p.value, v))` },
+    { slots: { a: "col", b: "col" }, pyPkgs: ["scipy"] }),
+  P("eta_sq", "Comparing groups", ["eta(-| )squared (of|for) {y} by {g}", "effect size (of|for) {y} by {g}"], "Eta squared of yield by fertilizer",
+    { py: R`d = {df}[[{y}, {g}]].dropna()
+grand = d[{y}].mean()
+ss_between = d.groupby({g})[{y}].apply(lambda x: len(x) * (x.mean() - grand) ** 2).sum()
+ss_total = ((d[{y}] - grand) ** 2).sum()
+k, n = d[{g}].nunique(), len(d)
+ss_within = ss_total - ss_between
+omega = (ss_between - (k - 1) * ss_within / (n - k)) / (ss_total + ss_within / (n - k))
+print(f"eta squared = {ss_between / ss_total:.4f}, omega squared = {omega:.4f}")`,
+      r: R`d <- {df}[complete.cases({df}[c({y}, {g})]), ]; x <- d[[{y}]]; g <- factor(d[[{g}]]); grand <- mean(x)
+ssb <- sum(tapply(x, g, function(v) length(v) * (mean(v) - grand)^2)); sst <- sum((x - grand)^2); k <- nlevels(g); n <- length(x); ssw <- sst - ssb
+cat(sprintf("eta squared = %.4f, omega squared = %.4f\n", ssb / sst, (ssb - (k - 1) * ssw / (n - k)) / (sst + ssw / (n - k))))` },
+    { slots: { y: "col", g: "col" } }),
+  P("reg_diag", "Models", ["(regression )?diagnostic plots (of|for) {y} on {xs}", "residual plots (of|for) {y} on {xs}", "check the regression of {y} on {xs}"], "Diagnostic plots of a on b and c",
+    { py: R`import statsmodels.api as sm
+from scipy import stats
+import matplotlib.pyplot as plt
+d = {df}[[{y}] + {xs}].dropna()
+model = sm.OLS(d[{y}], sm.add_constant(d[{xs}])).fit()
+fitted, resid = model.fittedvalues, model.resid
+std = model.get_influence().resid_studentized_internal
+fig, ax = plt.subplots(2, 2, figsize=(9, 7))
+ax[0, 0].scatter(fitted, resid, s=10); ax[0, 0].axhline(0, color="grey"); ax[0, 0].set(title="Residuals vs fitted", xlabel="fitted", ylabel="residual")
+stats.probplot(std, plot=ax[0, 1]); ax[0, 1].set_title("Normal Q-Q")
+ax[1, 0].scatter(fitted, np.sqrt(np.abs(std)), s=10); ax[1, 0].set(title="Scale-location", xlabel="fitted", ylabel="sqrt(|standardized residual|)")
+ax[1, 1].scatter(model.get_influence().hat_matrix_diag, std, s=10); ax[1, 1].set(title="Residuals vs leverage", xlabel="leverage", ylabel="standardized residual")
+plt.tight_layout(); plt.savefig("regression_diagnostics.png", dpi=150); plt.close()
+print(f"R-squared {model.rsquared:.4f}; Shapiro-Wilk on residuals p = {stats.shapiro(resid)[1]:.4g}")
+print("Saved plot to regression_diagnostics.png")`,
+      r: R`d <- na.omit({df}[c({y}, {xs})]); m <- lm(reformulate(sprintf("\x60%s\x60", {xs}), sprintf("\x60%s\x60", {y})), data = d)
+png("regression_diagnostics.png", width = 1350, height = 1050, res = 150); par(mfrow = c(2, 2)); plot(m); invisible(dev.off())
+cat(sprintf("R-squared %.4f; Shapiro-Wilk on residuals p = %.4g\n", summary(m)$r.squared, shapiro.test(residuals(m))$p.value))
+cat("Saved plot to regression_diagnostics.png\n")` },
+    { slots: { y: "col", xs: "cols" }, pyPkgs: ["statsmodels", "scipy", "matplotlib"] }),
 ];
