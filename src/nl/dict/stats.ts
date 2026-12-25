@@ -17,6 +17,31 @@ const SC = ["from scipy import stats"], SCP = ["scipy"];
 const SM = ["import statsmodels.api as sm", "import statsmodels.formula.api as smf"], SMP = ["statsmodels"];
 const PLT = ["import matplotlib.pyplot as plt"], PLTP = ["matplotlib"];
 
+helper("cpp", "tukey", R`// studentized range distribution: P(Q < q) for k means and df degrees of freedom (numerical integration)
+static double prange_inf(double q, double k) {
+    const int n = 400; double a = -8, b = 8, h = (b - a) / n, s = 0;
+    for (int i = 0; i <= n; ++i) { double z = a + i * h, w = (i == 0 || i == n) ? 1 : (i % 2 ? 4 : 2);
+        double inner = norm_cdf(z) - norm_cdf(z - q); s += w * std::exp(-z * z / 2) / std::sqrt(2 * M_PI) * std::pow(std::max(inner, 0.0), k - 1); }
+    return k * s * h / 3;
+}
+static double ptukey(double q, double k, double df) {
+    if (df > 5000) return prange_inf(q, k);
+    double sd = 1 / std::sqrt(2 * df), lo = std::max(1e-6, 1 - 10 * sd), hi = 1 + 10 * sd; if (df < 30) { lo = 1e-6; hi = 4; }
+    const int n = 300; double h = (hi - lo) / n, s = 0, lc = df / 2 * std::log(df) - std::lgamma(df / 2) - (df / 2 - 1) * std::log(2.0);
+    for (int i = 0; i <= n; ++i) { double x = lo + i * h, w = (i == 0 || i == n) ? 1 : (i % 2 ? 4 : 2);
+        s += w * std::exp(lc + (df - 1) * std::log(x) - df * x * x / 2) * prange_inf(q * x, k); }
+    return std::min(1.0, s * h / 3);
+}
+static void tukey_hsd(std::vector<std::pair<std::string, std::vector<double>>> g) {
+    std::sort(g.begin(), g.end(), [](auto& a, auto& b) { return a.first < b.first; }); double N = 0, ssw = 0;
+    for (auto& [n, v] : g) { N += v.size(); double m = v_mean(v); for (double x : v) ssw += (x - m) * (x - m); }
+    double k = g.size(), df = N - k, mse = ssw / df;
+    std::cout << std::left << std::setw(24) << "comparison" << std::right << std::setw(12) << "difference" << std::setw(12) << "p (Tukey)" << "\n";
+    for (size_t a = 0; a < g.size(); ++a) for (size_t b = a + 1; b < g.size(); ++b) {
+        double d = v_mean(g[b].second) - v_mean(g[a].second), se = std::sqrt(mse / 2 * (1.0 / g[a].second.size() + 1.0 / g[b].second.size())), q = std::fabs(d) / se;
+        std::cout << std::left << std::setw(24) << (g[b].first + " - " + g[a].first) << std::right << std::setw(12) << d << std::setw(12); double pv = 1 - ptukey(q, k, df); if (pv < 1e-10) std::cout << "<1e-10"; else std::cout << pv; std::cout << "\n"; }
+}`);
+
 helper("r", "describe_cols", R`describe_cols <- function(d) {
   # n, mean, sd, min, max, skewness and kurtosis (sample-adjusted, like most statistics packages)
   out <- t(sapply(d, function(x) {
@@ -303,13 +328,14 @@ print(TukeyHSD(model))`,
       cpp: R`{ auto g = groups_of({df}, {y}, {g}); double N = 0, grand = 0; for (auto& [n, v] : g) { N += v.size(); grand += v_sum(v); } grand /= N; double ssb = 0, ssw = 0;
   for (auto& [n, v] : g) { double m = v_mean(v); ssb += v.size() * (m - grand) * (m - grand); for (double x : v) ssw += (x - m) * (x - m); std::cout << n << "  n = " << v.size() << "  mean = " << m << "  sd = " << v_sd(v) << "\n"; }
   double k = g.size(), F = (ssb / (k - 1)) / (ssw / (N - k)); std::cout << "one-way ANOVA: F = " << F << "  df = " << k - 1 << ", " << N - k << "  p = " << f_p_upper(F, k - 1, N - k) << "  eta squared = " << ssb / (ssb + ssw) << "\n";
-  std::cout << "(Tukey post hoc tests need the studentized range distribution: switch to Python or R for them)\n"; }` },
-    { cppNeeds: ["tests"], slots: { y: "col", g: "col" }, pyImports: SM, pyPkgs: SMP }),
+  tukey_hsd(g); }` },
+    { cppNeeds: ["tests"], cppHelpers: ["tukey"], slots: { y: "col", g: "col" }, pyImports: SM, pyPkgs: SMP }),
   P("tukey", "Comparing groups", ["(tukey|post(-| )?hoc|pairwise) (test|tests|comparisons) (of|for) {y} by {g}", "tukey hsd (of|for) {y} by {g}"], "Tukey test of a by group",
     { py: R`from statsmodels.stats.multicomp import pairwise_tukeyhsd
 d = {df}[[{y}, {g}]].dropna()
-print(pairwise_tukeyhsd(d[{y}], d[{g}].astype(str)))`, r: R`print(TukeyHSD(aov({y:f} ~ factor({g:f}), data = {df})))` },
-    { slots: { y: "col", g: "col" }, pyPkgs: SMP }),
+print(pairwise_tukeyhsd(d[{y}], d[{g}].astype(str)))`, r: R`print(TukeyHSD(aov({y:f} ~ factor({g:f}), data = {df})))`,
+      cpp: R`tukey_hsd(groups_of({df}, {y}, {g}));` },
+    { cppNeeds: ["tests"], cppHelpers: ["tukey"], slots: { y: "col", g: "col" }, pyPkgs: SMP }),
   P("anova2", "Comparing groups", ["two(-| )way anova (of|for) {y} by {a} and {b}", "factorial anova (of|for) {y} by {a} and {b}"], "Two-way ANOVA of yield by fertilizer and water",
     { py: R`model = smf.ols('{y:f} ~ C({a:f}) * C({b:f})', data={df}).fit()
 print(sm.stats.anova_lm(model, typ=1))  # sequential sums of squares, the same as R's summary(aov())`,

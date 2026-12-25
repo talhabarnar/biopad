@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.14.0
-- **More C++**: cleaning sentences, missing-row and column handling, ranks, z-scores, Kruskal-Wallis, Friedman, goodness of fit, binomial test, Cronbach's alpha, Levene's test, McNemar, Fisher's exact (2x2), Kaplan-Meier, computed columns.
+- **More C++**: cleaning sentences, missing-row and column handling, ranks, z-scores, Kruskal-Wallis, Friedman, goodness of fit, binomial test, Cronbach's alpha, Levene's test, McNemar, Fisher's exact (2x2), Kaplan-Meier, computed columns, quantile groups, partial correlation, VIF, full t-test and ANOVA reports, Tukey HSD (own studentized range distribution, matches R).
 - **C++ file and folder sentences** (copy, move, rename, delete, create, size, find, recent, count, folders, search, replace, prefix, extension, compare, lines, head, tail, current folder) with `std::filesystem`.
 - Translate reads PowerShell system commands.
 
