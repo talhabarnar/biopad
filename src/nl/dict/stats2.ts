@@ -321,8 +321,18 @@ msr <- ss_rows / (n - 1); msc <- ss_cols / (k - 1); mse <- ss_err / ((n - 1) * (
 cat(sprintf("subjects %d, raters %d\n", n, k))
 cat(sprintf("ICC(1,1) one-way random, single rater     = %.4f\n", (msr - msw) / (msr + (k - 1) * msw)))
 cat(sprintf("ICC(2,1) two-way random, absolute agreement = %.4f\n", (msr - mse) / (msr + (k - 1) * mse + k * (msc - mse) / n)))
-cat(sprintf("ICC(3,1) two-way mixed, consistency       = %.4f\n", (msr - mse) / (msr + (k - 1) * mse)))` },
-    { slots: { cols: "cols" } }),
+cat(sprintf("ICC(3,1) two-way mixed, consistency       = %.4f\n", (msr - mse) / (msr + (k - 1) * mse)))`,
+      cpp: R`{ std::vector<std::vector<double>> cols; for (auto& c : std::vector<std::string>{cols}) cols.push_back({df}.num(c));
+  std::vector<std::vector<double>> d; for (size_t i = 0; i < cols[0].size(); ++i) { std::vector<double> r; bool ok = true; for (auto& c : cols) { if (std::isnan(c[i])) ok = false; r.push_back(c[i]); } if (ok) d.push_back(r); }
+  double n = d.size(), k = cols.size(), grand = 0; for (auto& r : d) for (double x : r) grand += x; grand /= n * k;
+  double ssr = 0, ssc = 0, sst = 0; for (auto& r : d) { double m = 0; for (double x : r) { m += x; sst += (x - grand) * (x - grand); } m /= k; ssr += k * (m - grand) * (m - grand); }
+  for (size_t j = 0; j < k; ++j) { double m = 0; for (auto& r : d) m += r[j]; m /= n; ssc += n * (m - grand) * (m - grand); }
+  double sse = sst - ssr - ssc, msr = ssr / (n - 1), msc = ssc / (k - 1), mse = sse / ((n - 1) * (k - 1)), msw = (ssc + sse) / (n * (k - 1));
+  std::cout << "subjects " << n << ", raters " << k << "\n" << std::fixed << std::setprecision(4)
+            << "ICC(1,1) one-way random, single rater     = " << (msr - msw) / (msr + (k - 1) * msw) << "\n"
+            << "ICC(2,1) two-way random, absolute agreement = " << (msr - mse) / (msr + (k - 1) * mse + k * (msc - mse) / n) << "\n"
+            << "ICC(3,1) two-way mixed, consistency       = " << (msr - mse) / (msr + (k - 1) * mse) << std::defaultfloat << "\n"; }` },
+    { cppNeeds: ["table"], slots: { cols: "cols" } }),
   P("fleiss", "Agreement", ["fleiss('s|'|s)? kappa (of|for|between) {cols}"], "Fleiss' kappa of q1, q2 and q3",
     { py: R`d = {df}[{cols}].dropna().astype(str)
 cats = sorted(set(d.values.ravel()))
@@ -336,8 +346,16 @@ print(f"Fleiss' kappa = {(pbar - pe) / (1 - pe):.4f}")`,
       r: R`d <- na.omit({df}[{cols}]); v <- as.matrix(sapply(d, as.character)); cats <- sort(unique(as.vector(v)))
 counts <- t(apply(v, 1, function(r) sapply(cats, function(c) sum(r == c)))); n <- nrow(counts); m <- length({cols})
 p_j <- colSums(counts) / (n * m); P_i <- (rowSums(counts^2) - m) / (m * (m - 1)); pbar <- mean(P_i); pe <- sum(p_j^2)
-cat(sprintf("subjects %d, raters %d, categories %d\nFleiss' kappa = %.4f\n", n, m, length(cats), (pbar - pe) / (1 - pe)))` },
-    { slots: { cols: "cols" } }),
+cat(sprintf("subjects %d, raters %d, categories %d\nFleiss' kappa = %.4f\n", n, m, length(cats), (pbar - pe) / (1 - pe)))`,
+      cpp: R`{ std::vector<std::vector<std::string>> cols; for (auto& c : std::vector<std::string>{cols}) cols.push_back({df}.str(c));
+  std::vector<std::string> cats; std::vector<std::vector<std::string>> rows;
+  for (size_t i = 0; i < cols[0].size(); ++i) { std::vector<std::string> r; bool ok = true; for (auto& c : cols) { if (c[i].empty() || c[i] == "NA") ok = false; r.push_back(c[i]); } if (ok) { rows.push_back(r); for (auto& x : r) cats.push_back(x); } }
+  std::sort(cats.begin(), cats.end()); cats.erase(std::unique(cats.begin(), cats.end()), cats.end());
+  double n = rows.size(), m = cols.size(), pbar = 0; std::vector<double> pj(cats.size(), 0);
+  for (auto& r : rows) { double sq = 0; for (size_t c = 0; c < cats.size(); ++c) { double k = (double)std::count(r.begin(), r.end(), cats[c]); pj[c] += k; sq += k * k; } pbar += (sq - m) / (m * (m - 1)); }
+  pbar /= n; double pe = 0; for (double& p : pj) { p /= n * m; pe += p * p; }
+  std::cout << "subjects " << n << ", raters " << m << ", categories " << cats.size() << "\nFleiss' kappa = " << std::fixed << std::setprecision(4) << (pbar - pe) / (1 - pe) << std::defaultfloat << "\n"; }` },
+    { cppNeeds: ["table"], slots: { cols: "cols" } }),
   P("cramers_v", "Describing", ["cram(e|é)r('s)? v (of|for|between) {a} and {b}", "(strength of )?association between {a} and {b}"], "Cramér's V of tissue and batch",
     { py: R`from scipy import stats
 table = pd.crosstab({df}[{a}], {df}[{b}])
@@ -360,8 +378,13 @@ omega = (ss_between - (k - 1) * ss_within / (n - k)) / (ss_total + ss_within / (
 print(f"eta squared = {ss_between / ss_total:.4f}, omega squared = {omega:.4f}")`,
       r: R`d <- {df}[complete.cases({df}[c({y}, {g})]), ]; x <- d[[{y}]]; g <- factor(d[[{g}]]); grand <- mean(x)
 ssb <- sum(tapply(x, g, function(v) length(v) * (mean(v) - grand)^2)); sst <- sum((x - grand)^2); k <- nlevels(g); n <- length(x); ssw <- sst - ssb
-cat(sprintf("eta squared = %.4f, omega squared = %.4f\n", ssb / sst, (ssb - (k - 1) * ssw / (n - k)) / (sst + ssw / (n - k))))` },
-    { slots: { y: "col", g: "col" } }),
+cat(sprintf("eta squared = %.4f, omega squared = %.4f\n", ssb / sst, (ssb - (k - 1) * ssw / (n - k)) / (sst + ssw / (n - k))))`,
+      cpp: R`{ auto g = groups_of({df}, {y}, {g}); double grand = 0, n = 0, ssb = 0, sst = 0;
+  for (auto& [name, v] : g) for (double x : v) { grand += x; n += 1; } grand /= n;
+  for (auto& [name, v] : g) { double m = 0; for (double x : v) m += x; m /= v.size(); ssb += v.size() * (m - grand) * (m - grand); for (double x : v) sst += (x - grand) * (x - grand); }
+  double k = g.size(), ssw = sst - ssb;
+  std::cout << std::fixed << std::setprecision(4) << "eta squared = " << ssb / sst << ", omega squared = " << (ssb - (k - 1) * ssw / (n - k)) / (sst + ssw / (n - k)) << std::defaultfloat << "\n"; }` },
+    { cppNeeds: ["tests"], slots: { y: "col", g: "col" } }),
   P("reg_diag", "Models", ["(regression )?diagnostic plots (of|for) {y} on {xs}", "residual plots (of|for) {y} on {xs}", "check the regression of {y} on {xs}"], "Diagnostic plots of a on b and c",
     { py: R`import statsmodels.api as sm
 from scipy import stats
