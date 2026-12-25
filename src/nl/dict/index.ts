@@ -8,10 +8,11 @@ import { SEQUENCES } from "./sequences";
 import { GENOMICS } from "./genomics";
 import { OMICS } from "./omics";
 import { STATS2 } from "./stats2";
+import { BRIDGE } from "./bridge";
 import type { Expr } from "../expr";
 
 // procedures on tables come first: their patterns are narrower than the math ones
-export const DICT: Entry[] = [...SYSTEM, ...SEQUENCES, ...GENOMICS, ...OMICS, ...STATS2, ...STATS, ...MODELLING, ...MATH];
+export const DICT: Entry[] = [...SYSTEM, ...SEQUENCES, ...GENOMICS, ...OMICS, ...STATS2, ...BRIDGE, ...STATS, ...MODELLING, ...MATH];
 export const BY_ID = new Map(DICT.map((e) => [e.id, e]));
 let compiled: Compiled[] | null = null;
 const all = () => (compiled ??= DICT.flatMap(compile));
@@ -65,6 +66,7 @@ function slotVal(type: string, raw: string | undefined, ctx: DictCtx): SlotVal |
     case "int": return /^-?\d+$/.test(t) ? { k: "num", v: parseInt(t, 10) } : null;
     case "num": return /^-?\d+(\.\d+)?(e-?\d+)?$/i.test(t) ? { k: "num", v: parseFloat(t) } : null;
     case "text": return { k: "text", s: t };
+    case "fname": return /^[A-Za-z][\w.]*(::[A-Za-z_][\w.]*)?$/.test(t) && !/^(the|a|an|it|this|that)$/i.test(t) ? { k: "text", s: t } : null;
     case "seq": return /^[ACGTUNRYKMSWBDHV]+$/i.test(t) ? { k: "text", s: t.toUpperCase() } : null;
     case "raw": return t ? { k: "text", s: t } : null;
     case "path": { const v = t.replace(/^["']|["']$/g, ""); return v ? { k: "text", s: v } : null; }

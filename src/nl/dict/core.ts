@@ -13,7 +13,7 @@
 //   {xs} list/vector               {v} a name   {n} number   {s} quoted text   {out} the result's name
 import { Expr, emit, pretty } from "../expr";
 
-export type SlotType = "expr" | "list" | "var" | "mat" | "int" | "num" | "text" | "raw" | "col" | "cols" | "path" | "seq";
+export type SlotType = "expr" | "list" | "var" | "mat" | "int" | "num" | "text" | "raw" | "col" | "cols" | "path" | "seq" | "fname";
 export type Lang = "python" | "r" | "cpp" | "ps";
 export interface Entry {
   id: string; group: string;
@@ -26,7 +26,7 @@ export interface Entry {
   py?: string; r?: string; cpp?: string; ps?: string;
   psHelpers?: string[];
   /** code built from the slot values when a fixed template isn't enough (e.g. derivatives for C++) */
-  fn?: Partial<Record<Lang, (slots: Record<string, SlotVal>, env: Env) => string>>;
+  fn?: Partial<Record<Lang, (slots: Record<string, SlotVal>, env: Env) => string | { unsupported: string }>>;
   pyImports?: string[]; pyPkgs?: string[]; pyHelpers?: string[];
   rPkgs?: string[]; rHelpers?: string[];
   cppNeeds?: string[]; cppHelpers?: string[];
@@ -49,7 +49,7 @@ export function helper(lang: Lang, name: string, code: string) { HELPERS[lang][n
 
 // ---------------------------------------------------------------- pattern compiler
 const LEAD = String.raw`^(?:(?:please\s+)?(?:calculate|compute|find|get|give me|show(?: me)?|print|tell me|work out|evaluate|determine|what(?:'s| is| are)|how (?:much|many) is|i want|do)\s+)?(?:the\s+|a\s+|an\s+)?`;
-const SLOT_RE: Record<SlotType, string> = { expr: "(.+?)", list: "(.+?)", var: "([A-Za-z_]\\w*)", mat: "([A-Za-z_]\\w*)", raw: "(.+?)", seq: `"?([ACGTUNacgtunRYKMSWBDHVrykmswbdhv]+)"?`, path: `("[^"]*"|'[^']*'|[^\\s"']+)`, col: "(.+?)", cols: "(.+?)", int: "(-?\\d+)", num: "(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)", text: `"([^"]*)"` };
+const SLOT_RE: Record<SlotType, string> = { expr: "(.+?)", list: "(.+?)", var: "([A-Za-z_]\\w*)", mat: "([A-Za-z_]\\w*)", raw: "(.+?)", seq: `"?([ACGTUNacgtunRYKMSWBDHVrykmswbdhv]+)"?`, path: `("[^"]*"|'[^']*'|[^\\s"']+)`, fname: "([A-Za-z][\\w.]*(?:::[A-Za-z_][\\w.]*)?)", col: "(.+?)", cols: "(.+?)", int: "(-?\\d+)", num: "(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)", text: `"([^"]*)"` };
 export interface Compiled { entry: Entry; re: RegExp; names: string[] }
 export function compile(entry: Entry): Compiled[] {
   return entry.patterns.map((p) => {
@@ -103,7 +103,9 @@ export interface Env {
   strs(ns: string[]): string;     // a list of column names
 }
 export function render(entry: Entry, slots: Record<string, SlotVal>, out: string, env: Env): string[] | { unsupported: string } {
-  const tpl = entry.fn?.[env.lang] ? entry.fn[env.lang]!(slots, env) : env.lang === "python" ? entry.py : env.lang === "r" ? entry.r : env.lang === "ps" ? entry.ps : entry.cpp;
+  const made = entry.fn?.[env.lang] ? entry.fn[env.lang]!(slots, env) : env.lang === "python" ? entry.py : env.lang === "r" ? entry.r : env.lang === "ps" ? entry.ps : entry.cpp;
+  if (made && typeof made === "object") return made;
+  const tpl = made;
   const NAMES: Record<Lang, string> = { python: "Python", r: "R", cpp: "C++", ps: "PowerShell" };
   if (tpl == null) {
     const has = (["python", "r", "ps", "cpp"] as Lang[]).filter((l) => (l === "python" ? entry.py : l === "r" ? entry.r : l === "ps" ? entry.ps : entry.cpp) != null || entry.fn?.[l]).map((l) => NAMES[l]);
