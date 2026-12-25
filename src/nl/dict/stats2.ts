@@ -4,7 +4,7 @@
 import { Entry, helper } from "./core";
 
 const R = String.raw;
-type T = Partial<Pick<Entry, "py" | "r">>;
+type T = Partial<Pick<Entry, "py" | "r" | "cpp">>;
 const P = (id: string, group: string, patterns: string | string[], example: string, code: T, more: Partial<Entry> = {}): Entry => ({
   id, group, patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", needsTable: true,
   why: "This procedure is available in Python and R. Switch the language in the panel.", ...code, ...more,
@@ -32,6 +32,14 @@ helper("r", "two_by_two", R`two_by_two <- function(df, row, col) {
   pos <- function(x) tolower(as.character(x)) %in% c("1", "yes", "true", "y", "positive", "pos")
   r <- pos(d[[row]]); k <- pos(d[[col]])
   c(a = sum(r & k), b = sum(r & !k), c = sum(!r & k), d = sum(!r & !k))
+}`);
+
+helper("cpp", "two_by_two", R`static std::vector<double> two_by_two(const Table& t, const std::string& row, const std::string& col) {
+    // counts a, b, c, d of a 2x2 table: rows = row column (1/yes first), columns = col column (1/yes first)
+    auto pos = [](std::string s) { for (auto& c : s) c = (char)std::tolower((unsigned char)c); return s == "1" || s == "1.0" || s == "yes" || s == "true" || s == "y" || s == "positive" || s == "pos"; };
+    auto r = t.str(row), k = t.str(col); std::vector<double> n(4, 0.0);
+    for (size_t i = 0; i < r.size(); ++i) { if (r[i].empty() || k[i].empty() || r[i] == "NA" || k[i] == "NA") continue; n[(pos(r[i]) ? 0 : 2) + (pos(k[i]) ? 0 : 1)] += 1; }
+    return n;
 }`);
 
 export const STATS2: Entry[] = [
@@ -104,8 +112,17 @@ print(f"observed agreement = {po:.4f}, chance agreement = {pe:.4f}, Cohen's kapp
       r: R`d <- na.omit({df}[c({a}, {b})]); lv <- sort(unique(c(as.character(d[[{a}]]), as.character(d[[{b}]]))))
 tab <- table(factor(d[[{a}]], levels = lv), factor(d[[{b}]], levels = lv)); print(tab)
 n <- sum(tab); po <- sum(diag(tab)) / n; pe <- sum(rowSums(tab) * colSums(tab)) / n^2
-cat(sprintf("observed agreement = %.4f, chance agreement = %.4f, Cohen's kappa = %.4f\n", po, pe, (po - pe) / (1 - pe)))` },
-    { slots: { a: "col", b: "col" } }),
+cat(sprintf("observed agreement = %.4f, chance agreement = %.4f, Cohen's kappa = %.4f\n", po, pe, (po - pe) / (1 - pe)))`,
+      cpp: R`{ auto x = {df}.str({a}), y = {df}.str({b}); std::vector<std::string> lv;
+  for (size_t i = 0; i < x.size(); ++i) if (!x[i].empty() && !y[i].empty() && x[i] != "NA" && y[i] != "NA") { lv.push_back(x[i]); lv.push_back(y[i]); }
+  std::sort(lv.begin(), lv.end()); lv.erase(std::unique(lv.begin(), lv.end()), lv.end());
+  auto at = [&](const std::string& s) { return (size_t)(std::lower_bound(lv.begin(), lv.end(), s) - lv.begin()); };
+  std::vector<std::vector<double>> t(lv.size(), std::vector<double>(lv.size(), 0)); double n = 0;
+  for (size_t i = 0; i < x.size(); ++i) if (!x[i].empty() && !y[i].empty() && x[i] != "NA" && y[i] != "NA") { t[at(x[i])][at(y[i])] += 1; n += 1; }
+  double po = 0, pe = 0; for (size_t i = 0; i < lv.size(); ++i) { double r = 0, c = 0; for (size_t j = 0; j < lv.size(); ++j) { r += t[i][j]; c += t[j][i]; } po += t[i][i]; pe += r * c; }
+  po /= n; pe /= n * n;
+  std::cout << std::fixed << std::setprecision(4) << "observed agreement = " << po << ", chance agreement = " << pe << ", Cohen's kappa = " << (po - pe) / (1 - pe) << std::defaultfloat << "\n"; }` },
+    { cppNeeds: ["table"], slots: { a: "col", b: "col" } }),
   P("bland_altman", "Agreement", ["bland(-| )altman( plot| analysis)? (of|for|between) {a} and {b}", "limits of agreement (of|for|between) {a} and {b}"], "Bland-Altman plot of sepal_length and petal_length",
     { py: R`d = {df}[[{a}, {b}]].dropna()
 mean = (d[{a}] + d[{b}]) / 2
@@ -126,8 +143,11 @@ print("Saved plot to bland_altman.png")`,
 cat(sprintf("n = %d, bias (mean difference) = %.4f, sd = %.4f\n95%% limits of agreement: %.4f to %.4f\n", nrow(d), bias, s, bias - 1.96 * s, bias + 1.96 * s))
 png("bland_altman.png", width = 975, height = 675, res = 150); plot(m, df_, pch = 19, cex = 0.6, xlab = "mean of the two", ylab = "difference")
 abline(h = c(bias, bias - 1.96 * s, bias + 1.96 * s), lty = c(1, 2, 2), col = "grey"); invisible(dev.off())
-cat("Saved plot to bland_altman.png\n")` },
-    { slots: { a: "col", b: "col" }, pyImports: PLT, pyPkgs: ["matplotlib"] }),
+cat("Saved plot to bland_altman.png\n")`,
+      cpp: R`{ auto x = {df}.num({a}), y = {df}.num({b}); std::vector<double> d; for (size_t i = 0; i < x.size(); ++i) if (!std::isnan(x[i]) && !std::isnan(y[i])) d.push_back(x[i] - y[i]);
+  double bias = 0; for (double v : d) bias += v; bias /= d.size(); double ss = 0; for (double v : d) ss += (v - bias) * (v - bias); double sd = std::sqrt(ss / (d.size() - 1));
+  std::cout << std::fixed << std::setprecision(4) << "n = " << d.size() << ", bias (mean difference) = " << bias << ", sd = " << sd << "\n95% limits of agreement: " << bias - 1.96 * sd << " to " << bias + 1.96 * sd << std::defaultfloat << "\n(C++ prints the numbers; switch to Python or R for the plot)\n"; }` },
+    { cppNeeds: ["table"], slots: { a: "col", b: "col" }, pyImports: PLT, pyPkgs: ["matplotlib"] }),
   P("risk_2x2", "2x2 tables", ["(odds ratio|relative risk|risk ratio|risk difference)( and (odds ratio|relative risk|risk ratio))? (of|for) {x} (and|on|with) {y}", "2(x| by )2 table (of|for) {x} (and|by) {y}"], "Odds ratio of treated and response",
     { py: R`a, b, c, d = two_by_two({df}, {x}, {y})
 print(f"                 {y:txt}=yes  {y:txt}=no")
@@ -149,8 +169,18 @@ r1 <- a / (a + b); r0 <- c / (c + d); rr <- r1 / r0; se_rr <- sqrt(1 / a - 1 / (
 rd <- r1 - r0; se_rd <- sqrt(r1 * (1 - r1) / (a + b) + r0 * (1 - r0) / (c + d))
 cat(sprintf("odds ratio      = %.4f  (95%% CI %.4f to %.4f)\n", or, exp(log(or) - 1.96 * se_or), exp(log(or) + 1.96 * se_or)))
 cat(sprintf("relative risk   = %.4f  (95%% CI %.4f to %.4f)\n", rr, exp(log(rr) - 1.96 * se_rr), exp(log(rr) + 1.96 * se_rr)))
-cat(sprintf("risk difference = %.4f  (95%% CI %.4f to %.4f)%s\n", rd, rd - 1.96 * se_rd, rd + 1.96 * se_rd, if (rd != 0) sprintf("; number needed to treat = %.1f", abs(1 / rd)) else ""))` },
-    { slots: { x: "col", y: "col" }, pyHelpers: ["two_by_two"], rHelpers: ["two_by_two"] }),
+cat(sprintf("risk difference = %.4f  (95%% CI %.4f to %.4f)%s\n", rd, rd - 1.96 * se_rd, rd + 1.96 * se_rd, if (rd != 0) sprintf("; number needed to treat = %.1f", abs(1 / rd)) else ""))`,
+      cpp: R`{ auto k = two_by_two({df}, {x}, {y}); double a = k[0], b = k[1], c = k[2], d = k[3];
+  std::cout << "a=" << a << " b=" << b << " c=" << c << " d=" << d << "  (rows {x:txt} yes/no, columns {y:txt} yes/no)\n";
+  if (std::min({a, b, c, d}) == 0) { a += 0.5; b += 0.5; c += 0.5; d += 0.5; std::cout << "(0.5 added to every cell because one was empty)\n"; }
+  double odds = a * d / (b * c), se_or = std::sqrt(1 / a + 1 / b + 1 / c + 1 / d), r1 = a / (a + b), r0 = c / (c + d), rr = r1 / r0;
+  double se_rr = std::sqrt(1 / a - 1 / (a + b) + 1 / c - 1 / (c + d)), rd = r1 - r0, se_rd = std::sqrt(r1 * (1 - r1) / (a + b) + r0 * (1 - r0) / (c + d));
+  std::cout << std::fixed << std::setprecision(4) << "odds ratio      = " << odds << "  (95% CI " << std::exp(std::log(odds) - 1.96 * se_or) << " to " << std::exp(std::log(odds) + 1.96 * se_or) << ")\n"
+            << "relative risk   = " << rr << "  (95% CI " << std::exp(std::log(rr) - 1.96 * se_rr) << " to " << std::exp(std::log(rr) + 1.96 * se_rr) << ")\n"
+            << "risk difference = " << rd << "  (95% CI " << rd - 1.96 * se_rd << " to " << rd + 1.96 * se_rd << ")";
+  if (rd != 0) std::cout << std::setprecision(1) << "; number needed to treat = " << std::fabs(1 / rd);
+  std::cout << std::defaultfloat << "\n"; }` },
+    { cppHelpers: ["two_by_two"], cppNeeds: ["table"], slots: { x: "col", y: "col" }, pyHelpers: ["two_by_two"], rHelpers: ["two_by_two"] }),
   P("diag_test", "2x2 tables", ["(sensitivity and specificity|diagnostic accuracy|diagnostic test (statistics|performance)) of {x} (against|for|versus|vs\\.?|compared to) {y}"], "Sensitivity and specificity of before against after",
     { py: R`tp, fp, fn, tn = two_by_two({df}, {x}, {y})
 print(f"true positives {tp}, false positives {fp}, false negatives {fn}, true negatives {tn}")
@@ -164,8 +194,14 @@ cat("true positives", tp, ", false positives", fp, ", false negatives", fn, ", t
 sens <- tp / (tp + fn); spec <- tn / (tn + fp)
 v <- c("sensitivity" = sens, "specificity" = spec, "positive predictive value" = tp / (tp + fp), "negative predictive value" = tn / (tn + fn),
        "accuracy" = (tp + tn) / (tp + fp + fn + tn), "positive likelihood ratio" = sens / (1 - spec), "negative likelihood ratio" = (1 - sens) / spec)
-for (k in names(v)) cat(sprintf("%-27s%.4f\n", k, v[[k]]))` },
-    { slots: { x: "col", y: "col" }, pyHelpers: ["two_by_two"], rHelpers: ["two_by_two"] }),
+for (k in names(v)) cat(sprintf("%-27s%.4f\n", k, v[[k]]))`,
+      cpp: R`{ auto k = two_by_two({df}, {x}, {y}); double tp = k[0], fp = k[1], fn = k[2], tn = k[3];
+  std::cout << "true positives " << tp << ", false positives " << fp << ", false negatives " << fn << ", true negatives " << tn << "\n";
+  double sens = tp / (tp + fn), spec = tn / (tn + fp);
+  std::vector<std::pair<std::string, double>> v = {{"sensitivity", sens}, {"specificity", spec}, {"positive predictive value", tp / (tp + fp)}, {"negative predictive value", tn / (tn + fn)},
+    {"accuracy", (tp + tn) / (tp + fp + fn + tn)}, {"positive likelihood ratio", sens / (1 - spec)}, {"negative likelihood ratio", (1 - sens) / spec}};
+  for (auto& [label, value] : v) std::cout << std::left << std::setw(27) << label << std::right << std::fixed << std::setprecision(4) << value << std::defaultfloat << "\n"; }` },
+    { cppHelpers: ["two_by_two"], cppNeeds: ["table"], slots: { x: "col", y: "col" }, pyHelpers: ["two_by_two"], rHelpers: ["two_by_two"] }),
   P("odds_ratios", "Models", ["odds ratios (of|for) {y} (on|by|from) {xs}", "logistic regression odds ratios (of|for) {y} (on|by) {xs}"], "Odds ratios of response on age and dose",
     { py: R`import statsmodels.formula.api as smf
 d = {df}[[{y}] + {xs}].dropna()
@@ -187,8 +223,12 @@ print(f"{len(out)} outliers outside {lo:.4g} to {hi:.4g} (1.5 x IQR rule)")
 print(out.head(20).to_string())`,
       r: R`x <- {df}[[{y}]]; q <- quantile(x, c(0.25, 0.75), na.rm = TRUE, type = 7); lo <- q[[1]] - 1.5 * diff(q); hi <- q[[2]] + 1.5 * diff(q)
 out <- {df}[!is.na(x) & (x < lo | x > hi), ]
-cat(nrow(out), sprintf("outliers outside %.4g to %.4g (1.5 x IQR rule)\n", lo, hi)); print(head(out, 20))` },
-    { slots: { y: "col" } }),
+cat(nrow(out), sprintf("outliers outside %.4g to %.4g (1.5 x IQR rule)\n", lo, hi)); print(head(out, 20))`,
+      cpp: R`{ auto x = {df}.num({y}); std::vector<double> v; for (double d : x) if (!std::isnan(d)) v.push_back(d);
+  double q1 = quantile(v, 0.25), q3 = quantile(v, 0.75), lo = q1 - 1.5 * (q3 - q1), hi = q3 + 1.5 * (q3 - q1); int n = 0;
+  for (size_t i = 0; i < x.size(); ++i) if (!std::isnan(x[i]) && (x[i] < lo || x[i] > hi)) { if (n < 20) std::cout << "row " << i + 1 << ": " << x[i] << "\n"; ++n; }
+  std::cout << n << " outliers outside " << lo << " to " << hi << " (1.5 x IQR rule)\n"; }` },
+    { cppHelpers: ["quantile"], cppNeeds: ["table"], slots: { y: "col" } }),
   P("drop_outliers", "Preparing data", ["(remove|drop|exclude) (the )?outliers (from|in|of) {y}"], "Remove the outliers from a",
     { py: R`x = {df}[{y}]
 q1, q3 = x.quantile(0.25), x.quantile(0.75)
