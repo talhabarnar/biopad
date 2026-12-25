@@ -554,6 +554,19 @@ export const MATH: Entry[] = [
         `{out} = $t * (0.254829592 + $t * (-0.284496736 + $t * (1.421413741 + $t * (-1.453152027 + $t * 1.061405429)))) * [math]::Exp(-$z * $z)`,
         `Write-Output ("allele frequencies p = {0:N4}, q = {1:N4}; chi-square = {2:N4}, p = {3:G4}" -f $hwP, $hwQ, $chi2, {out})`) },
     { cppNeeds: ["dist"] }),
+  E("n_props", "Planning studies", ["sample size (for|to) compar(e|ing) (two )?proportions {p1} and {p2}( with| and)? power {pw}( at alpha {a})?", "how many (subjects |people |patients )?per group (for|to detect) proportions {p1} (vs\\.?|and|versus) {p2}( with| and)? power {pw}( at alpha {a})?"], "sample size to compare proportions 0.3 and 0.5 with power 0.8",
+    { py: L(`from statistics import NormalDist`, `z = NormalDist().inv_cdf`, `pbar = ({p1} + {p2}) / 2`, `n = (z(1 - {a} / 2) * (2 * pbar * (1 - pbar)) ** 0.5 + z({pw}) * ({p1} * (1 - {p1}) + {p2} * (1 - {p2})) ** 0.5) ** 2 / ({p1} - {p2}) ** 2`,
+        `{out} = math.ceil(n)`, `print("people per group:", {out}, "(two-sided, normal approximation)")`),
+      r: L(`pbar <- ({p1} + {p2}) / 2`, `n <- (qnorm(1 - {a} / 2) * sqrt(2 * pbar * (1 - pbar)) + qnorm({pw}) * sqrt({p1} * (1 - {p1}) + {p2} * (1 - {p2})))^2 / ({p1} - {p2})^2`,
+        `{out} <- ceiling(n)`, `cat("people per group:", {out}, "(two-sided, normal approximation)\\n")`),
+      cpp: L(`{ double pbar = ((double)({p1}) + ({p2})) / 2, n = std::pow(norm_inv(1 - ({a}) / 2.0) * std::sqrt(2 * pbar * (1 - pbar)) + norm_inv({pw}) * std::sqrt(({p1}) * (1 - ({p1})) + ({p2}) * (1 - ({p2}))), 2) / std::pow((double)({p1}) - ({p2}), 2);`,
+        `  {out} = std::ceil(n); std::cout << "people per group: " << {out} << " (two-sided, normal approximation)\\n"; }`) },
+    { defaults: { a: "0.05" }, pyImports: ["import math"], cppNeeds: ["dist"] }),
+  E("n_corr", "Planning studies", ["sample size (for|to detect) a correlation of {r}( with| and)? power {pw}( at alpha {a})?", "how many (subjects |people |samples )?(for|to detect) a correlation of {r}( with| and)? power {pw}( at alpha {a})?"], "sample size to detect a correlation of 0.3 with power 0.8",
+    { py: L(`from statistics import NormalDist`, `z = NormalDist().inv_cdf`, `n = ((z(1 - {a} / 2) + z({pw})) / (0.5 * math.log((1 + {r}) / (1 - {r})))) ** 2 + 3`, `{out} = math.ceil(n)`, `print("people needed:", {out}, "(two-sided, Fisher z)")`),
+      r: L(`n <- ((qnorm(1 - {a} / 2) + qnorm({pw})) / (0.5 * log((1 + {r}) / (1 - {r}))))^2 + 3`, `{out} <- ceiling(n)`, `cat("people needed:", {out}, "(two-sided, Fisher z)\\n")`),
+      cpp: L(`{out} = std::ceil(std::pow((norm_inv(1 - ({a}) / 2.0) + norm_inv({pw})) / (0.5 * std::log((1 + (double)({r})) / (1 - (double)({r})))), 2) + 3);`, `std::cout << "people needed: " << {out} << " (two-sided, Fisher z)\\n";`) },
+    { defaults: { a: "0.05" }, pyImports: ["import math"], cppNeeds: ["dist"] }),
 ];
 
 // A260 factor depends on the molecule named in the sentence
