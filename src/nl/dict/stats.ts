@@ -812,8 +812,20 @@ fit <- MASS::lda(as.formula(paste({g}, "~ .")), data = d)
 print(fit)
 pred <- predict(fit)$class
 cat("correctly classified:", round(100 * mean(pred == d[[{g}]]), 2), "%\n")
-print(table(actual = d[[{g}]], predicted = pred))` },
-    { slots: { g: "col", cols: "cols" }, pyPkgs: ["scikit-learn"], rPkgs: ["MASS"] }),
+print(table(actual = d[[{g}]], predicted = pred))`,
+      cpp: R`{ std::vector<std::string> names = {cols}; std::vector<std::vector<double>> c; for (auto& nm : names) c.push_back({df}.num(nm)); auto gs = {df}.str({g});
+  std::vector<std::vector<double>> X; std::vector<std::string> Y; for (size_t i = 0; i < gs.size(); ++i) { std::vector<double> r; bool ok = !gs[i].empty(); for (auto& v : c) { if (std::isnan(v[i])) ok = false; r.push_back(v[i]); } if (ok) { X.push_back(r); Y.push_back(gs[i]); } }
+  std::vector<std::string> lv = Y; std::sort(lv.begin(), lv.end()); lv.erase(std::unique(lv.begin(), lv.end()), lv.end()); size_t n = X.size(), d = names.size(), K = lv.size();
+  Mat mu(K, std::vector<double>(d, 0)); std::vector<double> cnt(K, 0); std::vector<int> yi(n); for (size_t i = 0; i < n; ++i) { yi[i] = (int)(std::lower_bound(lv.begin(), lv.end(), Y[i]) - lv.begin()); cnt[yi[i]] += 1; for (size_t j = 0; j < d; ++j) mu[yi[i]][j] += X[i][j]; }
+  for (size_t k = 0; k < K; ++k) for (auto& v : mu[k]) v /= cnt[k];
+  Mat S(d, std::vector<double>(d, 0)); for (size_t i = 0; i < n; ++i) for (size_t a = 0; a < d; ++a) for (size_t b = 0; b < d; ++b) S[a][b] += (X[i][a] - mu[yi[i]][a]) * (X[i][b] - mu[yi[i]][b]);
+  for (auto& r : S) for (auto& v : r) v /= (n - K); Mat Si = inverse(S);
+  std::map<std::pair<int, int>, int> conf; size_t right = 0;
+  for (size_t i = 0; i < n; ++i) { int best = 0; double bs = -INFINITY; for (size_t k = 0; k < K; ++k) { double sc = std::log(cnt[k] / n); for (size_t a = 0; a < d; ++a) for (size_t b = 0; b < d; ++b) sc += (X[i][a] - 0.5 * mu[k][a]) * Si[a][b] * mu[k][b]; if (sc > bs) { bs = sc; best = (int)k; } }
+    conf[{yi[i], best}]++; right += best == yi[i]; }
+  std::cout << "correctly classified: " << std::fixed << std::setprecision(2) << 100.0 * right / n << std::defaultfloat << " %\nactual \\ predicted"; for (auto& l : lv) std::cout << "\t" << l; std::cout << "\n";
+  for (size_t a = 0; a < K; ++a) { std::cout << lv[a]; for (size_t b = 0; b < K; ++b) std::cout << "\t" << conf[{(int)a, (int)b}]; std::cout << "\n"; } }` },
+    { cppNeeds: ["mat", "table"], cppHelpers: ["mapinc"], slots: { g: "col", cols: "cols" }, pyPkgs: ["scikit-learn"], rPkgs: ["MASS"] }),
 
   // ============================================================ Survival
   P("km", "Survival", ["(kaplan(-| )meier|survival curve|survival analysis) (of|for) {t} (with|and) (event|status|death|censoring) {e}"], "Kaplan-Meier of time with event status",

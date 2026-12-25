@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.16.0
-- **C++ reshaping**: long and wide format, sums by group, top/bottom rows, duplicate removal, merging with another CSV/TSV file, recoding values, k-means clustering (k-means++ with 25 starts).
+- **C++ reshaping**: long and wide format, sums by group, top/bottom rows, duplicate removal, merging with another CSV/TSV file, recoding values, k-means clustering (k-means++ with 25 starts), linear discriminant analysis.
 - **PowerShell statistics** with its own t, F and chi-square distributions: t-test report, one-way ANOVA, Kruskal-Wallis, goodness of fit, Levene.
 
 ## 0.15.0
