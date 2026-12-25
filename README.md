@@ -16,7 +16,7 @@ BioPad is a lightweight text editor for Windows (Mac and Linux are planned). It 
 - **Windows:** go to [Releases](https://github.com/talhabarnar/biopad/releases) and download `BioPad_x.y.z_x64-setup.exe` (installer, no admin rights needed) or `BioPad-portable.exe` (runs without installing). Windows 10/11 already include the WebView2 runtime BioPad uses.
 - **Try it in the browser:** https://talhabarnar.github.io/biopad/ (the web version can't save to disk in place or run Deep check, but everything else works).
 
-The latest build from `main` is also available on the [Actions](https://github.com/talhabarnar/biopad/actions) page, under *Artifacts*.
+The latest build from `main` is also available on the [Actions](https://github.com/talhabarnar/biopad/actions) page, under *Artifacts*. What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 

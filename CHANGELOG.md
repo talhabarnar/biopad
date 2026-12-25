@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.10.0
+- **Lab calculations**: dilutions (C1V1 = C2V2), molarity, grams needed, buffer pH (Henderson–Hasselbalch), Michaelis–Menten rate, half-life and doubling time, hemocytometer counts, DNA copy number, A260 concentration (DNA, RNA, oligo), Beer–Lambert, rcf ↔ rpm, ligation insert mass, BMI. Python, R, C++ and PowerShell.
+- **Any package function**: `Apply psych::describe to reads and gc` (R installs the package if needed), `Apply scipy.stats.skew to each of reads and gc` (Python).
+- **Gene results**: significance filter, MA plot, offline gene set enrichment from `.gmt` files (hypergeometric test with FDR), limma-voom differential expression (R).
+- **C++** now also does odds ratio / relative risk / NNT, diagnostic accuracy, Cohen's kappa, outliers, Bland–Altman limits, CPM, log2, quantile normalization, row z-scores, count filters, most variable rows, alpha diversity, Bray–Curtis and sample correlations.
+- **PowerShell** now also does frequencies, descriptives, means by group, crosstabs, Cohen's kappa, odds ratio / relative risk, diagnostic accuracy and outliers.
+- **Translate** reads more real code: pandas idioms, dplyr pipelines, base R `aggregate`/`tapply`, C++ `<algorithm>`/`<numeric>` calls, arrays and `printf`, Python/R list built-ins, Biopython and Biostrings.
+
+## 0.9.0
+- Welch and repeated-measures ANOVA, Dunn's test (Holm), Wilcoxon signed-rank, normality by group, outliers, bootstrap intervals, Cohen's kappa, Bland–Altman, odds ratio / relative risk / risk difference / NNT, sensitivity / specificity / predictive values / likelihood ratios, logistic odds ratios, moving averages, cumulative sums, 0–1 rescaling.
+
+## 0.8.0
+- Pairwise alignment (global and local), Hamming and edit distance.
+- SAM files: mapping statistics, mapping quality, insert sizes, mapped / primary / quality filters; PowerShell reads VCF files.
+- Omics tables: CPM, log2, quantile normalization, z-scores, count filters, alpha and beta diversity, sample clustering, t-SNE and UMAP plots.
+
+## 0.7.0
+- Sequence tools: N50, base composition, k-mers, motifs, ORFs, six-frame translation, codon usage, duplicates, read quality, trimming, splitting, renaming; sentences on a typed sequence.
+- VCF, BED and GFF/GTF files as tables: per-chromosome counts, Ti/Tv, variant types, PASS and quality filters, INFO fields, genotypes, regions, interval lengths, merging, attributes, BED export.
+
+## 0.6.0
+- PowerShell output; file, program, system and network sentences; C++ with Microsoft's compiler; Translate (code → plain English, code → code); plots, machine learning, differential expression, reshaping.
