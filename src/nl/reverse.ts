@@ -193,6 +193,21 @@ function bioconductor(c: string, ctx: Ctx): R | null {
   return null;
 }
 
+function psSystem(c: string): R | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^Get-Process\b.*Sort-Object\s+(?:-Property\s+)?(CPU|WorkingSet64?|WS|PM)\b/i.exec(c))) return { sentence: `Show the running processes by ${/cpu/i.test(m[1]) ? "CPU" : "memory"}` };
+  if ((m = /^(?:Stop-Process|kill)\s+(?:-Name\s+)?(["']?)([\w.-]+)\1/i.exec(c)) && !/^\d+$/.test(m[2])) return { sentence: `Stop the process ${m[2]}` };
+  if (/^Get-PSDrive\b|^Get-Volume\b/i.test(c)) return { sentence: "Show the free disk space" };
+  if (/^Get-Service\b.*Running/i.test(c)) return { sentence: "List the running services" };
+  if ((m = /^Restart-Service\s+(?:-Name\s+)?(["']?)([\w.-]+)\1/i.exec(c))) return { sentence: `Restart the service ${m[2]}` };
+  if (/^Get-NetIPAddress\b|^ipconfig\b/i.test(c)) return { sentence: "Show my IP address" };
+  if (/^Get-CimInstance\s+(?:-ClassName\s+)?Win32_OperatingSystem/i.test(c) && /Free|Memory/i.test(c)) return { sentence: "Show the memory usage" };
+  if ((m = /^\$env:(\w+)\s*=\s*(["'])(.*)\2$/i.exec(c))) return { sentence: `Set the environment variable ${m[1]} to ${m[3]}` };
+  if ((m = /^(?:Write-Output\s+)?\$env:(\w+)$/i.exec(c))) return { sentence: `Show the environment variable ${m[1]}` };
+  if ((m = /^winget\s+install\s+(?:--id\s+|-e\s+--id\s+)?([\w.-]+)/i.exec(c))) return { sentence: `Install ${m[1]} with winget` };
+  if ((m = /^(?:pip|python -m pip)\s+install\s+([\w.-]+)$/i.exec(c))) return { sentence: `Install the python package ${m[1]}` };
+  return null;
+}
 function psListIdiom(c: string, ctx: Ctx): R | null {
   const body = c.replace(/^(?:Write-Output|Write-Host)\s+/i, "").replace(/^\$\w+\s*=\s*/, "").trim();
   let m = /^\(\s*\$(\w+)\s*\|\s*Measure-Object\s+-(Sum|Average|Maximum|Minimum)\s*\)\.(Sum|Average|Maximum|Minimum)$/i.exec(body);
@@ -426,7 +441,7 @@ function stmt(st: Stmt, ctx: Ctx): R {
     c = c.replace(/^(\w+)\s*<-\s*/, "$1 = ");
   }
   if (L === "powershell") {
-    { const r = psListIdiom(c, ctx); if (r) return r; }
+    { const r = psListIdiom(c, ctx) ?? psSystem(c); if (r) return r; }
     if (/^(\$ErrorActionPreference|\$ProgressPreference|Set-StrictMode|param\s*\(|#Requires)/i.test(c)) return { skip: true, note: "PowerShell setting." };
     m = /Where-Object\s*\{\s*(?:\[double\]|\[int\])?\s*\$_\.(\w+)\s+-(gt|lt|ge|le|eq|ne|like|match)\s+(.+?)\s*\}/i.exec(c);
     if (m) { const op = ({ gt: ">", lt: "<", ge: ">=", le: "<=", eq: "is", ne: "is not", like: "contains", match: "contains" } as Record<string, string>)[m[2].toLowerCase()]; return { sentence: `Keep rows where ${m[1]} ${op} ${(strArg(m[3]) ?? m[3]).replace(/\*/g, "")}` }; }
