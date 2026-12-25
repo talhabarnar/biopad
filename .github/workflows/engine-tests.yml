@@ -23,7 +23,12 @@ jobs:
       - run: python -m pip install --quiet numpy pandas scipy statsmodels sympy matplotlib scikit-learn lifelines pyreadstat psutil openpyxl seaborn pydeseq2 umap-learn
       - uses: r-lib/actions/setup-r@v2
         with: { r-version: release }
-      - run: Rscript -e "install.packages(c('haven', 'Ryacas', 'jsonlite', 'ggplot2', 'tidyr', 'pheatmap', 'glmnet', 'pROC', 'randomForest', 'readxl', 'Rtsne', 'umap', 'BiocManager'), repos = 'https://cloud.r-project.org'); BiocManager::install(c('DESeq2', 'limma', 'edgeR'), ask = FALSE, update = FALSE)"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.R_LIBS_USER }}
+          key: rlib-${{ runner.os }}-${{ hashFiles('.github/workflows/engine-tests.yml') }}
+          restore-keys: rlib-${{ runner.os }}-
+      - run: Rscript -e "pk <- c('haven', 'Ryacas', 'jsonlite', 'ggplot2', 'tidyr', 'pheatmap', 'glmnet', 'pROC', 'randomForest', 'readxl', 'Rtsne', 'umap', 'psych', 'BiocManager'); miss <- setdiff(pk, rownames(installed.packages())); if (length(miss)) install.packages(miss, repos = 'https://cloud.r-project.org'); bio <- c('DESeq2', 'limma', 'edgeR'); miss <- setdiff(bio, rownames(installed.packages())); if (length(miss)) BiocManager::install(miss, ask = FALSE, update = FALSE)"
       - uses: ilammy/msvc-dev-cmd@v1
       - run: npx tsc --ignoreConfig src/nl/engine.ts src/nl/reverse.ts --outDir build/eng --module commonjs --target es2020 --skipLibCheck
       - name: Python
