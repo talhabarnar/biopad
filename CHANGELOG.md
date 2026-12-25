@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.13.0
+- **Annotation**: overlap variants, intervals, peaks or reads with the genes of a GFF/GTF file.
+- Position frequency matrix with consensus and sequence logo; trend test (Kendall tau, Sen's slope).
 - **Proteins**: molecular weight, isoelectric point, GRAVY and amino acid composition.
 - **Restriction digests** of loaded sequences with 20 common enzymes.
 

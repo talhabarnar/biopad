@@ -351,4 +351,28 @@ res <- do.call(rbind, lapply(seq_len(nrow({df})), function(i) {
 print(head(res, 20), row.names = FALSE)
 cat(sum(res$p_hwe < 0.05), "of", nrow(res), "variants deviate from Hardy-Weinberg at p < 0.05 (chi-square, 1 df)\n")` },
     { pyImports: ["import pandas as pd"], pyPkgs: ["pandas", "scipy"] }),
+  G("annotate", ["annotate (the )?(variants|intervals|peaks|reads|rows) with (the )?(genes|features) (from|in) {gff}", "(which|what) genes? (do|are) (the )?(variants|intervals|peaks) (fall )?in(side)? (from|using) {gff}", "overlap (the )?(variants|intervals|peaks) with {gff}"], "Annotate the variants with the genes from \"genes.gff3\"",
+    { py: R`genes = read_gff({gff})
+genes = genes[genes["type"].isin(["gene"])] if (genes["type"] == "gene").any() else genes
+name = None
+for key in ("Name", "gene_name", "gene_id", "ID"):          # the first of these the file has
+    found = genes["attributes"].str.extract(r'(?:^|;)\s*' + key + r'[= ]"?([^";]+)', expand=False)
+    name = found if name is None else name.fillna(found)
+genes = genes.assign(name=name.fillna(genes["start"].astype(str)))
+start, end = row_span({df})
+chrom = {df}[chrom_column({df})].astype(str).values
+hits = []
+for c, s, e in zip(chrom, start.values, end.values):
+    g = genes[(genes["seqid"].astype(str) == c) & (genes["start"] - 1 < e) & (genes["end"] > s)]
+    hits.append(",".join(g["name"].astype(str)) if len(g) else "")
+{df} = {df}.assign(gene=hits)
+print((({df}["gene"] != "")).sum(), "of", len({df}), "rows overlap a gene")
+print({df}[{df}["gene"] != ""]["gene"].str.split(",").explode().value_counts().head(15).to_string())`,
+      r: R`genes <- read_gff({gff}); if (any(genes$type == "gene")) genes <- genes[genes$type == "gene", ]
+genes$name <- NA_character_
+for (key in c("Name", "gene_name", "gene_id", "ID")) { m <- regmatches(genes$attributes, regexec(paste0('(^|;)\\s*', key, '[= ]"?([^";]+)'), genes$attributes)); v <- vapply(m, function(x) if (length(x)) x[3] else NA_character_, ""); genes$name <- ifelse(is.na(genes$name), v, genes$name) }
+sp <- row_span({df}); chrom <- as.character({df}[[chrom_column({df})]])
+{df}$gene <- vapply(seq_along(chrom), function(i) { g <- genes[as.character(genes$seqid) == chrom[i] & genes$start - 1 < sp$end[i] & genes$end > sp$start[i], ]; paste(g$name, collapse = ",") }, "")
+cat(sum({df}$gene != ""), "of", nrow({df}), "rows overlap a gene\n"); print(head(sort(table(unlist(strsplit({df}$gene[{df}$gene != ""], ","))), decreasing = TRUE), 15))` },
+    { slots: { gff: "path" }, pyHelpers: ["gcols", "read_gff"], rHelpers: ["gcols", "read_gff"], pyImports: ["import pandas as pd", "import gzip"] }),
 ];
