@@ -250,6 +250,10 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Sequence length distribution | `(read\|sequence) length (distribution\|histogram)`<br>`(histogram\|distribution) of (the )?(read\|sequence) lengths` | Py · R |
 | GC content distribution | `gc (content )?(distribution\|histogram)`<br>`(histogram\|distribution) of (the )?gc( content)?` | Py · R |
 | Build a tree of the sequences | `(build \|draw \|make )?(a )?(tree\|phylogeny\|dendrogram) of the sequences`<br>`cluster the sequences( by k-?mers)?`<br>`k-?mer distances between (the )?sequences` | Py · R |
+| Digest the sequences with EcoRI and BamHI | `(digest\|cut) (the \|each )?sequences? with …`<br>`restriction (digest\|map\|sites) (of the sequences )?(with\|for) …` | Py · R · C++ · PS |
+| Protein statistics of each sequence | `(protein (statistics\|properties\|parameters)\|molecular weight and (isoelectric point\|pi)) (of\|for) (each\|every\|the) (protein\|sequence)s?`<br>`isoelectric points? (of\|for) (each\|every\|the) (protein\|sequence)s?` | Py · R · C++ |
+| Amino acid composition of the proteins | `amino acid (composition\|counts\|frequencies)( of (the\|each) (proteins?\|sequences?))?` | Py · R |
+| Position frequency matrix of the sequences | `(position frequency matrix\|pfm\|position weight matrix\|pwm\|consensus( sequence)?\|sequence logo\|motif profile) (of\|for) the sequences` | Py · R · C++ |
 
 ## A single sequence
 
@@ -274,29 +278,31 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Count the variants per chromosome | `count (the )?(variants\|features\|intervals\|reads\|alignments\|rows) (per\|by\|on each\|for each) (chromosome\|contig\|seqid\|chrom\|reference)`<br>`(variants\|features\|intervals\|reads) per (chromosome\|contig\|reference)` | Py · R · PS |
-| Count the features per strand | `count (the )?(features\|intervals\|genes\|rows) (per\|by\|on each) strand` | Py · R · PS |
-| Transition/transversion ratio | `(ti/tv\|titv\|transition/transversion\|transition-transversion\|transition to transversion)( ratio)?` | Py · R · PS |
-| Count the variant types | `(count )?(the )?variant types`<br>`count (the )?snps? and indels?`<br>`how many snps? and indels?` | Py · R · PS |
-| Keep only the PASS variants | `keep (only )?(the )?(pass\|passing\|passed) variants`<br>`keep (only )?(the )?variants that pass(ed)?( the\| all)?( filters?)?`<br>`remove (the )?filtered variants` | Py · R · PS |
-| Keep the variants with a quality of at least 30 | `keep (the )?variants with (a )?(qual\|quality)( score)? (of )?(at least\|above\|over\|greater than\|>=?) …`<br>`(remove\|drop) (the )?variants with (a )?(qual\|quality) (below\|under\|less than) …` | Py · R · PS |
+| Count the variants per chromosome | `count (the )?(variants\|features\|intervals\|reads\|alignments\|rows) (per\|by\|on each\|for each) (chromosome\|contig\|seqid\|chrom\|reference)`<br>`(variants\|features\|intervals\|reads) per (chromosome\|contig\|reference)` | Py · R · C++ · PS |
+| Count the features per strand | `count (the )?(features\|intervals\|genes\|rows) (per\|by\|on each) strand` | Py · R · C++ · PS |
+| Transition/transversion ratio | `(ti/tv\|titv\|transition/transversion\|transition-transversion\|transition to transversion)( ratio)?` | Py · R · C++ · PS |
+| Count the variant types | `(count )?(the )?variant types`<br>`count (the )?snps? and indels?`<br>`how many snps? and indels?` | Py · R · C++ · PS |
+| Keep only the PASS variants | `keep (only )?(the )?(pass\|passing\|passed) variants`<br>`keep (only )?(the )?variants that pass(ed)?( the\| all)?( filters?)?`<br>`remove (the )?filtered variants` | Py · R · C++ · PS |
+| Keep the variants with a quality of at least 30 | `keep (the )?variants with (a )?(qual\|quality)( score)? (of )?(at least\|above\|over\|greater than\|>=?) …`<br>`(remove\|drop) (the )?variants with (a )?(qual\|quality) (below\|under\|less than) …` | Py · R · C++ · PS |
 | Extract DP from the INFO column | `extract … from (the )?info( column\| field)?`<br>`(get\|add) (the )?… (value\|field) from (the )?info( column\| field)?` | Py · R · PS |
 | Count the genotypes per sample | `count (the )?genotypes( per sample)?`<br>`genotype counts( per sample)?`<br>`(het\|heterozygous) and (hom\|homozygous) (counts\|calls)( per sample)?` | Py · R · PS |
-| Keep the variants on chr1 between 10000 and 50000 | `(keep )?(the )?(variants\|features\|intervals\|reads\|alignments\|rows) on … between … and …`<br>`(keep )?(the )?(variants\|features\|intervals\|reads\|alignments\|rows) in (the region )?…:…-…` | Py · R · PS |
-| Total length of the intervals | `(total \|the )?length of (the \|all )?(intervals\|features\|regions\|genes)`<br>`(interval\|feature\|region) lengths`<br>`how many bases (do the\|are in the) (intervals\|regions\|features)( cover)?` | Py · R · PS |
+| Keep the variants on chr1 between 10000 and 50000 | `(keep )?(the )?(variants\|features\|intervals\|reads\|alignments\|rows) on … between … and …`<br>`(keep )?(the )?(variants\|features\|intervals\|reads\|alignments\|rows) in (the region )?…:…-…` | Py · R · C++ · PS |
+| Total length of the intervals | `(total \|the )?length of (the \|all )?(intervals\|features\|regions\|genes)`<br>`(interval\|feature\|region) lengths`<br>`how many bases (do the\|are in the) (intervals\|regions\|features)( cover)?` | Py · R · C++ · PS |
 | Merge the overlapping intervals | `merge (the )?overlapping (intervals\|features\|regions)`<br>`merge (the )?(intervals\|regions)` | Py · R · PS |
-| Count the features by type | `count (the )?features (by\|per) type`<br>`(feature\|annotation) types`<br>`how many (genes\|exons\|features) of each type` | Py · R · PS |
-| Keep only the gene features | `keep (only )?(the )?… features`<br>`keep (only )?(the )?features of type …` | Py · R · PS |
+| Count the features by type | `count (the )?features (by\|per) type`<br>`(feature\|annotation) types`<br>`how many (genes\|exons\|features) of each type` | Py · R · C++ · PS |
+| Keep only the gene features | `keep (only )?(the )?… features`<br>`keep (only )?(the )?features of type …` | Py · R · C++ · PS |
 | Extract gene_id from the attributes | `extract … from (the )?attributes( column)?`<br>`(get\|add) (the )?… (attribute\|from the attributes)` | Py · R · PS |
 | Save the features as a BED file "genes.bed" | `(save\|write\|export) (the )?(variants\|features\|intervals\|regions\|reads\|alignments\|rows) (as\|to) (a )?bed( file)? …` | Py · R · PS |
-| Mapping statistics | `(mapping\|alignment) (statistics\|summary\|stats)`<br>`flag (summary\|statistics\|stats)`<br>`flagstat`<br>`how many reads (are\|were) mapped` | Py · R · PS |
-| Keep only the mapped reads | `keep (only )?(the )?mapped reads`<br>`remove (the )?unmapped reads` | Py · R · PS |
-| Keep only the primary alignments | `keep (only )?(the )?primary (alignments\|reads)`<br>`remove (the )?(secondary\|supplementary)( and (secondary\|supplementary))? alignments` | Py · R · PS |
-| Keep the reads with a mapping quality of at least 30 | `keep (the )?(reads\|alignments) with (a )?mapping quality (of )?(at least\|above\|over\|>=?) …`<br>`(remove\|drop) (the )?(reads\|alignments) with (a )?mapping quality (below\|under\|less than) …` | Py · R · PS |
+| Mapping statistics | `(mapping\|alignment) (statistics\|summary\|stats)`<br>`flag (summary\|statistics\|stats)`<br>`flagstat`<br>`how many reads (are\|were) mapped` | Py · R · C++ · PS |
+| Keep only the mapped reads | `keep (only )?(the )?mapped reads`<br>`remove (the )?unmapped reads` | Py · R · C++ · PS |
+| Keep only the primary alignments | `keep (only )?(the )?primary (alignments\|reads)`<br>`remove (the )?(secondary\|supplementary)( and (secondary\|supplementary))? alignments` | Py · R · C++ · PS |
+| Keep the reads with a mapping quality of at least 30 | `keep (the )?(reads\|alignments) with (a )?mapping quality (of )?(at least\|above\|over\|>=?) …`<br>`(remove\|drop) (the )?(reads\|alignments) with (a )?mapping quality (below\|under\|less than) …` | Py · R · C++ · PS |
 | Mapping quality distribution | `mapping quality (distribution\|histogram\|summary)`<br>`(distribution\|histogram\|summary) of (the )?mapping qualit(y\|ies)` | Py · R · PS |
 | Insert size statistics | `insert size (statistics\|distribution\|summary)`<br>`(fragment\|insert) sizes?` | Py · R · PS |
 | Coverage per chromosome | `(read )?(coverage\|depth)( per (chromosome\|reference))?`<br>`(coverage\|depth) (along\|across\|on) …`<br>`how (well\|deeply) (is\|are) (the )?(genome\|reference) covered` | Py · R |
 | Hardy-Weinberg test for each variant | `hardy(-\| )weinberg( equilibrium)?( test)?( for each variant\| of (the )?(variants\|genotypes))?`<br>`(allele\|alt allele) frequenc(y\|ies)( of each variant\| per variant)?` | Py · R |
+| Annotate the variants with the genes from "genes.gff3" | `annotate (the )?(variants\|intervals\|peaks\|reads\|rows) with (the )?(genes\|features) (from\|in) …`<br>`(which\|what) genes? (do\|are) (the )?(variants\|intervals\|peaks) (fall )?in(side)? (from\|using) …`<br>`overlap (the )?(variants\|intervals\|peaks) with …` | Py · R |
+| Nearest gene to each peak from "genes.gff3" | `(nearest\|closest) genes? (to\|for) (each\|every\|the) (peaks?\|intervals?\|variants?\|rows?) (from\|in\|using) …`<br>`distance (of\|from) (each\|every\|the) (peaks?\|intervals?\|variants?) to the (nearest\|closest) (gene\|tss) (from\|in\|using) …` | Py · R |
 
 ## Omics & ecology tables
 
@@ -317,6 +323,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Stacked bar chart of the relative abundance of the top 8 | `(stacked )?bar (chart\|plot) of (the )?relative abundances?( of the top …)?`<br>`relative abundance (bar )?(chart\|plot)( of the top …)?`<br>`composition (bar )?(chart\|plot)( of the top …)?` | Py · R |
 | PCoA plot of the samples colored by condition from "design.csv" | `pcoa( plot)?( of the samples)?( colou?red by … from …)?`<br>`principal coordinates( analysis\| plot)?( of the samples)?( colou?red by … from …)?` | Py · R |
 | PERMANOVA of the samples by condition from "design.csv" | `permanova (of the samples )?by … (from\|in) …( with … permutations)?`<br>`(adonis\|permutational anova) (of the samples )?by … (from\|in) …` | Py · R |
+| Heatmap of the 30 most variable genes | `(clustered )?heatmap of the … most variable (genes\|rows\|features\|taxa)`<br>`heatmap of the top … (genes\|rows\|features)( by variance)?` | Py · R |
 
 ## Genes & multiple testing
 
@@ -386,6 +393,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Test the normality of a by group | `(test\|check) (the )?normality of … (by\|in each\|for each\|within each) …`<br>`shapiro(-\| )wilk test of … by …` | Py · R |
 | Bootstrap confidence interval for the median of a | `bootstrap (95% )?confidence interval (for\|of) the … of …`<br>`bootstrap (the )?… of …` | Py · R |
 | Cramér's V of tissue and batch | `cram(e\|é)r('s)? v (of\|for\|between) … and …`<br>`(strength of )?association between … and …` | Py · R · C++ |
+| Trend test of yield over age | `(mann(-\| )kendall )?trend test (of\|for) … (over\|by\|against\|across) …`<br>`is there a trend in … (over\|by\|across) …`<br>`sen('s)? slope (of\|for) … (over\|by\|against) …` | Py · R |
 
 ## Preparing data
 

@@ -42,7 +42,7 @@ The latest build from `main` is also available on the [Actions](https://github.c
 - Click **✎ English → Code** (or open/save a `.steps` file). Write one instruction per line; `#` lines are comments.
 - The code appears in the side panel as you type, one commented block per sentence. Clicking a sentence highlights its code; clicking code jumps back to the sentence.
 - **Pick the language** in the panel (Python, R, C++ or PowerShell), or write it in the text: `Do it in R`, `Do it in C++`, `Do it in PowerShell`, `Do it in Python`. A sentence can also end with `… in R`.
-- **📖 Dictionary** lists every sentence it understands (about 535, grouped and searchable); click one to add it to your text. The same list is in [DICTIONARY.md](DICTIONARY.md).
+- **📖 Dictionary** lists every sentence it understands (about 545, grouped and searchable); click one to add it to your text. The same list is in [DICTIONARY.md](DICTIONARY.md).
 - The dictionary is data: each entry is a sentence pattern with slots (numbers, formulas, lists, matrices, names) and the code for each language, in `src/nl/dict/`. New sentences are added there without touching the parser.
 - It is a fixed grammar, not AI: no thinking, no internet, and the same sentences always give the same code. A sentence it doesn't understand is underlined with suggested phrasings and becomes a `TODO` comment instead of a guess.
 
