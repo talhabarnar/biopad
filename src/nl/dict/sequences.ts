@@ -574,6 +574,50 @@ $d = 0; for ($i = 0; $i -lt $a.Length; $i++) { if ($a[$i] -cne $b[$i]) { $d++ } 
 SEQUENCES.push(
   ONE("transcribe", ["transcribe {s}", "(rna|mrna) (of|from) {s}"], "Transcribe ATGCGTTA",
     { py: R`print({s}.replace("T", "U"))`, r: R`cat(gsub("T", "U", {s}), "\n")`, cpp: R`{ std::string s = {s}; std::replace(s.begin(), s.end(), 'T', 'U'); std::cout << s << "\n"; }`, ps: R`Write-Output (({s}).Replace('T', 'U'))` }),
+  ONE("primer_check", ["check (the )?primer {s}", "primer (check|stats|statistics|properties) (of|for) {s}"], "Check the primer AGCTTAGCTAGGCTAGCAGT",
+    { py: R`p = {s}
+gc = p.count("G") + p.count("C")
+tm = 2 * (len(p) - gc) + 4 * gc if len(p) < 14 else 64.9 + 41 * (gc - 16.4) / len(p)
+comp = str.maketrans("ACGT", "TGCA")
+rc = p.translate(comp)[::-1]
+def longest_match(a, b):
+    best = 0
+    for shift in range(-len(a) + 1, len(b)):
+        run = 0
+        for i in range(len(a)):
+            j = i + shift
+            if 0 <= j < len(b) and a[i] == b[j]:
+                run += 1; best = max(best, run)
+            else:
+                run = 0
+    return best
+runs = max(len(m.group(0)) for m in __import__("re").finditer(r"(.)\1*", p))
+checks = [("length", len(p), 18 <= len(p) <= 25, "18-25"), ("GC %", round(100 * gc / len(p), 1), 40 <= 100 * gc / len(p) <= 60, "40-60"),
+          ("Tm (C)", round(tm, 1), 52 <= tm <= 65, "52-65"), ("GC clamp (G/C in last 5)", sum(c in "GC" for c in p[-5:]), 1 <= sum(c in "GC" for c in p[-5:]) <= 3, "1-3"),
+          ("longest single-base run", runs, runs <= 4, "4 or less"), ("self-complementary stretch", longest_match(p, rc), longest_match(p, rc) <= 4, "4 or less")]
+for name, value, ok, rule in checks:
+    print(f"{name:<28}{str(value):>8}   {'ok' if ok else 'check'} ({rule})")`,
+      r: R`p <- {s}; b <- strsplit(p, "")[[1]]; n <- length(b); gc <- sum(b %in% c("G", "C"))
+tm <- if (n < 14) 2 * (n - gc) + 4 * gc else 64.9 + 41 * (gc - 16.4) / n
+rc <- rev(chartr("ACGT", "TGCA", b)); longest <- 0
+for (shift in (-n + 1):(n - 1)) { run <- 0; for (i in seq_len(n)) { j <- i + shift; if (j >= 1 && j <= n && b[i] == rc[j]) { run <- run + 1; longest <- max(longest, run) } else run <- 0 } }
+runs <- max(rle(b)$lengths); clamp <- sum(tail(b, 5) %in% c("G", "C"))
+chk <- data.frame(check = c("length", "GC %", "Tm (C)", "GC clamp (G/C in last 5)", "longest single-base run", "self-complementary stretch"),
+                  value = c(n, round(100 * gc / n, 1), round(tm, 1), clamp, runs, longest),
+                  ok = c(n >= 18 & n <= 25, 100 * gc / n >= 40 & 100 * gc / n <= 60, tm >= 52 & tm <= 65, clamp >= 1 & clamp <= 3, runs <= 4, longest <= 4),
+                  rule = c("18-25", "40-60", "52-65", "1-3", "4 or less", "4 or less"))
+for (i in seq_len(nrow(chk))) cat(sprintf("%-28s%8s   %s (%s)\n", chk$check[i], format(chk$value[i]), if (chk$ok[i]) "ok" else "check", chk$rule[i]))`,
+      cpp: R`{ std::string p = {s}; int n = p.size(), gc = 0; for (char c : p) gc += c == 'G' || c == 'C';
+  double tm = n < 14 ? 2.0 * (n - gc) + 4.0 * gc : 64.9 + 41.0 * (gc - 16.4) / n;
+  std::string rc = reverse_complement(p); int longest = 0;
+  for (int shift = -n + 1; shift < n; ++shift) { int run = 0; for (int i = 0; i < n; ++i) { int j = i + shift; if (j >= 0 && j < n && p[i] == rc[j]) { longest = std::max(longest, ++run); } else run = 0; } }
+  int runs = 1, cur = 1; for (int i = 1; i < n; ++i) { cur = p[i] == p[i - 1] ? cur + 1 : 1; runs = std::max(runs, cur); }
+  int clamp = 0; for (int i = std::max(0, n - 5); i < n; ++i) clamp += p[i] == 'G' || p[i] == 'C';
+  auto row = [](const std::string& name, double v, bool ok, const std::string& rule) { std::cout << std::left << std::setw(28) << name << std::right << std::setw(8) << v << "   " << (ok ? "ok" : "check") << " (" << rule << ")\n"; };
+  double pct = 100.0 * gc / n;
+  row("length", n, n >= 18 && n <= 25, "18-25"); row("GC %", std::round(pct * 10) / 10, pct >= 40 && pct <= 60, "40-60"); row("Tm (C)", std::round(tm * 10) / 10, tm >= 52 && tm <= 65, "52-65");
+  row("GC clamp (G/C in last 5)", clamp, clamp >= 1 && clamp <= 3, "1-3"); row("longest single-base run", runs, runs <= 4, "4 or less"); row("self-complementary stretch", longest, longest <= 4, "4 or less"); }` },
+    { cppNeeds: ["revcomp"] }),
   ONE("one_comp", ["complement of {s}"], "Complement of ATGCGTTA",
     { py: R`print({s}.translate(str.maketrans("ACGTUN", "TGCAAN")))`, r: R`cat(chartr("ACGTUN", "TGCAAN", {s}), "\n")`,
       cpp: R`{ std::string s = {s}; for (auto& c : s) c = c == 'A' ? 'T' : c == 'T' || c == 'U' ? 'A' : c == 'C' ? 'G' : c == 'G' ? 'C' : c; std::cout << s << "\n"; }`,
