@@ -35,9 +35,9 @@ function Write-Fasta($records, $path) {
 }`,
   gc: `function Get-GC([string]$s) { if (-not $s) { return 0 }; $n = ($s.ToUpper().ToCharArray() | Where-Object { $_ -eq 'G' -or $_ -eq 'C' }).Count; return $n / $s.Length }`,
   revcomp: `function Get-ReverseComplement([string]$s) {
-    $map = @{ 'A' = 'T'; 'T' = 'A'; 'G' = 'C'; 'C' = 'G'; 'U' = 'A'; 'N' = 'N'; 'a' = 't'; 't' = 'a'; 'g' = 'c'; 'c' = 'g'; 'u' = 'a'; 'n' = 'n' }
+    $from = 'ACGTUNacgtun'; $to = 'TGCAANtgcaan'   # IndexOf is case-sensitive, unlike a hashtable
     $chars = $s.ToCharArray(); [array]::Reverse($chars)
-    return -join ($chars | ForEach-Object { $k = [string]$_; if ($map.ContainsKey($k)) { $map[$k] } else { $k } })
+    return -join ($chars | ForEach-Object { $i = $from.IndexOf($_); if ($i -ge 0) { $to[$i] } else { $_ } })
 }`,
   fact: `function Get-Factorial($n) { $r = 1.0; for ($i = 2; $i -le $n; $i++) { $r *= $i }; return $r }`,
   gcd: `function Get-Gcd($a, $b) { $a = [math]::Abs([long]$a); $b = [math]::Abs([long]$b); while ($b -ne 0) { $t = $b; $b = $a % $b; $a = $t }; return $a }

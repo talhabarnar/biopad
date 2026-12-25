@@ -44,7 +44,8 @@ function runOne(lang, file) {
     if (lang === "python") return { ok: true, out: cp.execFileSync(win ? "python" : "python3", ["-P", file], opt) };
     if (lang === "r") return { ok: true, out: cp.execFileSync("Rscript", [file], opt) };
     if (lang === "ps") {
-      const out = cp.execFileSync(win ? (process.env.PS_EXE || "pwsh") : "pwsh", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file], opt);
+      const env = { ...opt.env }; if (process.env.PS_EXE === "powershell") delete env.PSModulePath;   // PowerShell 7's module path confuses 5.1
+      const out = cp.execFileSync(win ? (process.env.PS_EXE || "pwsh") : "pwsh", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file], { ...opt, env });
       return { ok: true, out };
     }
     const exe = file.replace(/\.cpp$/, win ? ".exe" : "");

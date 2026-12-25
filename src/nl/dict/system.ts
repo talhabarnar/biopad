@@ -148,7 +148,9 @@ writeLines(gsub({a}, {b}, lines, fixed = TRUE), {f}); cat("done\n")` }, { slots:
     print(f.name, "->", f.with_suffix({ext}).name)` }, { slots: { glob: "path", ext: "text", d: "path" }, defaults: { d: "." }, pyImports: PY_OS }),
   S("fs_hash", "Files & folders", ["(md5|sha256|sha1|sha512) (hash|checksum|sum) of {f}", "(hash|checksum) of {f}"], "sha256 checksum of \"reads.fastq.gz\"",
     {}, { slots: { f: "path" }, pyImports: [...PY_OS, "import hashlib"], fn: {
-      ps: (s, env) => `Get-FileHash -Path {f} -Algorithm ${algo(s)} | Format-List Algorithm, Hash, Path | Out-String | Write-Output`,
+      ps: (s) => `$hasher = [System.Security.Cryptography.${algo(s)}]::Create(); $stream = [System.IO.File]::OpenRead((Resolve-Path {f}))
+$hash = -join ($hasher.ComputeHash($stream) | ForEach-Object { $_.ToString('x2') }); $stream.Close()
+Write-Output "${algo(s)} $hash {f:txt}"`,
       python: (s) => R`h = hashlib.${algo(s).toLowerCase()}()
 with open(${P("{f}")}, "rb") as fh:
     for block in iter(lambda: fh.read(16 * 1024 * 1024), b""):
@@ -156,7 +158,8 @@ with open(${P("{f}")}, "rb") as fh:
 print("${algo(s)}", h.hexdigest(), {f})`,
     } }),
   S("fs_same", "Files & folders", ["(are|is) {a} and {b} (the same|identical)", "compare (the files )?{a} (and|with) {b}"], "compare \"a.bam\" and \"b.bam\"",
-    { ps: R`$h1 = (Get-FileHash {a} -Algorithm SHA256).Hash; $h2 = (Get-FileHash {b} -Algorithm SHA256).Hash
+    { ps: R`function Get-Sha256($p) { $h = [System.Security.Cryptography.SHA256]::Create(); $s = [System.IO.File]::OpenRead((Resolve-Path $p)); try { -join ($h.ComputeHash($s) | ForEach-Object { $_.ToString('x2') }) } finally { $s.Close() } }
+$h1 = Get-Sha256 {a}; $h2 = Get-Sha256 {b}
 if ($h1 -eq $h2) { Write-Output 'The files are identical' } else { Write-Output 'The files differ' }`, py: R`print("The files are identical" if filecmp.cmp(${P("{a}")}, ${P("{b}")}, shallow=False) else "The files differ")`,
       r: R`cat(if (identical(tools::md5sum({a})[[1]], tools::md5sum({b})[[1]])) "The files are identical" else "The files differ", "\n")` }, { slots: { a: "path", b: "path" }, pyImports: [...PY_OS, "import filecmp"] }),
   S("fs_lines", "Files & folders", ["(how many lines (are )?in|line count of|count (the )?lines (in|of)) {f}"], "how many lines in \"reads.fastq\"",
@@ -208,18 +211,18 @@ print("Downloaded", target, round(target.stat().st_size / 1024 ** 2, 2), "MB")`,
 
   // ============================================================ Running programs
   S("run_cmd", "Running programs", ["run (the command )?{cmd}", "execute {cmd}"], "run \"fastqc --version\"",
-    { ps: R`& cmd /c {cmd}
+    { ps: R`& $env:ComSpec /c {cmd}
 Write-Output "exit code: $LASTEXITCODE"`, py: R`res = subprocess.run({cmd}, shell=True, text=True, capture_output=True)
 print(res.stdout, end="")
 print(res.stderr, end="")
 print("exit code:", res.returncode)`, r: R`out <- system({cmd}, intern = TRUE); writeLines(out)` }, { slots: { cmd: "text" }, pyImports: ["import subprocess"] }),
   S("run_save", "Running programs", ["run {cmd} and save (the )?(output|result) (to|in|as) {f}"], "run \"samtools flagstat a.bam\" and save the output to \"flagstat.txt\"",
-    { ps: R`& cmd /c {cmd} *> {f}
+    { ps: R`& $env:ComSpec /c {cmd} *> {f}
 Write-Output "exit code $LASTEXITCODE; output saved to {f:txt}"`, py: R`with open(${P("{f}")}, "w", encoding="utf-8") as fh:
     res = subprocess.run({cmd}, shell=True, text=True, stdout=fh, stderr=subprocess.STDOUT)
 print("exit code", res.returncode, "; output saved to", {f})` }, { slots: { cmd: "text", f: "path" }, pyImports: [...PY_OS, "import subprocess"] }),
   S("run_time", "Running programs", ["(time|measure) how long {cmd} takes", "how long does {cmd} take"], "time how long \"python align.py\" takes",
-    { ps: R`$t = Measure-Command { & cmd /c {cmd} | Out-Default }
+    { ps: R`$t = Measure-Command { & $env:ComSpec /c {cmd} | Out-Default }
 Write-Output ("took {0:N2} seconds" -f $t.TotalSeconds)`, py: R`start = time.perf_counter()
 subprocess.run({cmd}, shell=True)
 print("took", round(time.perf_counter() - start, 2), "seconds")`, r: R`print(system.time(system({cmd})))` }, { slots: { cmd: "text" }, pyImports: ["import subprocess", "import time"] }),
@@ -228,12 +231,12 @@ print("took", round(time.perf_counter() - start, 2), "seconds")`, r: R`print(sys
       ps: (s) => (s.k as any).v > 1 ? R`# {} in the command is replaced by each file's full path
 $files = Get-ChildItem -Path {d} -Filter {glob} -File
 if ($PSVersionTable.PSVersion.Major -ge 7) {
-    $files | ForEach-Object -Parallel { $c = $using:cmdTemplate.Replace('{}', '"' + $_.FullName + '"'); & cmd /c $c; "$($_.Name): exit $LASTEXITCODE" } -ThrottleLimit {k}
+    $files | ForEach-Object -Parallel { $c = $using:cmdTemplate.Replace('{}', '"' + $_.FullName + '"'); & $env:ComSpec /c $c; "$($_.Name): exit $LASTEXITCODE" } -ThrottleLimit {k}
 } else {
-    foreach ($f in $files) { & cmd /c ($cmdTemplate.Replace('{}', '"' + $f.FullName + '"')); Write-Output "$($f.Name): exit $LASTEXITCODE" }   # Windows PowerShell 5.1 runs one at a time
+    foreach ($f in $files) { & $env:ComSpec /c ($cmdTemplate.Replace('{}', '"' + $f.FullName + '"')); Write-Output "$($f.Name): exit $LASTEXITCODE" }   # Windows PowerShell 5.1 runs one at a time
 }`.replace("# {} in the command", "$cmdTemplate = {cmd}\n# {} in the command") : R`# {} in the command is replaced by each file's full path
 $cmdTemplate = {cmd}
-foreach ($f in Get-ChildItem -Path {d} -Filter {glob} -File) { & cmd /c ($cmdTemplate.Replace('{}', '"' + $f.FullName + '"')); Write-Output "$($f.Name): exit $LASTEXITCODE" }`,
+foreach ($f in Get-ChildItem -Path {d} -Filter {glob} -File) { & $env:ComSpec /c ($cmdTemplate.Replace('{}', '"' + $f.FullName + '"')); Write-Output "$($f.Name): exit $LASTEXITCODE" }`,
       python: () => R`def run_one(f):
     # {} in the command is replaced by the file's path
     res = subprocess.run({cmd}.replace("{}", '"' + str(f) + '"'), shell=True)
