@@ -316,4 +316,39 @@ for (name in sort(unique(chrom[mapped]))) {
   first <- FALSE
 }` },
     { slots: { c: "var" }, optional: ["c"], pyHelpers: ["gcols"], rHelpers: ["gcols"], pyImports: ["import numpy as np", "import pandas as pd"] }),
+  G("hwe", ["hardy(-| )weinberg( equilibrium)?( test)?( for each variant| of (the )?(variants|genotypes))?", "(allele|alt allele) frequenc(y|ies)( of each variant| per variant)?"], "Hardy-Weinberg test for each variant",
+    { py: R`from scipy import stats
+samples = [c for c in list({df}.columns)[list({df}.columns).index("FORMAT") + 1:] if not pd.api.types.is_numeric_dtype({df}[c]) and {df}[c].astype(str).str.contains(r"[:/|]|^\.$").all()]
+def counts(row):
+    rr = ra = aa = 0
+    for s in samples:
+        gt = str(row[s]).split(":")[0].replace("|", "/")
+        if "." in gt:
+            continue
+        alt = sum(a != "0" for a in gt.split("/"))
+        rr, ra, aa = rr + (alt == 0), ra + (alt == 1), aa + (alt == 2)
+    return rr, ra, aa
+rows = []
+for _, row in {df}.iterrows():
+    rr, ra, aa = counts(row); n = rr + ra + aa
+    if n == 0:
+        continue
+    q = (ra + 2 * aa) / (2 * n); p_ = 1 - q
+    exp = [n * p_ ** 2, 2 * n * p_ * q, n * q ** 2]
+    chi2 = sum((o - e) ** 2 / e for o, e in zip((rr, ra, aa), exp) if e > 0)
+    rows.append((row["CHROM"], row["POS"], rr, ra, aa, round(q, 4), round(chi2, 4), stats.chi2.sf(chi2, 1)))
+res = pd.DataFrame(rows, columns=["CHROM", "POS", "hom_ref", "het", "hom_alt", "alt_freq", "chi2", "p_hwe"])
+print(res.head(20).to_string(index=False))
+print((res["p_hwe"] < 0.05).sum(), "of", len(res), "variants deviate from Hardy-Weinberg at p < 0.05 (chi-square, 1 df)")`,
+      r: R`samples <- names({df})[(which(names({df}) == "FORMAT") + 1):ncol({df})]
+samples <- samples[vapply(samples, function(s) is.character({df}[[s]]) && all(grepl("[:/|]|^\\.$", {df}[[s]])), TRUE)]
+res <- do.call(rbind, lapply(seq_len(nrow({df})), function(i) {
+  gt <- gsub("|", "/", sub(":.*$", "", unlist({df}[i, samples])), fixed = TRUE); gt <- gt[!grepl(".", gt, fixed = TRUE)]
+  alt <- vapply(strsplit(gt, "/", fixed = TRUE), function(a) sum(a != "0"), 0); rr <- sum(alt == 0); ra <- sum(alt == 1); aa <- sum(alt == 2); n <- rr + ra + aa
+  if (n == 0) return(NULL); q <- (ra + 2 * aa) / (2 * n); p <- 1 - q; e <- c(n * p^2, 2 * n * p * q, n * q^2); o <- c(rr, ra, aa)
+  chi2 <- sum(ifelse(e > 0, (o - e)^2 / e, 0))
+  data.frame(CHROM = {df}$CHROM[i], POS = {df}$POS[i], hom_ref = rr, het = ra, hom_alt = aa, alt_freq = round(q, 4), chi2 = round(chi2, 4), p_hwe = pchisq(chi2, 1, lower.tail = FALSE)) }))
+print(head(res, 20), row.names = FALSE)
+cat(sum(res$p_hwe < 0.05), "of", nrow(res), "variants deviate from Hardy-Weinberg at p < 0.05 (chi-square, 1 df)\n")` },
+    { pyImports: ["import pandas as pd"], pyPkgs: ["pandas", "scipy"] }),
 ];

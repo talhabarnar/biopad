@@ -541,6 +541,15 @@ export const MATH: Entry[] = [
     S3(Q("insert needed (ng):"), "{vng} * {ibp} / {vbp} * {ratio}", "{vng} * {ibp} / {vbp} * {ratio}", "(double)({vng}) * ({ibp}) / ({vbp}) * ({ratio})", "{vng} * {ibp} / {vbp} * {ratio}"), { defaults: { ratio: "3" } }),
   E("bmi", G_LAB, ["(bmi|body mass index) (of|for) {kg} kg and {m} m"], "BMI of 70 kg and 1.75 m",
     S3(Q("BMI:"), "{kg} / {m} ** 2", "{kg} / {m}^2", "(double)({kg}) / std::pow((double)({m}), 2)", "{kg} / [math]::Pow({m}, 2)")),
+  E("hwe_counts", G_LAB, ["hardy(-| )weinberg (test )?(with|for) {aa} (AA|homozygous|hom ref)(,)? {ab} (Aa|heterozygous|het) and {bb} (aa|homozygous alt|hom alt)"], "Hardy-Weinberg test with 360 AA, 480 Aa and 160 aa",
+    { py: L(`n = {aa} + {ab} + {bb}`, `q = ({ab} + 2 * {bb}) / (2 * n)`, `p = 1 - q`, `expected = [n * p ** 2, 2 * n * p * q, n * q ** 2]`, `chi2 = sum((o - e) ** 2 / e for o, e in zip([{aa}, {ab}, {bb}], expected))`,
+        `from scipy import stats`, `{out} = stats.chi2.sf(chi2, 1)`, `print(f"allele frequencies p = {p:.4f}, q = {q:.4f}; expected {expected[0]:.1f}, {expected[1]:.1f}, {expected[2]:.1f}")`, `print(f"chi-square = {chi2:.4f}, p = {{out}:.4g}")`),
+      r: L(`n <- {aa} + {ab} + {bb}; q <- ({ab} + 2 * {bb}) / (2 * n); p <- 1 - q`, `e <- c(n * p^2, 2 * n * p * q, n * q^2); chi2 <- sum((c({aa}, {ab}, {bb}) - e)^2 / e)`, `{out} <- pchisq(chi2, 1, lower.tail = FALSE)`,
+        `cat(sprintf("allele frequencies p = %.4f, q = %.4f; expected %.1f, %.1f, %.1f\\nchi-square = %.4f, p = %.4g\\n", p, q, e[1], e[2], e[3], chi2, {out}))`),
+      cpp: L(`{ double n = (double)({aa}) + ({ab}) + ({bb}), q = ((double)({ab}) + 2.0 * ({bb})) / (2 * n), p = 1 - q; double e[3] = {n * p * p, 2 * n * p * q, n * q * q}, o[3] = {(double)({aa}), (double)({ab}), (double)({bb})};`,
+        `  double chi2 = 0; for (int i = 0; i < 3; ++i) chi2 += (o[i] - e[i]) * (o[i] - e[i]) / e[i]; {out} = chisq_p_upper(chi2, 1);`,
+        `  std::cout << "allele frequencies p = " << p << ", q = " << q << "; chi-square = " << chi2 << ", p = " << {out} << "\\n"; }`) },
+    { cppNeeds: ["dist"] }),
 ];
 
 // A260 factor depends on the molecule named in the sentence

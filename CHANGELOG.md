@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.11.0
+- **Hardy-Weinberg**: per-variant test from VCF genotypes (with alt allele frequency) and from typed genotype counts.
 - **Sequence trees**: alignment-free k-mer distance tree (UPGMA) saved as Newick with a plot.
 - C++ curve fitting (Levenberg-Marquardt) for Michaelis-Menten and dose-response; C++ and PowerShell delta-delta Ct.
 - **Lab data analysis**: qPCR delta-delta Ct, PCR efficiency from a standard curve, dose-response curves (4PL, IC50/EC50), standard curves with unknowns, growth rate and doubling time, Michaelis-Menten fits, percent of control.
