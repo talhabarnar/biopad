@@ -5,7 +5,7 @@ import { Entry, helper, SlotVal } from "./core";
 import { emit, substitute, vars, Expr } from "../expr";
 
 const R = String.raw;
-type T = Partial<Pick<Entry, "py" | "r" | "cpp">>;
+type T = Partial<Pick<Entry, "py" | "r" | "cpp" | "ps">>;
 const P = (id: string, group: string, patterns: string | string[], example: string, code: T, more: Partial<Entry> = {}): Entry => ({
   id, group, patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", needsTable: true,
   why: "This procedure is available in Python and R. Switch the language in the panel.",
@@ -133,7 +133,10 @@ print(freq, row.names = FALSE)`,
   for (auto& v : vals) { auto it = std::find_if(c.begin(), c.end(), [&](auto& p) { return p.first == v; }); if (it == c.end()) c.push_back({v, 1}); else ++it->second; }
   std::stable_sort(c.begin(), c.end(), [](auto& a, auto& b) { return a.second > b.second; });
   double cum = 0; std::cout << "value\tcount\tpercent\tcumulative %\n";
-  for (auto& [v, n] : c) { double pc = 100.0 * n / vals.size(); cum += pc; std::cout << v << "\t" << n << "\t" << std::fixed << std::setprecision(1) << pc << "\t" << cum << std::defaultfloat << "\n"; } }` },
+  for (auto& [v, n] : c) { double pc = 100.0 * n / vals.size(); cum += pc; std::cout << v << "\t" << n << "\t" << std::fixed << std::setprecision(1) << pc << "\t" << cum << std::defaultfloat << "\n"; } }`,
+      ps: String.raw`$vals = @({df} | ForEach-Object { $_.({y}) }); $n = $vals.Count; $cum = 0
+Write-Output ("{0,-16}{1,10}{2,10}{3,12}" -f 'value', 'count', 'percent', 'cumulative')
+$vals | Group-Object | Sort-Object Name | ForEach-Object { $cum += $_.Count; Write-Output ("{0,-16}{1,10}{2,10:N1}{3,12:N1}" -f $_.Name, $_.Count, (100 * $_.Count / $n), (100 * $cum / $n)) }` },
     { slots: { y: "col" } }),
   P("descriptives", "Describing data", ["descriptive statistics (of|for) {cols}", "descriptives (of|for) {cols}", "describe (the columns )?{cols}"], "Descriptive statistics of reads and gc",
     { py: R`d = {df}[{cols}].apply(pd.to_numeric, errors="coerce")
@@ -141,8 +144,14 @@ table = pd.DataFrame({"n": d.count(), "mean": d.mean(), "sd": d.std(), "min": d.
 print(table.round(4))`,
       r: R`print(describe_cols({df}[{cols}]))`,
       cpp: R`std::cout << std::left << std::setw(14) << "column" << std::right << std::setw(8) << "n" << std::setw(14) << "mean" << std::setw(14) << "sd" << std::setw(12) << "min" << std::setw(12) << "max" << "\n";
-for (auto& c : std::vector<std::string>{cols}) { auto x = clean({df}.num(c)); std::cout << std::left << std::setw(14) << c << std::right << std::setw(8) << x.size() << std::setw(14) << v_mean(x) << std::setw(14) << v_sd(x) << std::setw(12) << v_min(x) << std::setw(12) << v_max(x) << "\n"; }` },
-    { slots: { cols: "cols" }, rHelpers: ["describe_cols"], cppNeeds: ["stats"] }),
+for (auto& c : std::vector<std::string>{cols}) { auto x = clean({df}.num(c)); std::cout << std::left << std::setw(14) << c << std::right << std::setw(8) << x.size() << std::setw(14) << v_mean(x) << std::setw(14) << v_sd(x) << std::setw(12) << v_min(x) << std::setw(12) << v_max(x) << "\n"; }`,
+      ps: String.raw`Write-Output ("{0,-14}{1,8}{2,14}{3,14}{4,12}{5,12}" -f 'column', 'n', 'mean', 'sd', 'min', 'max')
+foreach ($c in {cols}) {
+    $x = @({df} | ForEach-Object { ConvertTo-Number $_.$c } | Where-Object { $null -ne $_ }); $m = $x | Measure-Object -Average -Minimum -Maximum
+    $sd = [math]::Sqrt((($x | ForEach-Object { ($_ - $m.Average) * ($_ - $m.Average) } | Measure-Object -Sum).Sum) / ($x.Count - 1))
+    Write-Output ("{0,-14}{1,8}{2,14:N4}{3,14:N4}{4,12:N4}{5,12:N4}" -f $c, $x.Count, $m.Average, $sd, $m.Minimum, $m.Maximum)
+}` },
+    { psHelpers: ["num"], slots: { cols: "cols" }, rHelpers: ["describe_cols"], cppNeeds: ["stats"] }),
   P("means_by", "Describing data", ["(means|averages) of {cols} by {g}", "compare (the )?means of {cols} by {g}", "(summari(s|z)e|describe|explore) {cols} by {g}", "aggregate {cols} by {g}"], "Means of reads and gc by tissue",
     { py: R`print({df}.groupby({g})[{cols}].agg(["count", "mean", "std"]).round(4))`,
       r: R`for (v in {cols}) {
@@ -150,8 +159,15 @@ for (auto& c : std::vector<std::string>{cols}) { auto x = clean({df}.num(c)); st
   s <- aggregate({df}[[v]], list(group = {df}[[{g}]]), function(x) c(n = sum(!is.na(x)), mean = mean(x, na.rm = TRUE), sd = sd(x, na.rm = TRUE)))
   print(do.call(data.frame, s))
 }`,
-      cpp: R`for (auto& c : std::vector<std::string>{cols}) group_means({df}, c, {g});` },
-    { slots: { cols: "cols", g: "col" }, cppNeeds: ["tests"], cppHelpers: ["group_stats"] }),
+      cpp: R`for (auto& c : std::vector<std::string>{cols}) group_means({df}, c, {g});`,
+      ps: String.raw`foreach ($c in {cols}) {
+    Write-Output "== $c"
+    {df} | Group-Object { $_.({g}) } | Sort-Object Name | ForEach-Object {
+        $x = @($_.Group | ForEach-Object { ConvertTo-Number $_.$c } | Where-Object { $null -ne $_ }); $m = ($x | Measure-Object -Average).Average
+        $sd = if ($x.Count -gt 1) { [math]::Sqrt((($x | ForEach-Object { ($_ - $m) * ($_ - $m) } | Measure-Object -Sum).Sum) / ($x.Count - 1)) } else { 0 }
+        Write-Output ("{0,-14} n = {1,5}  mean = {2,12:N4}  sd = {3,12:N4}" -f $_.Name, $x.Count, $m, $sd) }
+}` },
+    { psHelpers: ["num"], slots: { cols: "cols", g: "col" }, cppNeeds: ["tests"], cppHelpers: ["group_stats"] }),
   P("crosstab", "Describing data", ["cross(-| )?tab(ulation|ulate)? (of )?{a} (by|and|with) {b}", "contingency table (of|for) {a} (and|by) {b}"], "Crosstab of tissue by batch",
     { py: R`observed = pd.crosstab({df}[{a}], {df}[{b}])
 print(pd.crosstab({df}[{a}], {df}[{b}], margins=True, margins_name="total"))
@@ -169,7 +185,11 @@ test <- suppressWarnings(chisq.test(observed, correct = FALSE))
 cat("\nPearson chi-square =", round(test$statistic, 4), " df =", test$parameter, " p =", round(test$p.value, 6),
     " Cramer's V =", round(sqrt(test$statistic / (sum(observed) * (min(dim(observed)) - 1))), 4), "\n")
 if (any(test$expected < 5)) cat("note:", sum(test$expected < 5), "cells have an expected count below 5\n")`,
-      cpp: R`chi_square({df}.str({a}), {df}.str({b}));` },
+      cpp: R`chi_square({df}.str({a}), {df}.str({b}));`,
+      ps: String.raw`$ra = @({df} | ForEach-Object { [string]$_.({a}) } | Sort-Object -Unique); $cb = @({df} | ForEach-Object { [string]$_.({b}) } | Sort-Object -Unique)
+$t = @{}; foreach ($r in {df}) { $k = "$($r.({a}))|$($r.({b}))"; $t[$k] = 1 + [int]$t[$k] }
+Write-Output (("{0,-12}" -f '') + (($cb | ForEach-Object { "{0,10}" -f $_ }) -join '') + ("{0,10}" -f 'total'))
+foreach ($x in $ra) { $tot = 0; $line = "{0,-12}" -f $x; foreach ($y in $cb) { $v = [int]$t["$x|$y"]; $tot += $v; $line += "{0,10}" -f $v }; Write-Output ($line + ("{0,10}" -f $tot)) }` },
     { slots: { a: "col", b: "col" }, pyImports: SC, pyPkgs: SCP, cppNeeds: ["tests"] }),
   P("qq", "Describing data", ["(q-?q|quantile-quantile|normal probability) plot (of|for) {y}"], "Q-Q plot of gc",
     { py: R`plt.figure(figsize=(5, 5))

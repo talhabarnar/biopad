@@ -4,7 +4,7 @@
 import { Entry, helper } from "./core";
 
 const R = String.raw;
-type T = Partial<Pick<Entry, "py" | "r" | "cpp">>;
+type T = Partial<Pick<Entry, "py" | "r" | "cpp" | "ps">>;
 const P = (id: string, group: string, patterns: string | string[], example: string, code: T, more: Partial<Entry> = {}): Entry => ({
   id, group, patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", needsTable: true,
   why: "This procedure is available in Python and R. Switch the language in the panel.", ...code, ...more,
@@ -121,7 +121,12 @@ cat(sprintf("observed agreement = %.4f, chance agreement = %.4f, Cohen's kappa =
   for (size_t i = 0; i < x.size(); ++i) if (!x[i].empty() && !y[i].empty() && x[i] != "NA" && y[i] != "NA") { t[at(x[i])][at(y[i])] += 1; n += 1; }
   double po = 0, pe = 0; for (size_t i = 0; i < lv.size(); ++i) { double r = 0, c = 0; for (size_t j = 0; j < lv.size(); ++j) { r += t[i][j]; c += t[j][i]; } po += t[i][i]; pe += r * c; }
   po /= n; pe /= n * n;
-  std::cout << std::fixed << std::setprecision(4) << "observed agreement = " << po << ", chance agreement = " << pe << ", Cohen's kappa = " << (po - pe) / (1 - pe) << std::defaultfloat << "\n"; }` },
+  std::cout << std::fixed << std::setprecision(4) << "observed agreement = " << po << ", chance agreement = " << pe << ", Cohen's kappa = " << (po - pe) / (1 - pe) << std::defaultfloat << "\n"; }`,
+      ps: String.raw`$pairs = @({df} | Where-Object { "$($_.({a}))" -ne '' -and "$($_.({b}))" -ne '' }); $n = $pairs.Count
+$po = @($pairs | Where-Object { "$($_.({a}))" -eq "$($_.({b}))" }).Count / $n
+$ca = @{}; $cb = @{}; foreach ($r in $pairs) { $ca["$($r.({a}))"] = 1 + [int]$ca["$($r.({a}))"]; $cb["$($r.({b}))"] = 1 + [int]$cb["$($r.({b}))"] }
+$pe = 0; foreach ($k in $ca.Keys) { $pe += $ca[$k] * [int]$cb[$k] }; $pe /= $n * $n
+Write-Output ("observed agreement = {0:N4}, chance agreement = {1:N4}, Cohen's kappa = {2:N4}" -f $po, $pe, (($po - $pe) / (1 - $pe)))` },
     { cppNeeds: ["table"], slots: { a: "col", b: "col" } }),
   P("bland_altman", "Agreement", ["bland(-| )altman( plot| analysis)? (of|for|between) {a} and {b}", "limits of agreement (of|for|between) {a} and {b}"], "Bland-Altman plot of sepal_length and petal_length",
     { py: R`d = {df}[[{a}, {b}]].dropna()
@@ -179,7 +184,18 @@ cat(sprintf("risk difference = %.4f  (95%% CI %.4f to %.4f)%s\n", rd, rd - 1.96 
             << "relative risk   = " << rr << "  (95% CI " << std::exp(std::log(rr) - 1.96 * se_rr) << " to " << std::exp(std::log(rr) + 1.96 * se_rr) << ")\n"
             << "risk difference = " << rd << "  (95% CI " << rd - 1.96 * se_rd << " to " << rd + 1.96 * se_rd << ")";
   if (rd != 0) std::cout << std::setprecision(1) << "; number needed to treat = " << std::fabs(1 / rd);
-  std::cout << std::defaultfloat << "\n"; }` },
+  std::cout << std::defaultfloat << "\n"; }`,
+      ps: String.raw`$yes = 'yes', 'true', 'y', 'positive', 'pos', '1', '1.0'
+$t_a = 0; $t_b = 0; $t_c = 0; $t_d = 0
+foreach ($r in {df}) { $p = "$($r.({x}))".ToLower(); $q = "$($r.({y}))".ToLower(); if ($p -eq '' -or $q -eq '' -or $p -eq 'na' -or $q -eq 'na') { continue }
+    $px = $yes -contains $p; $qy = $yes -contains $q; if ($px -and $qy) { $t_a++ } elseif ($px) { $t_b++ } elseif ($qy) { $t_c++ } else { $t_d++ } }
+Write-Output "a=$t_a b=$t_b c=$t_c d=$t_d  (rows {x:txt} yes/no, columns {y:txt} yes/no)"
+if ([math]::Min([math]::Min($t_a, $t_b), [math]::Min($t_c, $t_d)) -eq 0) { $t_a += 0.5; $t_b += 0.5; $t_c += 0.5; $t_d += 0.5; Write-Output '(0.5 added to every cell because one was empty)' }
+$or = $t_a * $t_d / ($t_b * $t_c); $se = [math]::Sqrt(1 / $t_a + 1 / $t_b + 1 / $t_c + 1 / $t_d); $r1 = $t_a / ($t_a + $t_b); $r0 = $t_c / ($t_c + $t_d); $rr = $r1 / $r0
+$serr = [math]::Sqrt(1 / $t_a - 1 / ($t_a + $t_b) + 1 / $t_c - 1 / ($t_c + $t_d)); $rd = $r1 - $r0; $serd = [math]::Sqrt($r1 * (1 - $r1) / ($t_a + $t_b) + $r0 * (1 - $r0) / ($t_c + $t_d))
+Write-Output ("odds ratio      = {0:N4}  (95% CI {1:N4} to {2:N4})" -f $or, [math]::Exp([math]::Log($or) - 1.96 * $se), [math]::Exp([math]::Log($or) + 1.96 * $se))
+Write-Output ("relative risk   = {0:N4}  (95% CI {1:N4} to {2:N4})" -f $rr, [math]::Exp([math]::Log($rr) - 1.96 * $serr), [math]::Exp([math]::Log($rr) + 1.96 * $serr))
+Write-Output ("risk difference = {0:N4}  (95% CI {1:N4} to {2:N4}); number needed to treat = {3:N1}" -f $rd, ($rd - 1.96 * $serd), ($rd + 1.96 * $serd), [math]::Abs(1 / $rd))` },
     { cppHelpers: ["two_by_two"], cppNeeds: ["table"], slots: { x: "col", y: "col" }, pyHelpers: ["two_by_two"], rHelpers: ["two_by_two"] }),
   P("diag_test", "2x2 tables", ["(sensitivity and specificity|diagnostic accuracy|diagnostic test (statistics|performance)) of {x} (against|for|versus|vs\\.?|compared to) {y}"], "Sensitivity and specificity of before against after",
     { py: R`tp, fp, fn, tn = two_by_two({df}, {x}, {y})
@@ -200,7 +216,15 @@ for (k in names(v)) cat(sprintf("%-27s%.4f\n", k, v[[k]]))`,
   double sens = tp / (tp + fn), spec = tn / (tn + fp);
   std::vector<std::pair<std::string, double>> v = {{"sensitivity", sens}, {"specificity", spec}, {"positive predictive value", tp / (tp + fp)}, {"negative predictive value", tn / (tn + fn)},
     {"accuracy", (tp + tn) / (tp + fp + fn + tn)}, {"positive likelihood ratio", sens / (1 - spec)}, {"negative likelihood ratio", (1 - sens) / spec}};
-  for (auto& [label, value] : v) std::cout << std::left << std::setw(27) << label << std::right << std::fixed << std::setprecision(4) << value << std::defaultfloat << "\n"; }` },
+  for (auto& [label, value] : v) std::cout << std::left << std::setw(27) << label << std::right << std::fixed << std::setprecision(4) << value << std::defaultfloat << "\n"; }`,
+      ps: String.raw`$yes = 'yes', 'true', 'y', 'positive', 'pos', '1', '1.0'
+$t_a = 0; $t_b = 0; $t_c = 0; $t_d = 0
+foreach ($r in {df}) { $p = "$($r.({x}))".ToLower(); $q = "$($r.({y}))".ToLower(); if ($p -eq '' -or $q -eq '' -or $p -eq 'na' -or $q -eq 'na') { continue }
+    $px = $yes -contains $p; $qy = $yes -contains $q; if ($px -and $qy) { $t_a++ } elseif ($px) { $t_b++ } elseif ($qy) { $t_c++ } else { $t_d++ } }
+Write-Output "true positives $t_a, false positives $t_b, false negatives $t_c, true negatives $t_d"
+$sens = $t_a / ($t_a + $t_c); $spec = $t_d / ($t_d + $t_b)
+$v = [ordered]@{ 'sensitivity' = $sens; 'specificity' = $spec; 'positive predictive value' = $t_a / ($t_a + $t_b); 'negative predictive value' = $t_d / ($t_d + $t_c); 'accuracy' = ($t_a + $t_d) / ($t_a + $t_b + $t_c + $t_d); 'positive likelihood ratio' = $sens / (1 - $spec); 'negative likelihood ratio' = (1 - $sens) / $spec }
+foreach ($k in $v.Keys) { Write-Output ("{0,-27}{1:N4}" -f $k, $v[$k]) }` },
     { cppHelpers: ["two_by_two"], cppNeeds: ["table"], slots: { x: "col", y: "col" }, pyHelpers: ["two_by_two"], rHelpers: ["two_by_two"] }),
   P("odds_ratios", "Models", ["odds ratios (of|for) {y} (on|by|from) {xs}", "logistic regression odds ratios (of|for) {y} (on|by) {xs}"], "Odds ratios of response on age and dose",
     { py: R`import statsmodels.formula.api as smf
@@ -227,8 +251,14 @@ cat(nrow(out), sprintf("outliers outside %.4g to %.4g (1.5 x IQR rule)\n", lo, h
       cpp: R`{ auto x = {df}.num({y}); std::vector<double> v; for (double d : x) if (!std::isnan(d)) v.push_back(d);
   double q1 = quantile(v, 0.25), q3 = quantile(v, 0.75), lo = q1 - 1.5 * (q3 - q1), hi = q3 + 1.5 * (q3 - q1); int n = 0;
   for (size_t i = 0; i < x.size(); ++i) if (!std::isnan(x[i]) && (x[i] < lo || x[i] > hi)) { if (n < 20) std::cout << "row " << i + 1 << ": " << x[i] << "\n"; ++n; }
-  std::cout << n << " outliers outside " << lo << " to " << hi << " (1.5 x IQR rule)\n"; }` },
-    { cppHelpers: ["quantile"], cppNeeds: ["table"], slots: { y: "col" } }),
+  std::cout << n << " outliers outside " << lo << " to " << hi << " (1.5 x IQR rule)\n"; }`,
+      ps: String.raw`$x = @({df} | ForEach-Object { ConvertTo-Number $_.({y}) } | Where-Object { $null -ne $_ } | Sort-Object)
+function Get-Q($v, $p) { $h = ($v.Count - 1) * $p; $lo = [math]::Floor($h); $hi = [math]::Ceiling($h); return $v[$lo] + ($h - $lo) * ($v[$hi] - $v[$lo]) }
+$q1 = Get-Q $x 0.25; $q3 = Get-Q $x 0.75; $lo = $q1 - 1.5 * ($q3 - $q1); $hi = $q3 + 1.5 * ($q3 - $q1)
+$out = @({df} | Where-Object { $v = ConvertTo-Number $_.({y}); $null -ne $v -and ($v -lt $lo -or $v -gt $hi) })
+Write-Output ("{0} outliers outside {1:G4} to {2:G4} (1.5 x IQR rule)" -f $out.Count, $lo, $hi)
+$out | Select-Object -First 20 | Format-Table -AutoSize | Out-String -Width 200 | Write-Output` },
+    { psHelpers: ["num"], cppHelpers: ["quantile"], cppNeeds: ["table"], slots: { y: "col" } }),
   P("drop_outliers", "Preparing data", ["(remove|drop|exclude) (the )?outliers (from|in|of) {y}"], "Remove the outliers from a",
     { py: R`x = {df}[{y}]
 q1, q3 = x.quantile(0.25), x.quantile(0.75)
