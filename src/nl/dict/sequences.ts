@@ -304,6 +304,50 @@ png("gc_distribution.png", width = 1050, height = 600, res = 150); hist(gc, brea
 cat("Saved plot to gc_distribution.png\n")` },
     { pyHelpers: ["gc"], rHelpers: ["gc"] }),
 
+  Q("seq_tree", ["(build |draw |make )?(a )?(tree|phylogeny|dendrogram) of the sequences", "cluster the sequences( by k-?mers)?", "k-?mer distances between (the )?sequences"], "Build a tree of the sequences",
+    { py: R`import collections, itertools
+import matplotlib.pyplot as plt
+from scipy.cluster.hierarchy import linkage, dendrogram, to_tree
+from scipy.spatial.distance import squareform
+K = 4
+profiles = []
+for r in {df}:
+    s = r["seq"].upper()
+    c = collections.Counter(s[i:i + K] for i in range(len(s) - K + 1))
+    profiles.append(c)
+kmers = sorted(set().union(*profiles))
+n = len(profiles)
+dist = [[0.0] * n for _ in range(n)]
+for i, j in itertools.combinations(range(n), 2):
+    a, b = profiles[i], profiles[j]
+    dot = sum(a[k] * b[k] for k in a)
+    na, nb = sum(v * v for v in a.values()) ** 0.5, sum(v * v for v in b.values()) ** 0.5
+    dist[i][j] = dist[j][i] = 1 - dot / (na * nb)
+names = [r["id"] for r in {df}]
+tree = linkage(squareform(dist), method="average")
+def newick(node):
+    if node.is_leaf():
+        return names[node.id]
+    return f"({newick(node.left)}:{(node.dist - (node.left.dist)) / 2:.4f},{newick(node.right)}:{(node.dist - node.right.dist) / 2:.4f})"
+text = newick(to_tree(tree)) + ";"
+open("tree.nwk", "w").write(text + "\n")
+print(f"{K}-mer cosine distances, average linkage (UPGMA); tree saved to tree.nwk")
+print(text[:500])
+plt.figure(figsize=(7, max(3, 0.3 * n))); dendrogram(tree, labels=names, orientation="left"); plt.xlabel("k-mer distance")
+plt.tight_layout(); plt.savefig("sequence_tree.png", dpi=150); plt.close()
+print("Saved plot to sequence_tree.png")`,
+      r: R`K <- 4
+prof <- lapply(toupper({df}$seq), function(s) table(substring(s, 1:(nchar(s) - K + 1), K:nchar(s))))
+km <- sort(unique(unlist(lapply(prof, names)))); m <- t(sapply(prof, function(p) { v <- setNames(numeric(length(km)), km); v[names(p)] <- p; v }))
+rownames(m) <- {df}$id; norm <- sqrt(rowSums(m^2)); d <- 1 - (m %*% t(m)) / (norm %o% norm); diag(d) <- 0
+tree <- hclust(as.dist(d), method = "average")
+to_newick <- function(h) { lab <- h$labels; node <- function(i) { if (i < 0) return(list(s = lab[-i], hgt = 0)); a <- node(h$merge[i, 1]); b <- node(h$merge[i, 2]); hh <- h$height[i]
+  list(s = sprintf("(%s:%.4f,%s:%.4f)", a$s, (hh - a$hgt) / 2, b$s, (hh - b$hgt) / 2), hgt = hh) }; paste0(node(nrow(h$merge))$s, ";") }
+txt <- to_newick(tree); writeLines(txt, "tree.nwk")
+cat(K, "-mer cosine distances, average linkage (UPGMA); tree saved to tree.nwk\n", sep = ""); cat(substr(txt, 1, 500), "\n")
+png("sequence_tree.png", width = 1050, height = max(450, 45 * nrow(m)), res = 150); plot(as.dendrogram(tree), horiz = TRUE, xlab = "k-mer distance"); invisible(dev.off())
+cat("Saved plot to sequence_tree.png\n")` }),
+
   // ============================================================ a sequence typed in the sentence
   ONE("one_revcomp", ["reverse complement of {s}"], "Reverse complement of ATGCGTTA",
     { py: R`print(reverse_complement({s}))`, r: R`cat(reverse_complement({s}), "\n")`, cpp: R`std::cout << reverse_complement({s}) << "\n";`, ps: R`Write-Output (Get-ReverseComplement {s})` },
