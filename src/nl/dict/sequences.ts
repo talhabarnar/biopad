@@ -64,6 +64,15 @@ helper("python", "phred", R`def mean_quality(qual):
     return sum(ord(c) - 33 for c in qual) / len(qual) if qual else 0.0`);
 helper("r", "phred", R`mean_quality <- function(qual) vapply(qual, function(q) mean(utf8ToInt(q) - 33), 0, USE.NAMES = FALSE)`);
 
+helper("ps", "translate", R`$script:Codons = @{}
+& { $bases = 'T', 'C', 'A', 'G'; $aa = 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG'; $i = 0
+    foreach ($x in $bases) { foreach ($y in $bases) { foreach ($z in $bases) { $script:Codons["$x$y$z"] = $aa[$i]; $i++ } } } }
+function Get-Protein([string]$seq) {
+    $s = $seq.ToUpper().Replace('U', 'T'); $out = [System.Text.StringBuilder]::new()
+    for ($k = 0; $k + 2 -lt $s.Length; $k += 3) { $c = $s.Substring($k, 3); if ($script:Codons.ContainsKey($c)) { [void]$out.Append($script:Codons[$c]) } else { [void]$out.Append('X') } }
+    $out.ToString()
+}`);
+
 export const SEQUENCES: Entry[] = [
   Q("n50", ["n50( of the sequences)?", "assembly statistics", "(sequence|contig) (length )?statistics"], "N50 of the sequences",
     { py: R`lengths = sorted((len(r["seq"]) for r in {df}), reverse=True)
@@ -110,8 +119,12 @@ counts <- sort(table(kmers), decreasing = TRUE)
 cat(length(counts), "different {k}-mers; the 20 most common:\n"); print(head(counts, 20))`,
       cpp: R`{ std::map<std::string, long long> counts; for (auto& r : {df}) { std::string s = r.seq; for (auto& c : s) c = (char)std::toupper((unsigned char)c); for (size_t i = 0; i + {k} <= s.size(); ++i) counts[s.substr(i, {k})]++; }
   std::vector<std::pair<std::string, long long>> v(counts.begin(), counts.end()); std::sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.second > b.second; });
-  std::cout << v.size() << " different {k}-mers; the 20 most common:\n"; for (size_t i = 0; i < v.size() && i < 20; ++i) std::cout << v[i].first << "\t" << v[i].second << "\n"; }` },
-    { slots: { k: "int" }, pyImports: ["import collections"], cppHelpers: ["mapinc"] }),
+  std::cout << v.size() << " different {k}-mers; the 20 most common:\n"; for (size_t i = 0; i < v.size() && i < 20; ++i) std::cout << v[i].first << "\t" << v[i].second << "\n"; }`,
+      ps: R`$counts = @{}
+foreach ($r in {df}) { $s = $r.seq.ToUpper(); for ($i = 0; $i + {k} -le $s.Length; $i++) { $km = $s.Substring($i, {k}); $counts[$km] = 1 + [int]$counts[$km] } }
+Write-Output "$($counts.Count) different {k}-mers; the 20 most common:"
+$counts.GetEnumerator() | Sort-Object -Property @{ Expression = 'Value'; Descending = $true }, @{ Expression = 'Key'; Descending = $false } | Select-Object -First 20 | ForEach-Object { Write-Output "$($_.Key)$([char]9)$($_.Value)" }` },
+    { psHelpers: [], slots: { k: "int" }, pyImports: ["import collections"], cppHelpers: ["mapinc"] }),
   Q("motif", ["(find|search for|locate) (the )?motif {m}( in each sequence)?", "where (does|is) (the motif )?{m} (appear|occur)"], "Find the motif \"GAATTC\"",
     { py: R`motif = {m}.upper()
 pattern = re.compile("(?=(" + motif.replace("N", ".") + "))")
@@ -159,8 +172,10 @@ Write-Output "$total matches of $motif (forward strand)"` },
         for f in range(3):
             print(r["id"], strand + str(f + 1), translate(t[f:])[:70])`,
       r: R`for (i in seq_len(nrow({df}))) { s <- toupper({df}$seq[i]); for (strand in c("+", "-")) { t <- if (strand == "+") s else reverse_complement(s); for (f in 0:2) cat({df}$id[i], paste0(strand, f + 1), substr(translate_dna(substring(t, f + 1)), 1, 70), "\n") } }`,
-      cpp: R`for (auto& r : {df}) for (int st = 0; st < 2; ++st) { std::string t = st ? reverse_complement(r.seq) : r.seq; for (int f = 0; f < 3; ++f) std::cout << r.id << " " << (st ? '-' : '+') << f + 1 << " " << translate_dna(t.substr(f)).substr(0, 70) << "\n"; }` },
-    { pyHelpers: ["revcomp", "translate"], rHelpers: ["revcomp", "translate"], cppNeeds: ["revcomp", "translate"] }),
+      cpp: R`for (auto& r : {df}) for (int st = 0; st < 2; ++st) { std::string t = st ? reverse_complement(r.seq) : r.seq; for (int f = 0; f < 3; ++f) std::cout << r.id << " " << (st ? '-' : '+') << f + 1 << " " << translate_dna(t.substr(f)).substr(0, 70) << "\n"; }`,
+      ps: R`foreach ($r in {df}) { $s = $r.seq.ToUpper(); foreach ($strand in '+', '-') { $t = if ($strand -eq '+') { $s } else { Get-ReverseComplement $s }
+    for ($f = 0; $f -lt 3; $f++) { $p = Get-Protein $t.Substring($f); Write-Output "$($r.id) $strand$($f + 1) $($p.Substring(0, [math]::Min(70, $p.Length)))" } } }` },
+    { psHelpers: ["revcomp", "translate"], pyHelpers: ["revcomp", "translate"], rHelpers: ["revcomp", "translate"], cppNeeds: ["revcomp", "translate"] }),
   Q("dup_seqs", ["(find|show) duplicate sequences", "which sequences are identical"], "Find duplicate sequences",
     { py: R`groups = collections.defaultdict(list)
 for r in {df}:
@@ -254,8 +269,11 @@ total = sum(codons.values())
 for codon, n in sorted(codons.items()):
     print(codon, translate(codon), n, f"{1000 * n / total:.1f} per 1000")`,
       r: R`cod <- unlist(lapply(toupper({df}$seq), function(s) if (nchar(s) >= 3) substring(s, seq(1, nchar(s) - 2, 3), seq(3, nchar(s), 3))))
-t <- table(cod); print(data.frame(codon = names(t), amino_acid = translate_dna(names(t)), count = as.vector(t), per_1000 = round(1000 * as.vector(t) / sum(t), 1)))` },
-    { pyImports: ["import collections"], pyHelpers: ["translate"], rHelpers: ["translate"] }),
+t <- table(cod); print(data.frame(codon = names(t), amino_acid = translate_dna(names(t)), count = as.vector(t), per_1000 = round(1000 * as.vector(t) / sum(t), 1)))`,
+      ps: R`$counts = @{}; $total = 0
+foreach ($r in {df}) { $s = $r.seq.ToUpper(); for ($i = 0; $i + 2 -lt $s.Length; $i += 3) { $c = $s.Substring($i, 3); $counts[$c] = 1 + [int]$counts[$c]; $total++ } }
+foreach ($c in ($counts.Keys | Sort-Object)) { Write-Output ("{0} {1} {2} {3:N1} per 1000" -f $c, (Get-Protein $c), $counts[$c], (1000 * $counts[$c] / $total)) }` },
+    { psHelpers: ["translate"], pyImports: ["import collections"], pyHelpers: ["translate"], rHelpers: ["translate"] }),
 
   Q("qual_per_pos", ["(mean )?quality (per|by|at each) (position|base|cycle)", "per(-| )base quality( plot)?"], "Quality per position",
     { py: R`import matplotlib.pyplot as plt
@@ -356,8 +374,9 @@ cat("Saved plot to sequence_tree.png\n")` }),
     { py: R`print(f"GC content: {100 * gc_content({s}):.2f}%")`, r: R`cat(sprintf("GC content: %.2f%%\n", 100 * gc_content({s})))`, cpp: R`std::cout << "GC content: " << 100 * gc_content({s}) << "%\n";`, ps: R`Write-Output ("GC content: {0:N2}%" -f (100 * (Get-GC {s})))` },
     { pyHelpers: ["gc"], rHelpers: ["gc"], cppNeeds: ["gc"], psHelpers: ["gc"] }),
   ONE("one_translate", ["translate {s}", "protein (from|of|encoded by) {s}"], "Translate ATGGCCATTGTAATGGGCCGCTGA",
-    { py: R`print(translate({s}))`, r: R`cat(translate_dna({s}), "\n")`, cpp: R`std::cout << translate_dna({s}) << "\n";` },
-    { pyHelpers: ["translate"], rHelpers: ["translate"], cppNeeds: ["translate"] }),
+    { py: R`print(translate({s}))`, r: R`cat(translate_dna({s}), "\n")`, cpp: R`std::cout << translate_dna({s}) << "\n";`,
+      ps: R`Write-Output (Get-Protein {s})` },
+    { psHelpers: ["translate"], pyHelpers: ["translate"], rHelpers: ["translate"], cppNeeds: ["translate"] }),
   ONE("one_tm", ["(melting temperature|tm) of {s}"], "Melting temperature of AGCTTAGCTAGGCTAGCA",
     { py: R`s = {s}
 gc = s.count("G") + s.count("C")
