@@ -11,6 +11,8 @@ const { MATH } = require(path.resolve(engineDir, "dict/math.js"));
 const { STATS } = require(path.resolve(engineDir, "dict/stats.js"));
 const { SYSTEM } = require(path.resolve(engineDir, "dict/system.js"));
 const { MODELLING } = require(path.resolve(engineDir, "dict/modelling.js"));
+const { SEQUENCES } = require(path.resolve(engineDir, "dict/sequences.js"));
+const { GENOMICS } = require(path.resolve(engineDir, "dict/genomics.js"));
 const here = __dirname;
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "biopad-engine-"));
 for (const f of fs.readdirSync(path.join(here, "data"))) fs.copyFileSync(path.join(here, "data", f), path.join(work, f));
@@ -19,14 +21,14 @@ fs.mkdirSync(path.join(work, "results"), { recursive: true });
 fs.writeFileSync(path.join(work, "results", "r1.txt"), "BRCA1 found\nnothing\n");
 fs.writeFileSync(path.join(work, "notes.txt"), "chr1\tchr2\nBRCA1 line\n");
 fs.writeFileSync(path.join(work, "run.log"), Array.from({ length: 20 }, (_, i) => "line " + i).join("\n") + "\n");
-fs.copyFileSync(path.join(work, "seqs.fasta"), path.join(work, "reads.fastq"));
+fs.copyFileSync(path.join(work, "reads.fastq"), path.join(work, "reads_copy.fastq"));
 const win = process.platform === "win32";
 const SAFE_SYSTEM = new Map(Object.entries({
   fs_copy: 'copy "notes.txt" to "results"', fs_mkdir: 'create a folder "out\\plots"', fs_zip: 'zip "results" into "results.zip"',
   fs_size: 'size of "results"', fs_find: 'find files named "*.txt" in "."', fs_count: 'count the files in "."', fs_folders: 'list the folders in "."',
   fs_grep: 'search for "BRCA1" in all *.txt files', fs_replace: 'replace "chr" with "" in "notes.txt"', fs_hash: 'sha256 checksum of "notes.txt"',
   fs_same: 'compare "a.csv" and "a.csv"', fs_lines: 'how many lines in "run.log"', fs_head: 'first 3 lines of "run.log"', fs_tail: 'last 3 lines of "run.log"',
-  fs_gzip: 'gzip "reads.fastq"', fs_backup: 'back up "results" to "."', fs_pwd: "show the current folder", fs_recent: "find files changed in the last 2 days",
+  fs_gzip: 'gzip "reads_copy.fastq"', fs_backup: 'back up "results" to "."', fs_pwd: "show the current folder", fs_recent: "find files changed in the last 2 days",
   fs_large: "find files larger than 0.01 MB", run_cmd: '"echo hi"'.replace(/^/, "run "), run_save: 'run "echo hello" and save the output to "out.txt"', run_time: 'time how long "echo hi" takes',
   sleep: "wait 1 second", which: "is python installed", sys_disk: "show the free disk space", sys_mem: "show the memory usage", sys_cpu: "show the CPU usage",
   sys_info: "show the system information", sys_uptime: "show the uptime", sys_user: "who am I", sys_procs: "show the running processes by memory",
@@ -35,6 +37,10 @@ const SAFE_SYSTEM = new Map(Object.entries({
 
 const cases = [];
 const PRE = { wide: "Keep only the columns sample, a and b\nConvert to long format keeping sample\n" };   // examples that need a prepared table
+const FASTQ = new Set(["mean_qual", "qual_filter", "trim"]);
+for (const e of SEQUENCES) cases.push({ name: "dict_" + e.id, text: (e.needsSeqs ? (FASTQ.has(e.id) ? 'Read "reads.fastq"\n' : 'Read "seqs.fasta"\n') : "") + e.example, id: e.id });
+const GFILE = { per_strand: "genes.gff3", by_type: "genes.gff3", keep_type: "genes.gff3", gff_attr: "genes.gff3", to_bed: "genes.gff3", interval_len: "regions.bed", merge_iv: "regions.bed" };
+for (const e of GENOMICS) cases.push({ name: "dict_" + e.id, text: `Read "${GFILE[e.id] || "variants.vcf"}"\n` + e.example, id: e.id });
 for (const e of [...MATH, ...STATS, ...MODELLING]) cases.push({ name: "dict_" + e.id, text: (e.needsTable === false || MATH.includes(e) ? "" : "Load big.csv\n") + (PRE[e.id] || "") + (MATH.includes(e) ? "Let A be [[4, 1], [1, 3]]\nLet B be [[1, 2], [3, 4]]\n" : "") + e.example, id: e.id });
 for (const e of SYSTEM) if (SAFE_SYSTEM.has(e.id)) cases.push({ name: "sys_" + e.id, text: SAFE_SYSTEM.get(e.id), id: e.id });
 // translation: existing code -> sentences -> each other language
@@ -71,7 +77,7 @@ let fails = 0, runs = 0, skipped = 0;
 const report = [];
 for (const lang of langArg.split(",")) {
   for (const c of cases) {
-    if (only && !c.name.startsWith(only)) continue;
+    if (only && !only.split(",").some((o) => c.name.startsWith(o))) continue;
     if (c.from === lang) continue;
     const r = compile(c.text, lang);
     const last = r.blocks[r.blocks.length - 1];

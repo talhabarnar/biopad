@@ -1,0 +1,295 @@
+// Sequence work: on loaded FASTA/FASTQ records ({df} = the records) and on a sequence written in the sentence.
+// Python: list of dicts (id, desc, seq, qual).  R: data frame (id, desc, seq, qual).  C++: std::vector<Rec>.  PowerShell: objects (id, desc, seq).
+import { Entry, helper } from "./core";
+
+const R = String.raw;
+const Q = (id: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r" | "cpp" | "ps">, more: Partial<Entry> = {}): Entry =>
+  ({ id, group: "Sequences", patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", needsSeqs: true, ...code, ...more });
+const ONE = (id: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r" | "cpp" | "ps">, more: Partial<Entry> = {}): Entry =>
+  ({ id, group: "A single sequence", patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", slots: { s: "seq" }, ...code, ...more });
+
+helper("python", "orf", R`def longest_orf(seq):
+    """Longest ATG...stop open reading frame on either strand: (start, end, strand, protein)."""
+    best = (0, 0, "+", "")
+    for strand, s in (("+", seq.upper()), ("-", reverse_complement(seq.upper()))):
+        for frame in range(3):
+            prot = translate(s[frame:])
+            pos = 0
+            for piece in prot.split("*"):
+                m = piece.find("M")
+                if m >= 0 and len(piece) - m > len(best[3]):
+                    start = frame + 3 * (pos + m)
+                    best = (start, start + 3 * (len(piece) - m) + 3, strand, piece[m:])
+                pos += len(piece) + 1
+    return best`);
+helper("r", "orf", R`longest_orf <- function(seq) {
+  # longest ATG...stop open reading frame on either strand
+  best <- list(len = 0, strand = "+", frame = 0, protein = "")
+  for (strand in c("+", "-")) {
+    s <- if (strand == "+") toupper(seq) else reverse_complement(toupper(seq))
+    for (frame in 0:2) {
+      prot <- translate_dna(substring(s, frame + 1))
+      for (piece in strsplit(prot, "*", fixed = TRUE)[[1]]) {
+        m <- regexpr("M", piece, fixed = TRUE)
+        if (m > 0 && nchar(piece) - m + 1 > best$len) best <- list(len = nchar(piece) - m + 1, strand = strand, frame = frame, protein = substring(piece, m))
+      }
+    }
+  }
+  best
+}`);
+helper("cpp", "orf", R`static std::string longest_orf(const std::string& seq, char& strand_out) {
+    std::string best;
+    for (int st = 0; st < 2; ++st) {
+        std::string s = st == 0 ? seq : reverse_complement(seq);
+        for (auto& c : s) c = (char)std::toupper((unsigned char)c);
+        for (int frame = 0; frame < 3; ++frame) {
+            std::string prot = translate_dna(s.substr(frame)), piece;
+            for (size_t i = 0; i <= prot.size(); ++i) {
+                if (i == prot.size() || prot[i] == '*') { size_t m = piece.find('M'); if (m != std::string::npos && piece.size() - m > best.size()) { best = piece.substr(m); strand_out = st ? '-' : '+'; } piece.clear(); }
+                else piece += prot[i];
+            }
+        }
+    }
+    return best;
+}`);
+helper("cpp", "n50", R`static void assembly_stats(std::vector<double> len) {
+    std::sort(len.rbegin(), len.rend()); double total = 0; for (double x : len) total += x;
+    double acc = 0, n50 = 0; size_t l50 = 0;
+    for (size_t i = 0; i < len.size(); ++i) { acc += len[i]; if (acc >= total / 2) { n50 = len[i]; l50 = i + 1; break; } }
+    std::cout << "sequences " << len.size() << "\ntotal length " << (long long)total << "\nN50 " << (long long)n50 << "\nL50 " << l50
+              << "\nlongest " << (long long)len.front() << "\nshortest " << (long long)len.back() << "\nmean length " << total / len.size() << "\n";
+}`);
+helper("python", "phred", R`def mean_quality(qual):
+    """Mean Phred quality of a FASTQ quality string (Sanger / Illumina 1.8+ encoding)."""
+    return sum(ord(c) - 33 for c in qual) / len(qual) if qual else 0.0`);
+helper("r", "phred", R`mean_quality <- function(qual) vapply(qual, function(q) mean(utf8ToInt(q) - 33), 0, USE.NAMES = FALSE)`);
+
+export const SEQUENCES: Entry[] = [
+  Q("n50", ["n50( of the sequences)?", "assembly statistics", "(sequence|contig) (length )?statistics"], "N50 of the sequences",
+    { py: R`lengths = sorted((len(r["seq"]) for r in {df}), reverse=True)
+total, acc = sum(lengths), 0
+for i, n in enumerate(lengths):
+    acc += n
+    if acc >= total / 2:
+        n50, l50 = n, i + 1
+        break
+for label, value in [("sequences", len(lengths)), ("total length", total), ("N50", n50), ("L50", l50), ("longest", lengths[0]), ("shortest", lengths[-1]), ("mean length", round(total / len(lengths), 2))]:
+    print(label, value)`,
+      r: R`len <- sort(nchar({df}$seq), decreasing = TRUE); total <- sum(len)
+i <- which(cumsum(len) >= total / 2)[1]
+cat(paste(c("sequences", "total length", "N50", "L50", "longest", "shortest", "mean length"), c(length(len), total, len[i], i, len[1], tail(len, 1), round(mean(len), 2))), sep = "\n")`,
+      cpp: R`{ std::vector<double> len; for (auto& r : {df}) len.push_back((double)r.seq.size()); assembly_stats(len); }`,
+      ps: R`$len = @({df} | ForEach-Object { $_.seq.Length } | Sort-Object -Descending); $total = ($len | Measure-Object -Sum).Sum; $acc = 0
+for ($i = 0; $i -lt $len.Count; $i++) { $acc += $len[$i]; if ($acc -ge $total / 2) { $n50 = $len[$i]; $l50 = $i + 1; break } }
+Write-Output "sequences $($len.Count)"; Write-Output "total length $total"; Write-Output "N50 $n50"; Write-Output "L50 $l50"; Write-Output "longest $($len[0])"; Write-Output "shortest $($len[-1])"` },
+    { cppHelpers: ["n50"] }),
+  Q("composition", ["base composition( of the sequences)?", "(nucleotide|base) counts( of the sequences)?", "count the bases"], "Base composition of the sequences",
+    { py: R`counts = collections.Counter()
+for r in {df}:
+    counts.update(r["seq"].upper())
+total = sum(counts.values())
+for base, n in counts.most_common():
+    print(base, n, f"{100 * n / total:.2f}%")`,
+      r: R`counts <- sort(table(strsplit(toupper(paste({df}$seq, collapse = "")), "")[[1]]), decreasing = TRUE)
+print(data.frame(base = names(counts), count = as.vector(counts), percent = round(100 * as.vector(counts) / sum(counts), 2)))`,
+      cpp: R`{ long long c[256] = {0}, total = 0; for (auto& r : {df}) for (char ch : r.seq) { c[(unsigned char)std::toupper((unsigned char)ch)]++; total++; }
+  for (int b = 0; b < 256; ++b) if (c[b]) std::cout << (char)b << "\t" << c[b] << "\t" << std::fixed << std::setprecision(2) << 100.0 * c[b] / total << "%" << std::defaultfloat << "\n"; }`,
+      ps: R`$all = (-join ({df} | ForEach-Object { $_.seq })).ToUpper().ToCharArray()
+$all | Group-Object | Sort-Object Count -Descending | ForEach-Object { Write-Output ("{0}$([char]9){1}$([char]9){2:N2}%" -f $_.Name, $_.Count, (100 * $_.Count / $all.Count)) }` },
+    { pyImports: ["import collections"] }),
+  Q("kmers", ["count (the )?k-?mers of (length|size) {k}", "count {k}-?mers", "(most common|top) {k}-?mers"], "Count k-mers of length 4",
+    { py: R`kmers = collections.Counter()
+for r in {df}:
+    s = r["seq"].upper()
+    kmers.update(s[i:i + {k}] for i in range(len(s) - {k} + 1))
+print(len(kmers), "different {k}-mers; the 20 most common:")
+for kmer, n in kmers.most_common(20):
+    print(kmer, n)`,
+      r: R`kmers <- unlist(lapply(toupper({df}$seq), function(s) if (nchar(s) >= {k}) substring(s, 1:(nchar(s) - {k} + 1), {k}:nchar(s))))
+counts <- sort(table(kmers), decreasing = TRUE)
+cat(length(counts), "different {k}-mers; the 20 most common:\n"); print(head(counts, 20))`,
+      cpp: R`{ std::map<std::string, long long> counts; for (auto& r : {df}) { std::string s = r.seq; for (auto& c : s) c = (char)std::toupper((unsigned char)c); for (size_t i = 0; i + {k} <= s.size(); ++i) counts[s.substr(i, {k})]++; }
+  std::vector<std::pair<std::string, long long>> v(counts.begin(), counts.end()); std::sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.second > b.second; });
+  std::cout << v.size() << " different {k}-mers; the 20 most common:\n"; for (size_t i = 0; i < v.size() && i < 20; ++i) std::cout << v[i].first << "\t" << v[i].second << "\n"; }` },
+    { slots: { k: "int" }, pyImports: ["import collections"], cppHelpers: ["mapinc"] }),
+  Q("motif", ["(find|search for|locate) (the )?motif {m}( in each sequence)?", "where (does|is) (the motif )?{m} (appear|occur)"], "Find the motif \"GAATTC\"",
+    { py: R`motif = {m}.upper()
+pattern = re.compile("(?=(" + motif.replace("N", ".") + "))")
+rc = reverse_complement(motif)
+total = 0
+for r in {df}:
+    s = r["seq"].upper()
+    hits = [m.start() + 1 for m in pattern.finditer(s)]
+    hits_rc = [m.start() + 1 for m in re.finditer("(?=(" + rc.replace("N", ".") + "))", s)] if rc != motif else []
+    total += len(hits) + len(hits_rc)
+    if hits or hits_rc:
+        print(r["id"], "forward:", hits[:20], " reverse strand:", hits_rc[:20])
+print(total, "matches of", motif, "in", len({df}), "sequences")`,
+      r: R`motif <- toupper({m}); rc <- reverse_complement(motif)
+total <- 0
+for (i in seq_len(nrow({df}))) {
+  s <- toupper({df}$seq[i])
+  f <- gregexpr(paste0("(?=", gsub("N", ".", motif), ")"), s, perl = TRUE)[[1]]; f <- f[f > 0]
+  b <- if (rc != motif) { x <- gregexpr(paste0("(?=", gsub("N", ".", rc), ")"), s, perl = TRUE)[[1]]; x[x > 0] } else integer(0)
+  total <- total + length(f) + length(b)
+  if (length(f) + length(b) > 0) cat({df}$id[i], "forward:", head(f, 20), " reverse strand:", head(b, 20), "\n")
+}
+cat(total, "matches of", motif, "in", nrow({df}), "sequences\n")`,
+      cpp: R`{ std::string motif = {m}; for (auto& c : motif) c = (char)std::toupper((unsigned char)c); std::string rc = reverse_complement(motif); long long total = 0;
+  for (auto& r : {df}) { std::string s = r.seq; for (auto& c : s) c = (char)std::toupper((unsigned char)c); long long n = 0;
+    for (size_t p = s.find(motif); p != std::string::npos; p = s.find(motif, p + 1)) n++;
+    if (rc != motif) for (size_t p = s.find(rc); p != std::string::npos; p = s.find(rc, p + 1)) n++;
+    if (n) std::cout << r.id << "\t" << n << " matches\n"; total += n; }
+  std::cout << total << " matches of " << motif << " (both strands)\n"; }`,
+      ps: R`$motif = ({m}).ToUpper(); $total = 0
+foreach ($r in {df}) { $n = ([regex]::Matches($r.seq.ToUpper(), "(?=$([regex]::Escape($motif)))")).Count; if ($n) { Write-Output "$($r.id)$([char]9)$n matches" }; $total += $n }
+Write-Output "$total matches of $motif (forward strand)"` },
+    { slots: { m: "text" }, pyImports: ["import re"], pyHelpers: ["revcomp"], rHelpers: ["revcomp"], cppNeeds: ["revcomp"] }),
+  Q("orf", ["(find the )?longest (orf|open reading frame) (of|in) each sequence", "find (the )?(orfs|open reading frames)"], "Longest ORF of each sequence",
+    { py: R`for r in {df}:
+    start, end, strand, protein = longest_orf(r["seq"])
+    print(r["id"], strand, "length", len(protein), "aa:", protein[:60] + ("..." if len(protein) > 60 else ""))`,
+      r: R`for (i in seq_len(nrow({df}))) { o <- longest_orf({df}$seq[i]); cat({df}$id[i], o$strand, "length", o$len, "aa:", substr(o$protein, 1, 60), "\n") }`,
+      cpp: R`for (auto& r : {df}) { char strand = '+'; std::string p = longest_orf(r.seq, strand); std::cout << r.id << " " << strand << " length " << p.size() << " aa: " << p.substr(0, 60) << "\n"; }` },
+    { pyHelpers: ["revcomp", "translate", "orf"], rHelpers: ["revcomp", "translate", "orf"], cppNeeds: ["revcomp", "translate"], cppHelpers: ["orf"] }),
+  Q("six_frames", ["translate (each sequence )?in (all )?(6|six) (reading )?frames"], "Translate each sequence in all six frames",
+    { py: R`for r in {df}:
+    s = r["seq"].upper()
+    for strand, t in (("+", s), ("-", reverse_complement(s))):
+        for f in range(3):
+            print(r["id"], strand + str(f + 1), translate(t[f:])[:70])`,
+      r: R`for (i in seq_len(nrow({df}))) { s <- toupper({df}$seq[i]); for (strand in c("+", "-")) { t <- if (strand == "+") s else reverse_complement(s); for (f in 0:2) cat({df}$id[i], paste0(strand, f + 1), substr(translate_dna(substring(t, f + 1)), 1, 70), "\n") } }`,
+      cpp: R`for (auto& r : {df}) for (int st = 0; st < 2; ++st) { std::string t = st ? reverse_complement(r.seq) : r.seq; for (int f = 0; f < 3; ++f) std::cout << r.id << " " << (st ? '-' : '+') << f + 1 << " " << translate_dna(t.substr(f)).substr(0, 70) << "\n"; }` },
+    { pyHelpers: ["revcomp", "translate"], rHelpers: ["revcomp", "translate"], cppNeeds: ["revcomp", "translate"] }),
+  Q("dup_seqs", ["(find|show) duplicate sequences", "which sequences are identical"], "Find duplicate sequences",
+    { py: R`groups = collections.defaultdict(list)
+for r in {df}:
+    groups[r["seq"].upper()].append(r["id"])
+dups = [ids for ids in groups.values() if len(ids) > 1]
+print(len(dups), "groups of identical sequences")
+for ids in dups[:50]:
+    print("  ", ", ".join(ids))`,
+      r: R`s <- toupper({df}$seq); g <- split({df}$id, s); dups <- g[lengths(g) > 1]
+cat(length(dups), "groups of identical sequences\n"); for (ids in head(dups, 50)) cat("  ", paste(ids, collapse = ", "), "\n")`,
+      cpp: R`{ std::map<std::string, std::vector<std::string>> g; for (auto& r : {df}) { std::string s = r.seq; for (auto& c : s) c = (char)std::toupper((unsigned char)c); g[s].push_back(r.id); }
+  int n = 0; for (auto& [s, ids] : g) if (ids.size() > 1) { ++n; std::cout << " "; for (auto& i : ids) std::cout << " " << i; std::cout << "\n"; }
+  std::cout << n << " groups of identical sequences\n"; }` },
+    { pyImports: ["import collections"], cppHelpers: ["mapinc"] }),
+  Q("dedup_seqs", ["(remove|drop) duplicate sequences", "keep (only )?unique sequences"], "Remove duplicate sequences",
+    { py: R`seen, kept = set(), []
+for r in {df}:
+    if r["seq"].upper() not in seen:
+        seen.add(r["seq"].upper())
+        kept.append(r)
+print(len({df}) - len(kept), "duplicates removed,", len(kept), "left")
+{df} = kept`,
+      r: R`n <- nrow({df}); {df} <- {df}[!duplicated(toupper({df}$seq)), ]
+cat(n - nrow({df}), "duplicates removed,", nrow({df}), "left\n")`,
+      cpp: R`{ std::set<std::string> seen; std::vector<Rec> kept; for (auto& r : {df}) { std::string s = r.seq; for (auto& c : s) c = (char)std::toupper((unsigned char)c); if (seen.insert(s).second) kept.push_back(r); }
+  std::cout << {df}.size() - kept.size() << " duplicates removed, " << kept.size() << " left\n"; {df} = kept; }`,
+      ps: R`$n = {df}.Count; $seen = @{}
+{df} = @({df} | Where-Object { $k = $_.seq.ToUpper(); if ($seen.ContainsKey($k)) { $false } else { $seen[$k] = 1; $true } })
+Write-Output "$($n - {df}.Count) duplicates removed, $({df}.Count) left"` },
+    { cppHelpers: ["setinc"] }),
+  Q("drop_n", ["(remove|drop) sequences with (any )?(ns|n bases|ambiguous bases)"], "Remove sequences with ambiguous bases",
+    { py: R`n = len({df})
+{df} = [r for r in {df} if not re.search("[^ACGTUacgtu]", r["seq"])]
+print(n - len({df}), "removed,", len({df}), "left")`,
+      r: R`n <- nrow({df}); {df} <- {df}[!grepl("[^ACGTUacgtu]", {df}$seq), ]
+cat(n - nrow({df}), "removed,", nrow({df}), "left\n")`,
+      cpp: R`{ size_t n = {df}.size(); {df}.erase(std::remove_if({df}.begin(), {df}.end(), [](const Rec& r) { return r.seq.find_first_not_of("ACGTUacgtu") != std::string::npos; }), {df}.end()); std::cout << n - {df}.size() << " removed, " << {df}.size() << " left\n"; }`,
+      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { $_.seq -cnotmatch '[^ACGTUacgtu]' }); Write-Output "$($n - {df}.Count) removed, $({df}.Count) left"` },
+    { pyImports: ["import re"] }),
+  Q("trim", ["trim (each read|the reads|reads|the sequences|each sequence|sequences) to {k} (bases|bp|nt)", "keep (only )?the first {k} bases( of each (read|sequence))?"], "Trim the reads to 50 bases",
+    { py: R`for r in {df}:
+    r["seq"] = r["seq"][:{k}]
+    if r.get("qual"):
+        r["qual"] = r["qual"][:{k}]
+print("trimmed", len({df}), "sequences to at most {k} bases")`,
+      r: R`{df}$seq <- substr({df}$seq, 1, {k}); if (!is.null({df}$qual)) {df}$qual <- substr({df}$qual, 1, {k})
+cat("trimmed", nrow({df}), "sequences to at most {k} bases\n")`,
+      cpp: R`for (auto& r : {df}) { r.seq = r.seq.substr(0, {k}); if (!r.qual.empty()) r.qual = r.qual.substr(0, {k}); }`,
+      ps: R`foreach ($r in {df}) { $r.seq = $r.seq.Substring(0, [math]::Min({k}, $r.seq.Length)) }` },
+    { slots: { k: "int" } }),
+  Q("mean_qual", ["(mean|average) quality (of|for) (each|every) read", "read qualities"], "Mean quality of each read",
+    { py: R`quals = [mean_quality(r["qual"]) for r in {df}]
+for r, q in list(zip({df}, quals))[:20]:
+    print(r["id"], round(q, 2))
+print("mean of the read means:", round(sum(quals) / len(quals), 2), " reads below 20:", sum(q < 20 for q in quals))`,
+      r: R`q <- mean_quality({df}$qual)
+print(head(data.frame(id = {df}$id, mean_quality = round(q, 2)), 20))
+cat("mean of the read means:", round(mean(q), 2), " reads below 20:", sum(q < 20), "\n")` },
+    { pyHelpers: ["phred"], rHelpers: ["phred"], why: "Read qualities are available in Python and R." }),
+  Q("qual_filter", ["(remove|drop|discard) reads with (a )?mean quality (below|under|less than) {q}", "keep reads with (a )?mean quality (of )?(at least|above) {q}"], "Remove reads with a mean quality below 20",
+    { py: R`n = len({df})
+{df} = [r for r in {df} if mean_quality(r["qual"]) >= {q}]
+print(n - len({df}), "reads removed,", len({df}), "left")`,
+      r: R`n <- nrow({df}); {df} <- {df}[mean_quality({df}$qual) >= {q}, ]
+cat(n - nrow({df}), "reads removed,", nrow({df}), "left\n")` },
+    { slots: { q: "num" }, pyHelpers: ["phred"], rHelpers: ["phred"], why: "Read qualities are available in Python and R." }),
+  Q("split_fasta", ["split (the )?(sequences|fasta|records) into files of {k}( sequences)?( each)?"], "Split the sequences into files of 100 sequences",
+    { py: R`for start in range(0, len({df}), {k}):
+    name = f"part_{start // {k} + 1:03d}.fasta"
+    write_fasta({df}[start:start + {k}], name)
+print("wrote", (len({df}) + {k} - 1) // {k}, "files part_001.fasta ...")`,
+      r: R`parts <- split(seq_len(nrow({df})), ceiling(seq_len(nrow({df})) / {k}))
+for (i in seq_along(parts)) write_fasta({df}[parts[[i]], ], sprintf("part_%03d.fasta", i))
+cat("wrote", length(parts), "files part_001.fasta ...\n")`,
+      cpp: R`for (size_t start = 0, part = 1; start < {df}.size(); start += {k}, ++part) { std::string num = std::to_string(part), name = "part_" + std::string(num.size() < 3 ? 3 - num.size() : 0, '0') + num + ".fasta"; write_fasta(std::vector<Rec>({df}.begin() + start, {df}.begin() + std::min({df}.size(), (size_t)(start + {k}))), name); }
+std::cout << "wrote " << ({df}.size() + {k} - 1) / {k} << " files part_001.fasta ...\n";`,
+      ps: R`$part = 0; for ($i = 0; $i -lt {df}.Count; $i += {k}) { $part++; Write-Fasta ({df}[$i..([math]::Min($i + {k}, {df}.Count) - 1)]) ("part_{0:D3}.fasta" -f $part) }
+Write-Output "wrote $part files part_001.fasta ..."` },
+    { slots: { k: "int" }, pyHelpers: ["write_fasta"], rHelpers: ["write_fasta"], psHelpers: ["fasta"] }),
+  Q("prefix_ids", ["add the prefix {p} to (each|all|every) (sequence )?(name|names|id|ids)", "prefix (the )?(sequence )?(names|ids) with {p}"], "Add the prefix \"sampleA_\" to each sequence name",
+    { py: R`for r in {df}:
+    r["id"] = {p} + r["id"]
+print({df}[0]["id"], "...")`, r: R`{df}$id <- paste0({p}, {df}$id); cat({df}$id[1], "...\n")`, cpp: R`for (auto& r : {df}) r.id = std::string({p}) + r.id;`, ps: R`foreach ($r in {df}) { $r.id = {p} + $r.id }` },
+    { slots: { p: "text" } }),
+  Q("codon_usage", ["codon usage( of (the|each|all) sequences)?"], "Codon usage of the sequences",
+    { py: R`codons = collections.Counter()
+for r in {df}:
+    s = r["seq"].upper()
+    codons.update(s[i:i + 3] for i in range(0, len(s) - 2, 3))
+total = sum(codons.values())
+for codon, n in sorted(codons.items()):
+    print(codon, translate(codon), n, f"{1000 * n / total:.1f} per 1000")`,
+      r: R`cod <- unlist(lapply(toupper({df}$seq), function(s) if (nchar(s) >= 3) substring(s, seq(1, nchar(s) - 2, 3), seq(3, nchar(s), 3))))
+t <- table(cod); print(data.frame(codon = names(t), amino_acid = translate_dna(names(t)), count = as.vector(t), per_1000 = round(1000 * as.vector(t) / sum(t), 1)))` },
+    { pyImports: ["import collections"], pyHelpers: ["translate"], rHelpers: ["translate"] }),
+
+  // ============================================================ a sequence typed in the sentence
+  ONE("one_revcomp", ["reverse complement of {s}"], "Reverse complement of ATGCGTTA",
+    { py: R`print(reverse_complement({s}))`, r: R`cat(reverse_complement({s}), "\n")`, cpp: R`std::cout << reverse_complement({s}) << "\n";`, ps: R`Write-Output (Get-ReverseComplement {s})` },
+    { pyHelpers: ["revcomp"], rHelpers: ["revcomp"], cppNeeds: ["revcomp"], psHelpers: ["revcomp"] }),
+  ONE("one_gc", ["gc content of {s}"], "GC content of ATGCGTTA",
+    { py: R`print(f"GC content: {100 * gc_content({s}):.2f}%")`, r: R`cat(sprintf("GC content: %.2f%%\n", 100 * gc_content({s})))`, cpp: R`std::cout << "GC content: " << 100 * gc_content({s}) << "%\n";`, ps: R`Write-Output ("GC content: {0:N2}%" -f (100 * (Get-GC {s})))` },
+    { pyHelpers: ["gc"], rHelpers: ["gc"], cppNeeds: ["gc"], psHelpers: ["gc"] }),
+  ONE("one_translate", ["translate {s}", "protein (from|of|encoded by) {s}"], "Translate ATGGCCATTGTAATGGGCCGCTGA",
+    { py: R`print(translate({s}))`, r: R`cat(translate_dna({s}), "\n")`, cpp: R`std::cout << translate_dna({s}) << "\n";` },
+    { pyHelpers: ["translate"], rHelpers: ["translate"], cppNeeds: ["translate"] }),
+  ONE("one_tm", ["(melting temperature|tm) of {s}"], "Melting temperature of AGCTTAGCTAGGCTAGCA",
+    { py: R`s = {s}
+gc = s.count("G") + s.count("C")
+tm = 2 * (len(s) - gc) + 4 * gc if len(s) < 14 else 64.9 + 41 * (gc - 16.4) / len(s)
+print("Tm ≈", round(tm, 1), "°C (" + ("Wallace rule" if len(s) < 14 else "basic GC formula") + ")")`,
+      r: R`s <- {s}; gc <- nchar(gsub("[^GC]", "", s)); n <- nchar(s)
+tm <- if (n < 14) 2 * (n - gc) + 4 * gc else 64.9 + 41 * (gc - 16.4) / n
+cat("Tm ≈", round(tm, 1), "°C (", if (n < 14) "Wallace rule" else "basic GC formula", ")\n")`,
+      cpp: R`{ std::string s = {s}; double gc = 0; for (char c : s) if (c == 'G' || c == 'C') gc++; double n = s.size();
+  double tm = n < 14 ? 2 * (n - gc) + 4 * gc : 64.9 + 41 * (gc - 16.4) / n; std::cout << "Tm = " << tm << " C\n"; }`,
+      ps: R`$s = {s}; $gc = ($s.ToCharArray() | Where-Object { $_ -eq 'G' -or $_ -eq 'C' }).Count; $n = $s.Length
+$tm = if ($n -lt 14) { 2 * ($n - $gc) + 4 * $gc } else { 64.9 + 41 * ($gc - 16.4) / $n }
+Write-Output ("Tm = {0:N1} °C" -f $tm)` }),
+  ONE("one_mw", ["molecular weight of [the] [dna] [sequence] {s}"], "Molecular weight of ATGCGTTA",
+    { py: R`w = {"A": 313.21, "C": 289.18, "G": 329.21, "T": 304.2}
+s = {s}
+print("single-stranded DNA:", round(sum(w.get(b, 0) for b in s) - 61.96, 2), "g/mol")`,
+      r: R`w <- c(A = 313.21, C = 289.18, G = 329.21, T = 304.2); b <- strsplit({s}, "")[[1]]
+cat("single-stranded DNA:", round(sum(w[b], na.rm = TRUE) - 61.96, 2), "g/mol\n")`,
+      cpp: R`{ double m = -61.96; for (char c : std::string({s})) m += c == 'A' ? 313.21 : c == 'C' ? 289.18 : c == 'G' ? 329.21 : c == 'T' ? 304.2 : 0; std::cout << "single-stranded DNA: " << m << " g/mol\n"; }`,
+      ps: R`$w = @{ [char]'A' = 313.21; [char]'C' = 289.18; [char]'G' = 329.21; [char]'T' = 304.2 }; $m = -61.96
+foreach ($c in ({s}).ToCharArray()) { if ($w.ContainsKey($c)) { $m += $w[$c] } }
+Write-Output "single-stranded DNA: $([math]::Round($m, 2)) g/mol"` }),
+];
+helper("cpp", "mapinc", "#include <map>");
+helper("cpp", "setinc", "#include <set>");

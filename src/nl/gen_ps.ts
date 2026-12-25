@@ -133,6 +133,12 @@ export class PsGen implements Backend {
         else if (!this.argv) L.push(`$path = Get-ChildItem -Path ${base} -Filter ${Q(o.glob)} -File | Sort-Object Name | Select-Object -First 1 -ExpandProperty FullName`, `if (-not $path) { Write-Error 'No ${o.ftype.toUpperCase()} file found'; exit 1 }`, `Write-Output "Reading $path"`);
         if (o.ftype === "fasta") { this.helpers.add("fasta"); L.push(`$records = Read-Fasta $path`, `Write-Output "$($records.Count) sequences"`); this.data = "seqs"; this.v = "records"; this.unit = "sequences"; break; }
         if (o.ftype === "json") { L.push(`$data = Get-Content -Raw -Path $path | ConvertFrom-Json`, `$data | Format-List | Out-String -Width 200 | Write-Output`); this.data = "json"; this.v = "data"; break; }
+        if (o.ftype === "bed" || o.ftype === "gff") {
+          const cols = o.ftype === "bed" ? "'chrom', 'start', 'end', 'name', 'score', 'strand', 'thickStart', 'thickEnd', 'itemRgb', 'blockCount', 'blockSizes', 'blockStarts'" : "'seqid', 'source', 'type', 'start', 'end', 'score', 'strand', 'phase', 'attributes'";
+          L.push(`$rows = @(Get-Content -Path $path | Where-Object { $_.Trim() -and $_ -notmatch '^(#|track|browser)' } | ConvertFrom-Csv -Delimiter ([char]9) -Header ${cols})`,
+            `foreach ($r in $rows) { $r.start = [long]$r.start; $r.end = [long]$r.end }`, `Write-Output "$($rows.Count) ${o.ftype === "bed" ? "intervals" : "features"}"`);
+          this.data = "rows"; this.v = "rows"; this.unit = o.ftype === "bed" ? "intervals" : "features"; break;
+        }
         if (o.ftype === "text") { L.push(`$lines = @(Get-Content -Path $path)`, `Write-Output "$($lines.Count) lines"`); this.data = "lines"; this.v = "lines"; this.unit = "lines"; break; }
         L.push(`$rows = @(Import-Csv -Path $path${o.ftype === "tsv" ? " -Delimiter \"`t\"" : ""})`, `Write-Output "$($rows.Count) rows, $(@($rows[0].PSObject.Properties).Count) columns"`);
         this.data = "rows"; this.v = "rows"; this.unit = "rows"; break;

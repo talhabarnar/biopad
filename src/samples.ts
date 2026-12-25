@@ -45,6 +45,18 @@ One-way ANOVA of a by b_group with post hoc tests
 Cluster a, b and c into 3 groups
 Principal component analysis of a, b and c
 ` },
+  { name: "sequences.steps", label: "Sequences & genomic files", text: () => `# Sequence work in plain English. Try "Do it in R" or "Do it in C++" at the end.
+Reverse complement of ATGCGTTAGC
+GC content of ATGCGTTAGC
+Translate ATGGCCATTGTAATGGGCCGCTGA
+Melting temperature of AGCTTAGCTAGGCTAGCA
+# With your own files, for example:
+#   Read "reads.fasta"  then  N50 of the sequences / Count k-mers of length 4 / Find the motif "GAATTC" / Longest ORF of each sequence
+#   Read "reads.fastq"  then  Mean quality of each read / Remove reads with a mean quality below 20
+#   Read "calls.vcf"    then  Keep only the PASS variants / Transition/transversion ratio / Count the genotypes per sample
+#   Read "genes.gff3"   then  Count the features by type / Keep only the gene features / Save the features as a BED file "genes.bed"
+#   Read "peaks.bed"    then  Merge the overlapping intervals / Total length of the intervals
+` },
   { name: "broken.py", label: "Python with mistakes", text: () => `# BioPad finds these mistakes and offers fixes (Problems panel, or click the lightbulb)
 import math
 

@@ -227,6 +227,56 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | is "https://github.com" up | `is … (up\|online\|reachable)`<br>`check if … is (up\|online\|reachable)` | Py · PS |
 | show the open connections | `(list\|show) (the )?(open\|network) connections`<br>`what is (listening\|connected)` | Py · PS |
 
+## Sequences
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| N50 of the sequences | `n50( of the sequences)?`<br>`assembly statistics`<br>`(sequence\|contig) (length )?statistics` | Py · R · C++ · PS |
+| Base composition of the sequences | `base composition( of the sequences)?`<br>`(nucleotide\|base) counts( of the sequences)?`<br>`count the bases` | Py · R · C++ · PS |
+| Count k-mers of length 4 | `count (the )?k-?mers of (length\|size) …`<br>`count …-?mers`<br>`(most common\|top) …-?mers` | Py · R · C++ |
+| Find the motif "GAATTC" | `(find\|search for\|locate) (the )?motif …( in each sequence)?`<br>`where (does\|is) (the motif )?… (appear\|occur)` | Py · R · C++ · PS |
+| Longest ORF of each sequence | `(find the )?longest (orf\|open reading frame) (of\|in) each sequence`<br>`find (the )?(orfs\|open reading frames)` | Py · R · C++ |
+| Translate each sequence in all six frames | `translate (each sequence )?in (all )?(6\|six) (reading )?frames` | Py · R · C++ |
+| Find duplicate sequences | `(find\|show) duplicate sequences`<br>`which sequences are identical` | Py · R · C++ |
+| Remove duplicate sequences | `(remove\|drop) duplicate sequences`<br>`keep (only )?unique sequences` | Py · R · C++ · PS |
+| Remove sequences with ambiguous bases | `(remove\|drop) sequences with (any )?(ns\|n bases\|ambiguous bases)` | Py · R · C++ · PS |
+| Trim the reads to 50 bases | `trim (each read\|the reads\|reads\|the sequences\|each sequence\|sequences) to … (bases\|bp\|nt)`<br>`keep (only )?the first … bases( of each (read\|sequence))?` | Py · R · C++ · PS |
+| Mean quality of each read | `(mean\|average) quality (of\|for) (each\|every) read`<br>`read qualities` | Py · R |
+| Remove reads with a mean quality below 20 | `(remove\|drop\|discard) reads with (a )?mean quality (below\|under\|less than) …`<br>`keep reads with (a )?mean quality (of )?(at least\|above) …` | Py · R |
+| Split the sequences into files of 100 sequences | `split (the )?(sequences\|fasta\|records) into files of …( sequences)?( each)?` | Py · R · C++ · PS |
+| Add the prefix "sampleA_" to each sequence name | `add the prefix … to (each\|all\|every) (sequence )?(name\|names\|id\|ids)`<br>`prefix (the )?(sequence )?(names\|ids) with …` | Py · R · C++ · PS |
+| Codon usage of the sequences | `codon usage( of (the\|each\|all) sequences)?` | Py · R |
+
+## A single sequence
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Reverse complement of ATGCGTTA | `reverse complement of …` | Py · R · C++ · PS |
+| GC content of ATGCGTTA | `gc content of …` | Py · R · C++ · PS |
+| Translate ATGGCCATTGTAATGGGCCGCTGA | `translate …`<br>`protein (from\|of\|encoded by) …` | Py · R · C++ |
+| Melting temperature of AGCTTAGCTAGGCTAGCA | `(melting temperature\|tm) of …` | Py · R · C++ · PS |
+| Molecular weight of ATGCGTTA | `molecular weight of [the] [dna] [sequence] …` | Py · R · C++ · PS |
+
+## Genomic files (VCF, BED, GFF)
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Count the variants per chromosome | `count (the )?(variants\|features\|intervals\|rows) (per\|by\|on each\|for each) (chromosome\|contig\|seqid\|chrom)`<br>`(variants\|features\|intervals) per (chromosome\|contig)` | Py · R · PS |
+| Count the features per strand | `count (the )?(features\|intervals\|genes\|rows) (per\|by\|on each) strand` | Py · R · PS |
+| Transition/transversion ratio | `(ti/tv\|titv\|transition/transversion\|transition-transversion\|transition to transversion)( ratio)?` | Py · R · PS |
+| Count the variant types | `(count )?(the )?variant types`<br>`count (the )?snps? and indels?`<br>`how many snps? and indels?` | Py · R · PS |
+| Keep only the PASS variants | `keep (only )?(the )?(pass\|passing\|passed) variants`<br>`keep (only )?(the )?variants that pass(ed)?( the\| all)?( filters?)?`<br>`remove (the )?filtered variants` | Py · R · PS |
+| Keep the variants with a quality of at least 30 | `keep (the )?variants with (a )?(qual\|quality)( score)? (of )?(at least\|above\|over\|greater than\|>=?) …`<br>`(remove\|drop) (the )?variants with (a )?(qual\|quality) (below\|under\|less than) …` | Py · R · PS |
+| Extract DP from the INFO column | `extract … from (the )?info( column\| field)?`<br>`(get\|add) (the )?… (value\|field) from (the )?info( column\| field)?` | Py · R · PS |
+| Count the genotypes per sample | `count (the )?genotypes( per sample)?`<br>`genotype counts( per sample)?`<br>`(het\|heterozygous) and (hom\|homozygous) (counts\|calls)( per sample)?` | Py · R · PS |
+| Keep the variants on chr1 between 10000 and 50000 | `(keep )?(the )?(variants\|features\|intervals\|rows) on … between … and …`<br>`(keep )?(the )?(variants\|features\|intervals\|rows) in (the region )?…:…-…` | Py · R · PS |
+| Total length of the intervals | `(total \|the )?length of (the \|all )?(intervals\|features\|regions\|genes)`<br>`(interval\|feature\|region) lengths`<br>`how many bases (do the\|are in the) (intervals\|regions\|features)( cover)?` | Py · R · PS |
+| Merge the overlapping intervals | `merge (the )?overlapping (intervals\|features\|regions)`<br>`merge (the )?(intervals\|regions)` | Py · R · PS |
+| Count the features by type | `count (the )?features (by\|per) type`<br>`(feature\|annotation) types`<br>`how many (genes\|exons\|features) of each type` | Py · R · PS |
+| Keep only the gene features | `keep (only )?(the )?… features`<br>`keep (only )?(the )?features of type …` | Py · R · PS |
+| Extract gene_id from the attributes | `extract … from (the )?attributes( column)?`<br>`(get\|add) (the )?… (attribute\|from the attributes)` | Py · R · PS |
+| Save the features as a BED file "genes.bed" | `(save\|write\|export) (the )?(variants\|features\|intervals\|regions\|rows) (as\|to) (a )?bed( file)? …` | Py · R · PS |
+
 ## Preparing data
 
 | Example | Other ways to say it | Languages |

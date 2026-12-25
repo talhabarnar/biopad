@@ -1,0 +1,11 @@
+Read "seqs.fasta"
+Remove duplicate sequences
+N50 of the sequences
+Base composition of the sequences
+Count k-mers of length 3
+Find the motif "GAATTC"
+Longest ORF of each sequence
+Add the prefix "s_" to each sequence name
+Split the sequences into files of 3 sequences
+Reverse complement of ATGCGTTA
+Translate ATGGCCATTGTAATGGGCCGCTGA

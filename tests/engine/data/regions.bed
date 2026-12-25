@@ -1,0 +1,27 @@
+track name=test
+#comment
+chr1	5060	8043	region0	658	+
+chr2	11999	12634	region1	259	-
+chr1	4497	6462	region2	224	+
+chr2	3084	4765	region3	906	-
+chr1	15966	16682	region4	683	+
+chr2	7330	8041	region5	723	-
+chr1	14140	16301	region6	413	+
+chr2	11112	12887	region7	200	-
+chr1	11685	13039	region8	94	+
+chr2	11991	12120	region9	346	-
+chr1	18155	20083	region10	451	+
+chr2	592	2216	region11	339	-
+chr1	16955	19560	region12	302	+
+chr2	16785	17098	region13	115	-
+chr1	7489	7968	region14	86	+
+chr2	8702	9865	region15	40	-
+chr1	5949	7106	region16	773	+
+chr2	4245	6024	region17	869	-
+chr1	8474	10186	region18	152	+
+chr2	17583	19741	region19	584	-
+chr1	16207	19125	region20	334	+
+chr2	2931	4124	region21	58	-
+chr1	6007	7799	region22	916	+
+chr2	2372	3523	region23	960	-
+chr1	551	3199	region24	90	+

@@ -7,6 +7,31 @@ import { render, HELPERS, Env, SlotVal } from "./dict/core";
 const S = JSON.stringify;
 const PY_KEYWORDS = new Set("False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(" "));
 const HELP: Record<string, string> = {
+  read_bed: `BED_COLUMNS = ["chrom", "start", "end", "name", "score", "strand", "thickStart", "thickEnd", "itemRgb", "blockCount", "blockSizes", "blockStarts"]
+
+
+def read_bed(path):
+    """Read a BED file (plain or .gz) into a table; start is 0-based, end is exclusive."""
+    opener = gzip.open if str(path).endswith(".gz") else open
+    with opener(path, "rt", encoding="utf-8") as f:
+        rows = [line.rstrip("\\n").split("\\t") for line in f if line.strip() and not line.startswith(("#", "track", "browser"))]
+    width = max(len(r) for r in rows)
+    df = pd.DataFrame([r + [""] * (width - len(r)) for r in rows], columns=BED_COLUMNS[:width])
+    df["start"] = df["start"].astype(int)
+    df["end"] = df["end"].astype(int)
+    return df`,
+  read_gff: `GFF_COLUMNS = ["seqid", "source", "type", "start", "end", "score", "strand", "phase", "attributes"]
+
+
+def read_gff(path):
+    """Read a GFF3 or GTF file (plain or .gz) into a table; start and end are 1-based and inclusive."""
+    opener = gzip.open if str(path).endswith(".gz") else open
+    with opener(path, "rt", encoding="utf-8") as f:
+        rows = [line.rstrip("\\n").split("\\t", 8) for line in f if line.strip() and not line.startswith("#")]
+    df = pd.DataFrame([r for r in rows if len(r) == 9], columns=GFF_COLUMNS)
+    df["start"] = df["start"].astype(int)
+    df["end"] = df["end"].astype(int)
+    return df`,
   num: `def num(x):
     """Text like '3.5' -> number (None if it isn't one)."""
     try:
@@ -112,7 +137,7 @@ def translate(seq):
         rows.append({"id": f"s{i + 1}", "a": round(a, 3), "b": round(b, 3), "c": round(c, 3), "group": group})
     return rows`,
 };
-const HELP_IMPORTS: Record<string, string[]> = { read_fasta: ["import gzip"], read_fastq: ["import gzip"], read_vcf: ["import gzip"], demo: ["import random"] };
+const HELP_IMPORTS: Record<string, string[]> = { read_fasta: ["import gzip"], read_fastq: ["import gzip"], read_vcf: ["import gzip"], read_bed: ["import gzip", "import pandas as pd"], read_gff: ["import gzip", "import pandas as pd"], demo: ["import random"] };
 
 type DK = "none" | "df" | "rows" | "seqs" | "lines" | "json" | "files" | "tables";
 const PANDAS_OPS = new Set(["corr", "regress", "ttest", "wilcox", "anova", "chisq", "normal", "describe", "example"]);
@@ -184,7 +209,7 @@ export class PyGen implements Backend {
       case "read": {
         this.imp("import sys"); this.imp("from pathlib import Path");
         if (o.folder) { L.push(`folder = ${this.path(o.folder)}`); this.folder = "folder"; }
-        const base = this.folder || "Path.cwd()"; const type = o.ftype; const pandas = this.pandas || o.pandas || type === "excel" || type === "sav";
+        const base = this.folder || "Path.cwd()"; const type = o.ftype; const pandas = this.pandas || o.pandas || type === "excel" || type === "sav" || type === "bed" || type === "gff";
         if (o.file) L.push(`path = ${/[\\/]|^[A-Za-z]:/.test(o.file) ? `Path(r${S(o.file)})` : `${base} / ${S(o.file)}`}`);
         else if (this.argv && !o.all) { /* the command-line path */ }
         else if (!o.all) L.push(`matches = sorted(${base}.glob(${S(o.glob)}))`, `if not matches:`, `    sys.exit(f"No ${type.toUpperCase()} file found in {${base}}")`, `path = matches[0]`, `print(f"Reading {path.name}")`);
@@ -198,6 +223,7 @@ export class PyGen implements Backend {
             case "fasta": this.help("read_fasta"); return [`${out} = read_fasta(${pv})`];
             case "fastq": this.help("read_fastq"); return [`${out} = read_fastq(${pv})`];
             case "vcf": this.help("read_vcf"); return pandas ? (this.imp("import pandas as pd"), this.pkg("pandas"), [`${out} = pd.DataFrame(read_vcf(${pv}))`]) : [`${out} = read_vcf(${pv})`];
+            case "bed": case "gff": this.help("read_" + type); this.pkg("pandas"); return [`${out} = read_${type}(${pv})`];
             case "json": this.imp("import json"); return [`with open(${pv}, encoding="utf-8") as f:`, `    ${out} = json.load(f)`];
             default: return [`with open(${pv}, encoding="utf-8") as f:`, `    ${out} = [line.rstrip("\\n") for line in f]`];
           }
@@ -206,7 +232,7 @@ export class PyGen implements Backend {
         const kind: DK = type === "fasta" || type === "fastq" ? "seqs" : type === "json" ? "json" : type === "text" ? "lines" : pandas ? "df" : "rows";
         const out = kind === "seqs" ? (type === "fastq" ? "reads" : "records") : kind === "df" ? "df" : kind === "lines" ? "lines" : kind === "json" ? "data" : type === "vcf" ? "variants" : "rows";
         L.push(...reader("path", out));
-        this.unit = kind === "seqs" ? (type === "fastq" ? "reads" : "sequences") : kind === "lines" ? "lines" : type === "vcf" ? "variants" : "rows";
+        this.unit = kind === "seqs" ? (type === "fastq" ? "reads" : "sequences") : kind === "lines" ? "lines" : type === "vcf" ? "variants" : type === "bed" ? "intervals" : type === "gff" ? "features" : "rows";
         if (kind === "df") L.push(`print(f"{len(df)} rows, {len(df.columns)} columns")`); else if (kind !== "json") L.push(`print(f"{len(${out})} ${this.unit}")`);
         this.data = kind; this.v = out; break;
       }
@@ -409,7 +435,7 @@ export class PyGen implements Backend {
     const imps = [...this.imports].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
     if (imps.length) out.push(...imps, "");
     if (this.imports.has("import pandas as pd")) out.push(`pd.set_option("display.width", 200)`, `pd.set_option("display.max_columns", 50)`, "");
-    for (const h of ["num", "gc", "revcomp", "translate", "read_fasta", "read_fastq", "read_vcf", "write_fasta", "primes", "isprime", "fib", "demo"]) if (this.helpers.has(h)) out.push(...HELP[h].split("\n"), "");
+    for (const h of ["num", "gc", "revcomp", "translate", "read_fasta", "read_fastq", "read_vcf", "read_bed", "read_gff", "write_fasta", "primes", "isprime", "fib", "demo"]) if (this.helpers.has(h)) out.push(...HELP[h].split("\n"), "");
     for (const code of this.extra.values()) out.push(...code.split("\n"), "");
     const spans: [number, number][] = [];
     for (const b of blocks) {

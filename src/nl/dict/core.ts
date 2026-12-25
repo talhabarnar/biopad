@@ -13,7 +13,7 @@
 //   {xs} list/vector               {v} a name   {n} number   {s} quoted text   {out} the result's name
 import { Expr, emit, pretty } from "../expr";
 
-export type SlotType = "expr" | "list" | "var" | "mat" | "int" | "num" | "text" | "raw" | "col" | "cols" | "path";
+export type SlotType = "expr" | "list" | "var" | "mat" | "int" | "num" | "text" | "raw" | "col" | "cols" | "path" | "seq";
 export type Lang = "python" | "r" | "cpp" | "ps";
 export interface Entry {
   id: string; group: string;
@@ -31,6 +31,7 @@ export interface Entry {
   cppNeeds?: string[]; cppHelpers?: string[];
   why?: string;                          // shown when a language can't do it
   needsTable?: boolean;                  // only matches when a table is loaded
+  needsSeqs?: boolean;                   // only matches when sequences (FASTA/FASTQ) are loaded
 }
 export type SlotVal =
   | { k: "expr"; e: Expr; text: string }
@@ -47,7 +48,7 @@ export function helper(lang: Lang, name: string, code: string) { HELPERS[lang][n
 
 // ---------------------------------------------------------------- pattern compiler
 const LEAD = String.raw`^(?:(?:please\s+)?(?:calculate|compute|find|get|give me|show(?: me)?|print|tell me|work out|evaluate|determine|what(?:'s| is| are)|how (?:much|many) is|i want|do)\s+)?(?:the\s+|a\s+|an\s+)?`;
-const SLOT_RE: Record<SlotType, string> = { expr: "(.+?)", list: "(.+?)", var: "([A-Za-z_]\\w*)", mat: "([A-Za-z_]\\w*)", raw: "(.+?)", path: `("[^"]*"|'[^']*'|[^\\s"']+)`, col: "(.+?)", cols: "(.+?)", int: "(-?\\d+)", num: "(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)", text: `"([^"]*)"` };
+const SLOT_RE: Record<SlotType, string> = { expr: "(.+?)", list: "(.+?)", var: "([A-Za-z_]\\w*)", mat: "([A-Za-z_]\\w*)", raw: "(.+?)", seq: `"?([ACGTUNacgtunRYKMSWBDHVrykmswbdhv]+)"?`, path: `("[^"]*"|'[^']*'|[^\\s"']+)`, col: "(.+?)", cols: "(.+?)", int: "(-?\\d+)", num: "(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)", text: `"([^"]*)"` };
 export interface Compiled { entry: Entry; re: RegExp; names: string[] }
 export function compile(entry: Entry): Compiled[] {
   return entry.patterns.map((p) => {

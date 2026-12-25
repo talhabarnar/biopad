@@ -4,10 +4,12 @@ import { MATH } from "./math";
 import { STATS } from "./stats";
 import { SYSTEM } from "./system";
 import { MODELLING } from "./modelling";
+import { SEQUENCES } from "./sequences";
+import { GENOMICS } from "./genomics";
 import type { Expr } from "../expr";
 
 // procedures on tables come first: their patterns are narrower than the math ones
-export const DICT: Entry[] = [...SYSTEM, ...STATS, ...MODELLING, ...MATH];
+export const DICT: Entry[] = [...SYSTEM, ...SEQUENCES, ...GENOMICS, ...STATS, ...MODELLING, ...MATH];
 export const BY_ID = new Map(DICT.map((e) => [e.id, e]));
 let compiled: Compiled[] | null = null;
 const all = () => (compiled ??= DICT.flatMap(compile));
@@ -16,6 +18,7 @@ export interface DictCtx {
   parse(src: string): Expr | null;               // formula parser (rejects English words)
   vectors: Set<string>; matrices: Set<string>; scalars: Set<string>;
   hasTable: boolean;                              // a table is loaded, so a bare name can be a column
+  hasSeqs?: boolean;                              // sequences are loaded
 }
 export interface DictMatch { entry: Entry; slots: Record<string, SlotVal>; out: string }
 
@@ -33,6 +36,7 @@ export function matchDict(sentence: string, ctx: DictCtx): DictMatch | null {
   const om = OUT_RE.exec(s); if (om) { out = om[1]; s = s.slice(0, om.index); }
   for (const c of all()) {
     if (c.entry.needsTable && !ctx.hasTable) continue;
+    if (c.entry.needsSeqs && !ctx.hasSeqs) continue;
     const m = c.re.exec(s); if (!m) continue;
     const slots: Record<string, SlotVal> = {}; let ok = true;
     // a slot can appear in several alternatives; only one of them captured text
@@ -59,6 +63,7 @@ function slotVal(type: string, raw: string | undefined, ctx: DictCtx): SlotVal |
     case "int": return /^-?\d+$/.test(t) ? { k: "num", v: parseInt(t, 10) } : null;
     case "num": return /^-?\d+(\.\d+)?(e-?\d+)?$/i.test(t) ? { k: "num", v: parseFloat(t) } : null;
     case "text": return { k: "text", s: t };
+    case "seq": return /^[ACGTUNRYKMSWBDHV]+$/i.test(t) ? { k: "text", s: t.toUpperCase() } : null;
     case "raw": return t ? { k: "text", s: t } : null;
     case "path": { const v = t.replace(/^["']|["']$/g, ""); return v ? { k: "text", s: v } : null; }
     case "list": return listVal(t, ctx);

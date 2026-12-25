@@ -8,6 +8,24 @@ const S = JSON.stringify;
 const R_RESERVED = new Set("if else repeat while function for next break TRUE FALSE NULL Inf NaN NA NA_integer_ NA_real_ NA_character_ in".split(" "));
 const q = (c: string) => (/^[A-Za-z.][\w.]*$/.test(c) && !R_RESERVED.has(c) ? c : "`" + c.replace(/`/g, "") + "`");
 const HELP: Record<string, string> = {
+  read_bed: `read_bed <- function(path) {
+  # BED -> data frame; start is 0-based, end is exclusive
+  lines <- readLines(path, warn = FALSE)
+  lines <- lines[nzchar(trimws(lines)) & !grepl("^(#|track|browser)", lines)]
+  parts <- strsplit(lines, "\\t", fixed = TRUE)
+  width <- max(lengths(parts))
+  cols <- c("chrom", "start", "end", "name", "score", "strand", "thickStart", "thickEnd", "itemRgb", "blockCount", "blockSizes", "blockStarts")[seq_len(width)]
+  df <- as.data.frame(do.call(rbind, lapply(parts, function(p) c(p, rep("", width - length(p))))), stringsAsFactors = FALSE)
+  names(df) <- cols
+  df$start <- as.integer(df$start); df$end <- as.integer(df$end)
+  df
+}`,
+  read_gff: `read_gff <- function(path) {
+  # GFF3 / GTF -> data frame; start and end are 1-based and inclusive
+  df <- read.delim(path, header = FALSE, comment.char = "#", quote = "", stringsAsFactors = FALSE,
+                   col.names = c("seqid", "source", "type", "start", "end", "score", "strand", "phase", "attributes"))
+  df
+}`,
   home: `home_dir <- function() normalizePath(Sys.getenv(if (.Platform$OS.type == "windows") "USERPROFILE" else "HOME"), winslash = "/")`,
   read_fasta: `read_fasta <- function(path) {
   # FASTA -> data frame with id, desc, seq
@@ -183,6 +201,7 @@ export class RGen implements Backend {
             case "fasta": this.help("read_fasta"); return `read_fasta(${pv})`;
             case "fastq": this.help("read_fastq"); return `read_fastq(${pv})`;
             case "vcf": this.help("read_vcf"); return `read_vcf(${pv})`;
+            case "bed": case "gff": this.help("read_" + type); return `read_${type}(${pv})`;
             case "json": this.lib("jsonlite"); return `jsonlite::fromJSON(${pv})`;
             default: return `readLines(${pv}, warn = FALSE)`;
           }
@@ -191,7 +210,7 @@ export class RGen implements Backend {
         const kind: DK = type === "fasta" || type === "fastq" ? "seqs" : type === "json" ? "json" : type === "text" ? "lines" : "df";
         const out = kind === "seqs" ? (type === "fastq" ? "reads" : "records") : kind === "lines" ? "lines" : kind === "json" ? "data" : type === "vcf" ? "variants" : "df";
         L.push(`${out} <- ${reader("path")}`);
-        this.unit = kind === "seqs" ? (type === "fastq" ? "reads" : "sequences") : kind === "lines" ? "lines" : type === "vcf" ? "variants" : "rows";
+        this.unit = kind === "seqs" ? (type === "fastq" ? "reads" : "sequences") : kind === "lines" ? "lines" : type === "vcf" ? "variants" : type === "bed" ? "intervals" : type === "gff" ? "features" : "rows";
         L.push(kind === "lines" ? `cat(length(${out}), "lines\\n")` : kind === "json" ? `str(${out}, max.level = 1)` : kind === "seqs" ? `cat(nrow(${out}), ${S(this.unit + "\n")})` : `cat(nrow(${out}), "rows,", ncol(${out}), "columns\\n")`);
         this.data = kind; this.v = out; break;
       }
@@ -353,7 +372,7 @@ export class RGen implements Backend {
       `if (nzchar(user_lib)) { dir.create(user_lib, recursive = TRUE, showWarnings = FALSE); .libPaths(c(user_lib, .libPaths())) }`,
       ...(cran.length ? [`for (pkg in c(${cran.map((x) => S(x)).join(", ")})) {`, `  if (!requireNamespace(pkg, quietly = TRUE)) install.packages(pkg, lib = .libPaths()[1], repos = "https://cloud.r-project.org")`, `}`] : []),
       ...(bioc.length ? [`for (pkg in c(${bioc.map((x) => S(x)).join(", ")})) {`, `  if (!requireNamespace(pkg, quietly = TRUE)) {`, `    if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager", lib = .libPaths()[1], repos = "https://cloud.r-project.org")`, `    BiocManager::install(pkg, lib = .libPaths()[1], ask = FALSE, update = FALSE)`, `  }`, `}`] : []));    out.push("");
-    for (const h of ["home", "gc", "revcomp", "translate", "read_fasta", "read_fastq", "read_vcf", "write_fasta", "primes", "isprime", "fib", "gcd", "demo", "solve", "limit"]) if (this.helpers.has(h)) out.push(...HELP[h].split("\n"), "");
+    for (const h of ["home", "gc", "revcomp", "translate", "read_fasta", "read_fastq", "read_vcf", "read_bed", "read_gff", "write_fasta", "primes", "isprime", "fib", "gcd", "demo", "solve", "limit"]) if (this.helpers.has(h)) out.push(...HELP[h].split("\n"), "");
     for (const code of this.extra.values()) out.push(...code.split("\n"), "");
     const spans: [number, number][] = [];
     for (const b of blocks) {

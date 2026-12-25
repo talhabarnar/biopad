@@ -1,0 +1,9 @@
+Read "variants.vcf"
+Keep only the PASS variants
+Keep the variants with a quality of at least 20
+Count the variants per chromosome
+Count the variant types
+Transition/transversion ratio
+Extract DP from the INFO column
+Count the genotypes per sample
+Save the variants as a BED file "variants.bed"

@@ -136,7 +136,7 @@ function stmt(st: Stmt, ctx: Ctx): R {
   let m = /^\$?(\w+)\s*(?:=|<-)\s*(?:pd\.read_(?:csv|table)|read\.(?:csv|delim|table)|readr::read_csv|Import-Csv(?:\s+-Path)?)\s*\(?\s*(["'])([^"']+)\2/i.exec(c);
   if (m) { ctx.table = m[1]; return { sentence: `Read ${q(m[3])}` }; }
   m = /^\$?(\w+)\s*(?:=|<-)\s*(?:pd\.read_excel|readxl::read_excel)\(\s*(["'])([^"']+)\2/.exec(c); if (m) { ctx.table = m[1]; return { sentence: `Read ${q(m[3])}` }; }
-  m = /^\$?(\w+)\s*(?:=|<-)\s*(?:pd\.read_spss|haven::read_sav|read_sav|pyreadstat\.read_sav)\(\s*(["'])([^"']+)\2/.exec(c); if (m) { ctx.table = m[1]; return { sentence: `Read ${q(m[3])}` }; }
+  m = /^\$?(\w+)\s*(?:=|<-)\s*(?:pd\.read_s[p]ss|haven::read_sav|read_sav|pyreadstat\.read_sav)\(\s*(["'])([^"']+)\2/.exec(c); if (m) { ctx.table = m[1]; return { sentence: `Read ${q(m[3])}` }; }
   if (L === "python") {
     if (/^(import|from)\s/.test(c)) return { note: `Uses ${c.replace(/^from\s+(\S+).*/, "$1").replace(/^import\s+/, "").replace(/\s+as\s+\w+/g, "")}.`, skip: true };
     if (/^pd\.set_option|^plt\.(figure|tight_layout|show|close|xlabel|ylabel|title)\b/.test(c)) return { skip: true, note: "Plot/display setting." };
