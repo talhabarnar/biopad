@@ -91,7 +91,13 @@ print(table({df}[["${to}"]]))`; },
 print({df}["{y:txt}_group"].value_counts().sort_index())`,
       r: R`breaks <- unique(quantile({df}[[{y}]], probs = seq(0, 1, length.out = {k} + 1), na.rm = TRUE))
 {df}[["{y:txt}_group"]] <- cut({df}[[{y}]], breaks, include.lowest = TRUE, labels = FALSE)
-print(table({df}[["{y:txt}_group"]]))` }, { slots: { y: "col", k: "int" } }),
+print(table({df}[["{y:txt}_group"]]))`,
+      cpp: R`{ auto x = {df}.num({y}); std::vector<double> v; for (double d : x) if (!std::isnan(d)) v.push_back(d); std::sort(v.begin(), v.end());
+  auto q = [&](double p) { double h = (v.size() - 1) * p; size_t lo = (size_t)std::floor(h), hi = (size_t)std::ceil(h); return v[lo] + (h - lo) * (v[hi] - v[lo]); };
+  std::vector<double> br; for (int k = 0; k <= {k}; ++k) br.push_back(q((double)k / {k})); br.erase(std::unique(br.begin(), br.end()), br.end());
+  {df}.cols.push_back("{y:txt}_group"); std::map<int, int> count;
+  for (size_t i = 0; i < x.size(); ++i) { std::string g; if (!std::isnan(x[i])) { int b = 1; while (b < (int)br.size() - 1 && x[i] > br[b]) ++b; g = std::to_string(b); count[b]++; } {df}.rows[i].push_back(g); }
+  for (auto& [b, n] : count) std::cout << b << "\t" << n << "\n"; }` }, { cppNeeds: ["table"], cppHelpers: ["mapinc"], slots: { y: "col", k: "int" } }),
   P("rank", "Preparing data", ["rank {y}", "(add|compute) ranks (of|for) {y}"], "Rank reads",
     { py: R`{df}["{y:txt}_rank"] = {df}[{y}].rank()
 print({df}[[{y}, "{y:txt}_rank"]].head())`, r: R`{df}[["{y:txt}_rank"]] <- rank({df}[[{y}]], na.last = "keep")
@@ -408,8 +414,13 @@ print("partial r =", round(r, 4), " df =", dof, " p =", round(2 * stats.t.sf(abs
       r: R`d <- na.omit({df}[c({x}, {y}, {zs})])
 rx <- resid(lm(d[[{x}]] ~ ., data = d[{zs}])); ry <- resid(lm(d[[{y}]] ~ ., data = d[{zs}]))
 r <- cor(rx, ry); dof <- nrow(d) - 2 - length({zs})
-cat("partial r =", round(r, 4), " df =", dof, " p =", round(2 * pt(-abs(r * sqrt(dof / (1 - r^2))), dof), 6), "\n")` },
-    { slots: { x: "col", y: "col", zs: "cols" }, pyImports: ["import numpy as np", ...SC], pyPkgs: ["numpy", ...SCP] }),
+cat("partial r =", round(r, 4), " df =", dof, " p =", round(2 * pt(-abs(r * sqrt(dof / (1 - r^2))), dof), 6), "\n")`,
+      cpp: R`{ std::vector<std::string> names = {{x}, {y}}; for (auto& z : std::vector<std::string>{zs}) names.push_back(z); std::vector<std::vector<double>> c; for (auto& nm : names) c.push_back({df}.num(nm));
+  std::vector<std::vector<double>> rows; for (size_t i = 0; i < c[0].size(); ++i) { std::vector<double> r; bool ok = true; for (auto& v : c) { if (std::isnan(v[i])) ok = false; r.push_back(v[i]); } if (ok) rows.push_back(r); }
+  size_t k = names.size(), n = rows.size(); Mat R(k, std::vector<double>(k)); for (size_t a = 0; a < k; ++a) for (size_t b = 0; b < k; ++b) { std::vector<double> va, vb; for (auto& r : rows) { va.push_back(r[a]); vb.push_back(r[b]); } R[a][b] = pearson(va, vb); }
+  Mat P = inverse(R); double r = -P[0][1] / std::sqrt(P[0][0] * P[1][1]); double dof = n - 2.0 - (k - 2), t = r * std::sqrt(dof / (1 - r * r));
+  std::cout << "partial r = " << r << "  df = " << dof << "  p = " << t_p_two_sided(t, dof) << "\n"; }` },
+    { cppNeeds: ["mat", "corr", "dist", "table"], slots: { x: "col", y: "col", zs: "cols" }, pyImports: ["import numpy as np", ...SC], pyPkgs: ["numpy", ...SCP] }),
   P("std_regression", "Correlation & regression", ["(linear )?regression of {y} on {xs} with (standardi(s|z)ed coefficients|betas)", "standardi(s|z)ed regression of {y} on {xs}"], "Regression of a on b and c with standardized coefficients",
     { py: R`d = {df}[[{y}] + {xs}].dropna()
 model = smf.ols('{y:f} ~ {xs:f}', data=d).fit()
@@ -430,8 +441,12 @@ for i, name in enumerate(X.columns):
     if name != "const":
         print(name, " VIF =", round(variance_inflation_factor(X.values, i), 4))`,
       r: R`X <- na.omit({df}[{xs}])
-for (v in {xs}) { r2 <- summary(lm(X[[v]] ~ ., data = X[setdiff({xs}, v)]))$r.squared; cat(v, " VIF =", round(1 / (1 - r2), 4), "\n") }` },
-    { slots: { xs: "cols" }, pyImports: SM, pyPkgs: SMP }),
+for (v in {xs}) { r2 <- summary(lm(X[[v]] ~ ., data = X[setdiff({xs}, v)]))$r.squared; cat(v, " VIF =", round(1 / (1 - r2), 4), "\n") }`,
+      cpp: R`{ std::vector<std::string> names = {xs}; std::vector<std::vector<double>> c; for (auto& nm : names) c.push_back({df}.num(nm));
+  std::vector<std::vector<double>> rows; for (size_t i = 0; i < c[0].size(); ++i) { std::vector<double> r; bool ok = true; for (auto& v : c) { if (std::isnan(v[i])) ok = false; r.push_back(v[i]); } if (ok) rows.push_back(r); }
+  size_t k = names.size(); Mat R(k, std::vector<double>(k)); for (size_t a = 0; a < k; ++a) for (size_t b = 0; b < k; ++b) { std::vector<double> va, vb; for (auto& r : rows) { va.push_back(r[a]); vb.push_back(r[b]); } R[a][b] = pearson(va, vb); }
+  Mat P = inverse(R); for (size_t j = 0; j < k; ++j) std::cout << std::left << std::setw(14) << names[j] << std::right << " VIF = " << P[j][j] << "\n"; }` },
+    { cppNeeds: ["mat", "corr", "table"], slots: { xs: "cols" }, pyImports: SM, pyPkgs: SMP }),
   P("stepwise", "Correlation & regression", ["(stepwise|backward) regression of {y} on {xs}"], "Stepwise regression of a on b, c and group",
     { py: R`terms = list({xs})
 d = {df}[[{y}] + terms].dropna()
