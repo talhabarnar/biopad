@@ -7,10 +7,11 @@ import { MODELLING } from "./modelling";
 import { SEQUENCES } from "./sequences";
 import { GENOMICS } from "./genomics";
 import { OMICS } from "./omics";
+import { STATS2 } from "./stats2";
 import type { Expr } from "../expr";
 
 // procedures on tables come first: their patterns are narrower than the math ones
-export const DICT: Entry[] = [...SYSTEM, ...SEQUENCES, ...GENOMICS, ...OMICS, ...STATS, ...MODELLING, ...MATH];
+export const DICT: Entry[] = [...SYSTEM, ...SEQUENCES, ...GENOMICS, ...OMICS, ...STATS2, ...STATS, ...MODELLING, ...MATH];
 export const BY_ID = new Map(DICT.map((e) => [e.id, e]));
 let compiled: Compiled[] | null = null;
 const all = () => (compiled ??= DICT.flatMap(compile));

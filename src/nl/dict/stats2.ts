@@ -1,0 +1,235 @@
+// More statistics procedures on a loaded table: Welch and repeated-measures ANOVA, Dunn's post hoc test,
+// Wilcoxon signed-rank, agreement (kappa, Bland-Altman), 2x2 tables (odds ratio, relative risk, diagnostic accuracy),
+// logistic odds ratios, outliers, normality by group, bootstrap intervals, running and rescaled columns.
+import { Entry, helper } from "./core";
+
+const R = String.raw;
+type T = Partial<Pick<Entry, "py" | "r">>;
+const P = (id: string, group: string, patterns: string | string[], example: string, code: T, more: Partial<Entry> = {}): Entry => ({
+  id, group, patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", needsTable: true,
+  why: "This procedure is available in Python and R. Switch the language in the panel.", ...code, ...more,
+  pyImports: ["import pandas as pd", "import numpy as np", ...(more.pyImports ?? [])], pyPkgs: ["pandas", "numpy", ...(more.pyPkgs ?? [])],
+});
+const SC = ["from scipy import stats"], SCP = ["scipy"];
+const PLT = ["import matplotlib.pyplot as plt"];
+
+helper("python", "holm", R`def holm(pvalues):
+    """Holm-adjusted p-values (same as R's p.adjust(method = "holm"))."""
+    p = np.asarray(pvalues, dtype=float); order = np.argsort(p); m = len(p)
+    adj = np.empty(m); running = 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (m - rank) * p[i])); adj[i] = running
+    return adj`);
+helper("python", "two_by_two", R`def two_by_two(df, row, col):
+    """Counts a, b, c, d of a 2x2 table: rows = row column (1/yes first), columns = col column (1/yes first)."""
+    d = df[[row, col]].dropna()
+    pos = lambda s: s.astype(str).str.lower().isin(["1", "1.0", "yes", "true", "y", "positive", "pos"])
+    r, c = pos(d[row]), pos(d[col])
+    return int((r & c).sum()), int((r & ~c).sum()), int((~r & c).sum()), int((~r & ~c).sum())`);
+helper("r", "two_by_two", R`two_by_two <- function(df, row, col) {
+  # counts a, b, c, d of a 2x2 table: rows = row column (1/yes first), columns = col column (1/yes first)
+  d <- df[complete.cases(df[c(row, col)]), ]
+  pos <- function(x) tolower(as.character(x)) %in% c("1", "yes", "true", "y", "positive", "pos")
+  r <- pos(d[[row]]); k <- pos(d[[col]])
+  c(a = sum(r & k), b = sum(r & !k), c = sum(!r & k), d = sum(!r & !k))
+}`);
+
+export const STATS2: Entry[] = [
+  P("welch_anova", "Comparing groups", ["welch('s)? anova (of|for) {y} by {g}", "anova (of|for) {y} by {g} (with|assuming) unequal variances"], "Welch ANOVA of yield by fertilizer",
+    { py: R`from statsmodels.stats.oneway import anova_oneway
+d = {df}[[{y}, {g}]].dropna()
+res = anova_oneway(d[{y}], d[{g}], use_var="unequal", welch_correction=True)
+print(f"Welch's ANOVA: F = {res.statistic:.4f}, df = {res.df_num:.0f}, {res.df_denom:.2f}, p = {res.pvalue:.4g}")`,
+      r: R`res <- oneway.test({df}[[{y}]] ~ factor({df}[[{g}]]), var.equal = FALSE)
+cat(sprintf("Welch's ANOVA: F = %.4f, df = %.0f, %.2f, p = %.4g\n", res$statistic, res$parameter[1], res$parameter[2], res$p.value))` },
+    { slots: { y: "col", g: "col" }, pyPkgs: ["statsmodels"] }),
+  P("rm_anova", "Comparing groups", ["repeated(-| )measures anova (of|for|across) {cols}", "within(-| )subjects? anova (of|for) {cols}"], "Repeated measures ANOVA of q1, q2 and q3",
+    { py: R`from statsmodels.stats.anova import AnovaRM
+d = {df}[{cols}].dropna().reset_index(drop=True)
+long = d.reset_index().melt(id_vars="index", var_name="condition", value_name="value")
+res = AnovaRM(long, "value", "index", within=["condition"]).fit()
+print(res.anova_table.round(4).to_string())
+print(d.mean().round(4).to_string())`,
+      r: R`d <- na.omit({df}[{cols}]); d$subject <- factor(seq_len(nrow(d)))
+long <- data.frame(subject = rep(d$subject, length({cols})), condition = factor(rep({cols}, each = nrow(d))), value = unlist(d[{cols}], use.names = FALSE))
+print(summary(aov(value ~ condition + Error(subject / condition), data = long)))
+print(round(colMeans(d[{cols}]), 4))` },
+    { slots: { cols: "cols" }, pyPkgs: ["statsmodels"] }),
+  P("dunn", "Comparing groups", ["dunn('s)? (post hoc )?test (of|for) {y} by {g}", "post hoc (test )?(after|for) (the )?kruskal(-| )wallis (test )?(of|for) {y} by {g}"], "Dunn's test of a by tissue",
+    { py: R`d = {df}[[{y}, {g}]].dropna()
+ranks = d[{y}].rank()
+N = len(d)
+ties = d[{y}].value_counts()
+C = ((ties ** 3) - ties).sum() / (12 * (N - 1))
+info = ranks.groupby(d[{g}]).agg(["mean", "size"])
+rows = []
+names = sorted(info.index, key=str)
+for i, a in enumerate(names):
+    for b in names[i + 1:]:
+        z = (info.loc[a, "mean"] - info.loc[b, "mean"]) / np.sqrt((N * (N + 1) / 12 - C) * (1 / info.loc[a, "size"] + 1 / info.loc[b, "size"]))
+        rows.append((f"{a} - {b}", z, 2 * stats.norm.sf(abs(z))))
+out = pd.DataFrame(rows, columns=["comparison", "z", "p"])
+out["p (Holm)"] = holm(out["p"])
+print(out.round(4).to_string(index=False))`,
+      r: R`d <- {df}[complete.cases({df}[c({y}, {g})]), ]; r <- rank(d[[{y}]]); N <- nrow(d)
+t <- table(d[[{y}]]); C <- sum(t^3 - t) / (12 * (N - 1))
+g <- factor(d[[{g}]]); m <- tapply(r, g, mean); n <- tapply(r, g, length); lv <- sort(levels(g))
+out <- do.call(rbind, combn(lv, 2, function(p) { z <- (m[p[1]] - m[p[2]]) / sqrt((N * (N + 1) / 12 - C) * (1 / n[p[1]] + 1 / n[p[2]]))
+  data.frame(comparison = paste(p[1], "-", p[2]), z = unname(z), p = 2 * pnorm(-abs(unname(z)))) }, simplify = FALSE))
+out$"p (Holm)" <- p.adjust(out$p, "holm"); print(out, digits = 4, row.names = FALSE)` },
+    { slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP, pyHelpers: ["holm"] }),
+  P("wilcoxon_paired", "Comparing groups", ["wilcoxon signed(-| )rank(s)? test (of|between|for) {a} and {b}", "wilcoxon test (of|between) {a} and {b} paired", "paired wilcoxon test (of|between) {a} and {b}"], "Wilcoxon signed-rank test between a and b",
+    { py: R`d = {df}[[{a}, {b}]].dropna()
+res = stats.wilcoxon(d[{a}], d[{b}], correction=False, method="approx")
+diff = d[{a}] - d[{b}]
+print("n =", len(d), " median difference =", round(diff.median(), 4))
+nonzero = diff[diff != 0]
+v = stats.rankdata(nonzero.abs())[(nonzero > 0).values].sum()
+print(f"Wilcoxon signed-rank: V = {v:.1f}, p = {res.pvalue:.4g}")`,
+      r: R`d <- na.omit({df}[c({a}, {b})]); diff <- d[[{a}]] - d[[{b}]]
+res <- wilcox.test(d[[{a}]], d[[{b}]], paired = TRUE, exact = FALSE, correct = FALSE)
+cat("n =", nrow(d), " median difference =", round(median(diff), 4), "\n")
+cat(sprintf("Wilcoxon signed-rank: V = %.1f, p = %.4g\n", res$statistic, res$p.value))` },
+    { slots: { a: "col", b: "col" }, pyImports: SC, pyPkgs: SCP }),
+  P("kappa", "Agreement", ["cohen('s)? kappa (between|of|for) {a} and {b}", "(inter(-| )rater )?agreement (between|of) {a} and {b}"], "Cohen's kappa between q1 and q2",
+    { py: R`d = {df}[[{a}, {b}]].dropna().astype(str)
+labels = sorted(set(d[{a}]) | set(d[{b}]))
+table = pd.crosstab(d[{a}], d[{b}]).reindex(index=labels, columns=labels, fill_value=0)
+print(table.to_string())
+n = table.values.sum()
+po = np.trace(table.values) / n
+pe = (table.sum(axis=1).values * table.sum(axis=0).values).sum() / n ** 2
+kappa = (po - pe) / (1 - pe)
+print(f"observed agreement = {po:.4f}, chance agreement = {pe:.4f}, Cohen's kappa = {kappa:.4f}")`,
+      r: R`d <- na.omit({df}[c({a}, {b})]); lv <- sort(unique(c(as.character(d[[{a}]]), as.character(d[[{b}]]))))
+tab <- table(factor(d[[{a}]], levels = lv), factor(d[[{b}]], levels = lv)); print(tab)
+n <- sum(tab); po <- sum(diag(tab)) / n; pe <- sum(rowSums(tab) * colSums(tab)) / n^2
+cat(sprintf("observed agreement = %.4f, chance agreement = %.4f, Cohen's kappa = %.4f\n", po, pe, (po - pe) / (1 - pe)))` },
+    { slots: { a: "col", b: "col" } }),
+  P("bland_altman", "Agreement", ["bland(-| )altman( plot| analysis)? (of|for|between) {a} and {b}", "limits of agreement (of|for|between) {a} and {b}"], "Bland-Altman plot of sepal_length and petal_length",
+    { py: R`d = {df}[[{a}, {b}]].dropna()
+mean = (d[{a}] + d[{b}]) / 2
+diff = d[{a}] - d[{b}]
+bias, sd = diff.mean(), diff.std()
+print(f"n = {len(d)}, bias (mean difference) = {bias:.4f}, sd = {sd:.4f}")
+print(f"95% limits of agreement: {bias - 1.96 * sd:.4f} to {bias + 1.96 * sd:.4f}")
+plt.figure(figsize=(6.5, 4.5))
+plt.scatter(mean, diff, s=14)
+for y, style in ((bias, "-"), (bias - 1.96 * sd, "--"), (bias + 1.96 * sd, "--")):
+    plt.axhline(y, color="grey", linestyle=style)
+plt.xlabel("mean of the two"); plt.ylabel("difference")
+plt.tight_layout()
+plt.savefig("bland_altman.png", dpi=150)
+plt.close()
+print("Saved plot to bland_altman.png")`,
+      r: R`d <- na.omit({df}[c({a}, {b})]); m <- (d[[{a}]] + d[[{b}]]) / 2; df_ <- d[[{a}]] - d[[{b}]]; bias <- mean(df_); s <- sd(df_)
+cat(sprintf("n = %d, bias (mean difference) = %.4f, sd = %.4f\n95%% limits of agreement: %.4f to %.4f\n", nrow(d), bias, s, bias - 1.96 * s, bias + 1.96 * s))
+png("bland_altman.png", width = 975, height = 675, res = 150); plot(m, df_, pch = 19, cex = 0.6, xlab = "mean of the two", ylab = "difference")
+abline(h = c(bias, bias - 1.96 * s, bias + 1.96 * s), lty = c(1, 2, 2), col = "grey"); invisible(dev.off())
+cat("Saved plot to bland_altman.png\n")` },
+    { slots: { a: "col", b: "col" }, pyImports: PLT, pyPkgs: ["matplotlib"] }),
+  P("risk_2x2", "2x2 tables", ["(odds ratio|relative risk|risk ratio|risk difference)( and (odds ratio|relative risk|risk ratio))? (of|for) {x} (and|on|with) {y}", "2(x| by )2 table (of|for) {x} (and|by) {y}"], "Odds ratio of treated and response",
+    { py: R`a, b, c, d = two_by_two({df}, {x}, {y})
+print(f"                 {y:txt}=yes  {y:txt}=no")
+print(f"{x:txt}=yes {a:>12} {b:>10}\n{x:txt}=no  {c:>12} {d:>10}")
+if min(a, b, c, d) == 0:
+    a, b, c, d = a + 0.5, b + 0.5, c + 0.5, d + 0.5
+    print("(0.5 added to every cell because one was empty)")
+odds = (a * d) / (b * c); se_or = np.sqrt(1 / a + 1 / b + 1 / c + 1 / d)
+r1, r0 = a / (a + b), c / (c + d); rr = r1 / r0; se_rr = np.sqrt(1 / a - 1 / (a + b) + 1 / c - 1 / (c + d))
+rd = r1 - r0; se_rd = np.sqrt(r1 * (1 - r1) / (a + b) + r0 * (1 - r0) / (c + d))
+print(f"odds ratio      = {odds:.4f}  (95% CI {np.exp(np.log(odds) - 1.96 * se_or):.4f} to {np.exp(np.log(odds) + 1.96 * se_or):.4f})")
+print(f"relative risk   = {rr:.4f}  (95% CI {np.exp(np.log(rr) - 1.96 * se_rr):.4f} to {np.exp(np.log(rr) + 1.96 * se_rr):.4f})")
+print(f"risk difference = {rd:.4f}  (95% CI {rd - 1.96 * se_rd:.4f} to {rd + 1.96 * se_rd:.4f})" + (f"; number needed to treat = {abs(1 / rd):.1f}" if rd else ""))`,
+      r: R`k <- two_by_two({df}, {x}, {y}); a <- k[["a"]]; b <- k[["b"]]; c <- k[["c"]]; d <- k[["d"]]
+print(matrix(c(a, c, b, d), 2, dimnames = list(paste0({x}, c("=yes", "=no")), paste0({y}, c("=yes", "=no")))))
+if (min(a, b, c, d) == 0) { a <- a + 0.5; b <- b + 0.5; c <- c + 0.5; d <- d + 0.5; cat("(0.5 added to every cell because one was empty)\n") }
+or <- a * d / (b * c); se_or <- sqrt(1 / a + 1 / b + 1 / c + 1 / d)
+r1 <- a / (a + b); r0 <- c / (c + d); rr <- r1 / r0; se_rr <- sqrt(1 / a - 1 / (a + b) + 1 / c - 1 / (c + d))
+rd <- r1 - r0; se_rd <- sqrt(r1 * (1 - r1) / (a + b) + r0 * (1 - r0) / (c + d))
+cat(sprintf("odds ratio      = %.4f  (95%% CI %.4f to %.4f)\n", or, exp(log(or) - 1.96 * se_or), exp(log(or) + 1.96 * se_or)))
+cat(sprintf("relative risk   = %.4f  (95%% CI %.4f to %.4f)\n", rr, exp(log(rr) - 1.96 * se_rr), exp(log(rr) + 1.96 * se_rr)))
+cat(sprintf("risk difference = %.4f  (95%% CI %.4f to %.4f)%s\n", rd, rd - 1.96 * se_rd, rd + 1.96 * se_rd, if (rd != 0) sprintf("; number needed to treat = %.1f", abs(1 / rd)) else ""))` },
+    { slots: { x: "col", y: "col" }, pyHelpers: ["two_by_two"], rHelpers: ["two_by_two"] }),
+  P("diag_test", "2x2 tables", ["(sensitivity and specificity|diagnostic accuracy|diagnostic test (statistics|performance)) of {x} (against|for|versus|vs\\.?|compared to) {y}"], "Sensitivity and specificity of before against after",
+    { py: R`tp, fp, fn, tn = two_by_two({df}, {x}, {y})
+print(f"true positives {tp}, false positives {fp}, false negatives {fn}, true negatives {tn}")
+ratio = lambda p, q: p / q if q else float("nan")
+sens, spec = ratio(tp, tp + fn), ratio(tn, tn + fp)
+for label, value in [("sensitivity", sens), ("specificity", spec), ("positive predictive value", ratio(tp, tp + fp)), ("negative predictive value", ratio(tn, tn + fn)),
+                     ("accuracy", ratio(tp + tn, tp + fp + fn + tn)), ("positive likelihood ratio", ratio(sens, 1 - spec)), ("negative likelihood ratio", ratio(1 - sens, spec))]:
+    print(f"{label:<27}{value:.4f}")`,
+      r: R`k <- two_by_two({df}, {x}, {y}); tp <- k[["a"]]; fp <- k[["b"]]; fn <- k[["c"]]; tn <- k[["d"]]
+cat("true positives", tp, ", false positives", fp, ", false negatives", fn, ", true negatives", tn, "\n")
+sens <- tp / (tp + fn); spec <- tn / (tn + fp)
+v <- c("sensitivity" = sens, "specificity" = spec, "positive predictive value" = tp / (tp + fp), "negative predictive value" = tn / (tn + fn),
+       "accuracy" = (tp + tn) / (tp + fp + fn + tn), "positive likelihood ratio" = sens / (1 - spec), "negative likelihood ratio" = (1 - sens) / spec)
+for (k in names(v)) cat(sprintf("%-27s%.4f\n", k, v[[k]]))` },
+    { slots: { x: "col", y: "col" }, pyHelpers: ["two_by_two"], rHelpers: ["two_by_two"] }),
+  P("odds_ratios", "Models", ["odds ratios (of|for) {y} (on|by|from) {xs}", "logistic regression odds ratios (of|for) {y} (on|by) {xs}"], "Odds ratios of response on age and dose",
+    { py: R`import statsmodels.formula.api as smf
+d = {df}[[{y}] + {xs}].dropna()
+model = smf.logit(f"Q('{y:txt}') ~ " + " + ".join(f"Q('{c}')" for c in {xs}), data=d).fit(disp=0)
+ci = np.exp(model.conf_int())
+out = pd.DataFrame({"odds ratio": np.exp(model.params), "2.5%": ci[0], "97.5%": ci[1], "p": model.pvalues})
+out.index = ["(intercept)"] + {xs}
+print(out.round(4).to_string())`,
+      r: R`d <- na.omit({df}[c({y}, {xs})]); m <- glm(reformulate(sprintf("\x60%s\x60", {xs}), sprintf("\x60%s\x60", {y})), data = d, family = binomial)
+ci <- confint.default(m); out <- data.frame("odds ratio" = exp(coef(m)), "2.5%" = exp(ci[, 1]), "97.5%" = exp(ci[, 2]), p = summary(m)$coefficients[, 4], check.names = FALSE)
+rownames(out) <- c("(intercept)", {xs}); print(round(out, 4))` },
+    { slots: { y: "col", xs: "cols" }, pyPkgs: ["statsmodels"] }),
+  P("outliers", "Describing", ["(find|show|list) (the )?outliers (in|of) {y}", "outliers (in|of) {y}"], "Find the outliers in a",
+    { py: R`x = {df}[{y}]
+q1, q3 = x.quantile(0.25), x.quantile(0.75)
+lo, hi = q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)
+out = {df}[(x < lo) | (x > hi)]
+print(f"{len(out)} outliers outside {lo:.4g} to {hi:.4g} (1.5 x IQR rule)")
+print(out.head(20).to_string())`,
+      r: R`x <- {df}[[{y}]]; q <- quantile(x, c(0.25, 0.75), na.rm = TRUE, type = 7); lo <- q[[1]] - 1.5 * diff(q); hi <- q[[2]] + 1.5 * diff(q)
+out <- {df}[!is.na(x) & (x < lo | x > hi), ]
+cat(nrow(out), sprintf("outliers outside %.4g to %.4g (1.5 x IQR rule)\n", lo, hi)); print(head(out, 20))` },
+    { slots: { y: "col" } }),
+  P("drop_outliers", "Preparing data", ["(remove|drop|exclude) (the )?outliers (from|in|of) {y}"], "Remove the outliers from a",
+    { py: R`x = {df}[{y}]
+q1, q3 = x.quantile(0.25), x.quantile(0.75)
+keep = x.between(q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)) | x.isna()
+print((~keep).sum(), "outliers removed,", keep.sum(), "rows left")
+{df} = {df}[keep]`,
+      r: R`x <- {df}[[{y}]]; q <- quantile(x, c(0.25, 0.75), na.rm = TRUE); keep <- is.na(x) | (x >= q[[1]] - 1.5 * diff(q) & x <= q[[2]] + 1.5 * diff(q))
+cat(sum(!keep), "outliers removed,", sum(keep), "rows left\n"); {df} <- {df}[keep, ]` },
+    { slots: { y: "col" } }),
+  P("normality_by", "Describing", ["(test|check) (the )?normality of {y} (by|in each|for each|within each) {g}", "shapiro(-| )wilk test of {y} by {g}"], "Test the normality of a by group",
+    { py: R`for name, part in {df}.groupby({g}):
+    x = part[{y}].dropna()
+    if len(x) >= 3:
+        w, p = stats.shapiro(x)
+        print(f"{name}: n = {len(x)}, W = {w:.4f}, p = {p:.4g}" + ("  (not normal at 0.05)" if p < 0.05 else ""))`,
+      r: R`for (l in sort(unique({df}[[{g}]]))) { x <- na.omit({df}[[{y}]][{df}[[{g}]] == l]); if (length(x) >= 3) { s <- shapiro.test(x)
+  cat(sprintf("%s: n = %d, W = %.4f, p = %.4g%s\n", l, length(x), s$statistic, s$p.value, if (s$p.value < 0.05) "  (not normal at 0.05)" else "")) } }` },
+    { slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
+  P("bootstrap", "Describing", ["bootstrap (95% )?confidence interval (for|of) the {stat} of {y}", "bootstrap (the )?{stat} of {y}"], "Bootstrap confidence interval for the median of a",
+    { py: R`x = {df}[{y}].dropna().values
+rng = np.random.default_rng(1)
+boots = np.array([np.{stat:txt}(rng.choice(x, len(x), replace=True)) for _ in range(5000)])
+print(f"{stat:txt} = {np.{stat:txt}(x):.4f}, bootstrap 95% CI {np.percentile(boots, 2.5):.4f} to {np.percentile(boots, 97.5):.4f} (5000 resamples; the last digits vary with the random numbers)")`,
+      r: R`x <- na.omit({df}[[{y}]]); set.seed(1); boots <- replicate(5000, {stat:txt}(sample(x, replace = TRUE)))
+cat(sprintf("{stat:txt} = %.4f, bootstrap 95%% CI %.4f to %.4f (5000 resamples; the last digits vary with the random numbers)\n", {stat:txt}(x), quantile(boots, 0.025), quantile(boots, 0.975)))` },
+    { slots: { stat: "var", y: "col" } }),
+  P("moving_avg", "Preparing data", ["{k}(-| )(point|row|value|day) moving average of {y}", "moving average of {y} over {k} (points|rows|values|days)", "rolling mean of {y} over {k} (points|rows|values|days)"], "5-point moving average of a",
+    { py: R`{df}["{y:txt}_ma{k}"] = {df}[{y}].rolling({k}).mean()
+print({df}[[{y}, "{y:txt}_ma{k}"]].head({k} + 3).to_string())`,
+      r: R`{df}[["{y:txt}_ma{k}"]] <- as.numeric(stats::filter({df}[[{y}]], rep(1 / {k}, {k}), sides = 1))
+print(head({df}[c({y}, "{y:txt}_ma{k}")], {k} + 3))` },
+    { slots: { k: "int", y: "col" } }),
+  P("cumsum_col", "Preparing data", ["cumulative (sum|total) of {y}", "running (sum|total) of {y}"], "Cumulative sum of reads",
+    { py: R`{df}["{y:txt}_cumsum"] = {df}[{y}].cumsum()
+print({df}[[{y}, "{y:txt}_cumsum"]].tail().to_string())`,
+      r: R`{df}[["{y:txt}_cumsum"]] <- cumsum(ifelse(is.na({df}[[{y}]]), 0, {df}[[{y}]])); print(tail({df}[c({y}, "{y:txt}_cumsum")]))` },
+    { slots: { y: "col" } }),
+  P("minmax", "Preparing data", ["(rescale|normali(s|z)e|scale) {y} to (0|zero)( to |-| and )(1|one)", "min(-| )max (scale|normali(s|z)e) {y}"], "Rescale a to 0 to 1",
+    { py: R`x = {df}[{y}]
+{df}["{y:txt}_01"] = (x - x.min()) / (x.max() - x.min())
+print({df}["{y:txt}_01"].describe().round(4).to_string())`,
+      r: R`x <- {df}[[{y}]]; {df}[["{y:txt}_01"]] <- (x - min(x, na.rm = TRUE)) / (max(x, na.rm = TRUE) - min(x, na.rm = TRUE)); print(summary({df}[["{y:txt}_01"]]))` },
+    { slots: { y: "col" } }),
+];

@@ -308,10 +308,65 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | t-SNE plot of a, b and c colored by group | `t-?sne (plot )?of …( colou?red by …)?`<br>`t-?sne (plot )?of … by …` | Py · R |
 | UMAP plot of a, b and c colored by group | `umap (plot )?of …( colou?red by …)?`<br>`umap (plot )?of … by …` | Py · R |
 
+## Comparing groups
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Welch ANOVA of yield by fertilizer | `welch('s)? anova (of\|for) … by …`<br>`anova (of\|for) … by … (with\|assuming) unequal variances` | Py · R |
+| Repeated measures ANOVA of q1, q2 and q3 | `repeated(-\| )measures anova (of\|for\|across) …`<br>`within(-\| )subjects? anova (of\|for) …` | Py · R |
+| Dunn's test of a by tissue | `dunn('s)? (post hoc )?test (of\|for) … by …`<br>`post hoc (test )?(after\|for) (the )?kruskal(-\| )wallis (test )?(of\|for) … by …` | Py · R |
+| Wilcoxon signed-rank test between a and b | `wilcoxon signed(-\| )rank(s)? test (of\|between\|for) … and …`<br>`wilcoxon test (of\|between) … and … paired`<br>`paired wilcoxon test (of\|between) … and …` | Py · R |
+| Independent samples t-test of a by group | `independent(-\| )samples t(-\| )?test (of\|for) … by …`<br>`full t(-\| )?test (of\|for) … by …` | Py · R |
+| Levene's test of a by group | `levene'?s test (of\|for) … by …`<br>`(test )?(equality\|homogeneity) of variances? (of\|for) … by …` | Py · R |
+| Cohen's d of a by group | `cohen'?s d (of\|for) … by …`<br>`effect size (of\|for) … by …` | Py · R · C++ |
+| One-way ANOVA of yield by fertilizer with post hoc tests | `one(-\| )way anova (of\|for) … by … with post(-\| )?hoc( tests)?`<br>`anova (of\|for) … by … with (tukey\|post(-\| )?hoc)( tests)?` | Py · R |
+| Tukey test of a by group | `(tukey\|post(-\| )?hoc\|pairwise) (test\|tests\|comparisons) (of\|for) … by …`<br>`tukey hsd (of\|for) … by …` | Py · R |
+| Two-way ANOVA of yield by fertilizer and water | `two(-\| )way anova (of\|for) … by … and …`<br>`factorial anova (of\|for) … by … and …` | Py · R |
+| ANCOVA of a by group controlling for b | `ancova (of\|for) … by … (controlling for\|adjusting for\|with (the )?covariate) …`<br>`analysis of covariance (of\|for) … by … (controlling for\|with covariate) …` | Py · R |
+| Kruskal-Wallis test of a by group | `kruskal(-\| )wallis (test )?(of\|for) … by …` | Py · R |
+| Friedman test of a, b and c | `friedman (test )?(of\|on\|for) …` | Py · R |
+| McNemar test of before and after | `mcnemar'?s? test (of\|for) … and …` | Py · R |
+| Fisher's exact test of treated and response | `fisher'?s? exact test (of\|for\|on) … (and\|by) …` | Py · R |
+| Chi-square goodness of fit test of tissue | `chi(-\| )?square goodness(-\| )of(-\| )fit (test )?(of\|for) …`<br>`are the categories of … equally common` | Py · R |
+| Kolmogorov-Smirnov test of gc | `kolmogorov(-\| )smirnov (test )?(of\|for) …`<br>`ks test (of\|for) …` | Py · R |
+| Binomial test of 7 successes out of 20 against p = 0.5 | `binomial test (of\|for) … (successes )?(in\|out of) … (trials )?(against\|with) (p\|probability)( =)? …` | Py · R |
+
+## Agreement
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Cohen's kappa between q1 and q2 | `cohen('s)? kappa (between\|of\|for) … and …`<br>`(inter(-\| )rater )?agreement (between\|of) … and …` | Py · R |
+| Bland-Altman plot of sepal_length and petal_length | `bland(-\| )altman( plot\| analysis)? (of\|for\|between) … and …`<br>`limits of agreement (of\|for\|between) … and …` | Py · R |
+
+## 2x2 tables
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Odds ratio of treated and response | `(odds ratio\|relative risk\|risk ratio\|risk difference)( and (odds ratio\|relative risk\|risk ratio))? (of\|for) … (and\|on\|with) …`<br>`2(x\| by )2 table (of\|for) … (and\|by) …` | Py · R |
+| Sensitivity and specificity of before against after | `(sensitivity and specificity\|diagnostic accuracy\|diagnostic test (statistics\|performance)) of … (against\|for\|versus\|vs.?\|compared to) …` | Py · R |
+
+## Models
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Odds ratios of response on age and dose | `odds ratios (of\|for) … (on\|by\|from) …`<br>`logistic regression odds ratios (of\|for) … (on\|by) …` | Py · R |
+
+## Describing
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Find the outliers in a | `(find\|show\|list) (the )?outliers (in\|of) …`<br>`outliers (in\|of) …` | Py · R |
+| Test the normality of a by group | `(test\|check) (the )?normality of … (by\|in each\|for each\|within each) …`<br>`shapiro(-\| )wilk test of … by …` | Py · R |
+| Bootstrap confidence interval for the median of a | `bootstrap (95% )?confidence interval (for\|of) the … of …`<br>`bootstrap (the )?… of …` | Py · R |
+
 ## Preparing data
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
+| Remove the outliers from a | `(remove\|drop\|exclude) (the )?outliers (from\|in\|of) …` | Py · R |
+| 5-point moving average of a | `…(-\| )(point\|row\|value\|day) moving average of …`<br>`moving average of … over … (points\|rows\|values\|days)`<br>`rolling mean of … over … (points\|rows\|values\|days)` | Py · R |
+| Cumulative sum of reads | `cumulative (sum\|total) of …`<br>`running (sum\|total) of …` | Py · R |
+| Rescale a to 0 to 1 | `(rescale\|normali(s\|z)e\|scale) … to (0\|zero)( to \|-\| and )(1\|one)`<br>`min(-\| )max (scale\|normali(s\|z)e) …` | Py · R |
 | Remove rows with missing values | `(remove\|drop\|delete\|exclude) (rows\|cases\|observations) with (any )?missing (values\|data)`<br>`listwise deletion`<br>`(remove\|drop) missing (values\|data)` | Py · R |
 | Remove rows with missing gc | `(remove\|drop\|delete\|exclude) (rows\|cases) with (a )?missing …`<br>`(remove\|drop\|delete\|exclude) (rows\|cases) where … is missing` | Py · R |
 | Compute ratio = reads / 1000000 | `compute … = …`<br>`(create\|make\|add) (a )?(new )?(column\|variable) … = …`<br>`(create\|make\|add) (a )?(new )?(column\|variable) (called\|named) … (as\|=) …` | Py · R |
@@ -335,25 +390,6 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Crosstab of tissue by batch | `cross(-\| )?tab(ulation\|ulate)? (of )?… (by\|and\|with) …`<br>`contingency table (of\|for) … (and\|by) …` | Py · R · C++ |
 | Q-Q plot of gc | `(q-?q\|quantile-quantile\|normal probability) plot (of\|for) …` | Py · R |
 | Scatter matrix of a, b and c | `scatter(plot)? matrix (of\|for) …`<br>`pairs plot (of\|for) …` | Py · R |
-
-## Comparing groups
-
-| Example | Other ways to say it | Languages |
-|---|---|---|
-| Independent samples t-test of a by group | `independent(-\| )samples t(-\| )?test (of\|for) … by …`<br>`full t(-\| )?test (of\|for) … by …` | Py · R |
-| Levene's test of a by group | `levene'?s test (of\|for) … by …`<br>`(test )?(equality\|homogeneity) of variances? (of\|for) … by …` | Py · R |
-| Cohen's d of a by group | `cohen'?s d (of\|for) … by …`<br>`effect size (of\|for) … by …` | Py · R · C++ |
-| One-way ANOVA of yield by fertilizer with post hoc tests | `one(-\| )way anova (of\|for) … by … with post(-\| )?hoc( tests)?`<br>`anova (of\|for) … by … with (tukey\|post(-\| )?hoc)( tests)?` | Py · R |
-| Tukey test of a by group | `(tukey\|post(-\| )?hoc\|pairwise) (test\|tests\|comparisons) (of\|for) … by …`<br>`tukey hsd (of\|for) … by …` | Py · R |
-| Two-way ANOVA of yield by fertilizer and water | `two(-\| )way anova (of\|for) … by … and …`<br>`factorial anova (of\|for) … by … and …` | Py · R |
-| ANCOVA of a by group controlling for b | `ancova (of\|for) … by … (controlling for\|adjusting for\|with (the )?covariate) …`<br>`analysis of covariance (of\|for) … by … (controlling for\|with covariate) …` | Py · R |
-| Kruskal-Wallis test of a by group | `kruskal(-\| )wallis (test )?(of\|for) … by …` | Py · R |
-| Friedman test of a, b and c | `friedman (test )?(of\|on\|for) …` | Py · R |
-| McNemar test of before and after | `mcnemar'?s? test (of\|for) … and …` | Py · R |
-| Fisher's exact test of treated and response | `fisher'?s? exact test (of\|for\|on) … (and\|by) …` | Py · R |
-| Chi-square goodness of fit test of tissue | `chi(-\| )?square goodness(-\| )of(-\| )fit (test )?(of\|for) …`<br>`are the categories of … equally common` | Py · R |
-| Kolmogorov-Smirnov test of gc | `kolmogorov(-\| )smirnov (test )?(of\|for) …`<br>`ks test (of\|for) …` | Py · R |
-| Binomial test of 7 successes out of 20 against p = 0.5 | `binomial test (of\|for) … (successes )?(in\|out of) … (trials )?(against\|with) (p\|probability)( =)? …` | Py · R |
 
 ## Correlation & regression
 
