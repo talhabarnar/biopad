@@ -81,6 +81,7 @@ static void sym_eigen(Mat a, std::vector<double>& vals, Mat& vecs) {
     vals.clear(); Mat v(n, std::vector<double>(n)); for (size_t j = 0; j < n; ++j) { vals.push_back(a[o[j]][o[j]]); for (size_t i = 0; i < n; ++i) v[i][j] = vecs[i][o[j]]; } vecs = v;
 }`);
 
+helper("cpp", "randominc", "#include <random>");
 helper("r", "describe_cols", R`describe_cols <- function(d) {
   # n, mean, sd, min, max, skewness and kurtosis (sample-adjusted, like most statistics packages)
   out <- t(sapply(d, function(x) {
@@ -682,8 +683,25 @@ set.seed(1)
 km <- kmeans(scale({df}[rows, cols]), centers = {k}, nstart = 25)
 {df}$cluster <- NA; {df}$cluster[rows] <- km$cluster
 print(table({df}$cluster))
-cat("\ncluster means:\n"); print(aggregate({df}[rows, cols], list(cluster = km$cluster), mean))` },
-    { slots: { cols: "cols", k: "int" }, pyPkgs: ["scikit-learn"] }),
+cat("\ncluster means:\n"); print(aggregate({df}[rows, cols], list(cluster = km$cluster), mean))`,
+      cpp: R`{ std::vector<std::string> names = {cols}; std::vector<std::vector<double>> c; for (auto& nm : names) c.push_back({df}.num(nm));
+  std::vector<size_t> idx; std::vector<std::vector<double>> pts, raw; for (size_t i = 0; i < c[0].size(); ++i) { std::vector<double> r; bool ok = true; for (auto& v : c) { if (std::isnan(v[i])) ok = false; r.push_back(v[i]); } if (ok) { idx.push_back(i); pts.push_back(r); } }
+  raw = pts; size_t n = pts.size(), d = names.size(), K = {k}; for (size_t j = 0; j < d; ++j) { std::vector<double> col; for (auto& p : pts) col.push_back(p[j]); double m = v_mean(col), sd = v_sd(col); for (auto& p : pts) p[j] = (p[j] - m) / sd; }
+  auto dist2 = [&](const std::vector<double>& a, const std::vector<double>& b) { double s = 0; for (size_t j = 0; j < d; ++j) s += (a[j] - b[j]) * (a[j] - b[j]); return s; };
+  std::mt19937 rng(1); double best = INFINITY; std::vector<int> bestLab(n);
+  for (int start = 0; start < 25; ++start) {   // k-means++ starts, keep the tightest solution
+    std::vector<std::vector<double>> cen{pts[rng() % n]}; while (cen.size() < K) { std::vector<double> w(n); for (size_t i = 0; i < n; ++i) { double m = INFINITY; for (auto& ce : cen) m = std::min(m, dist2(pts[i], ce)); w[i] = m; }
+      std::discrete_distribution<size_t> pick(w.begin(), w.end()); cen.push_back(pts[pick(rng)]); }
+    std::vector<int> lab(n, -1); for (int it = 0; it < 300; ++it) { bool moved = false; for (size_t i = 0; i < n; ++i) { int b = 0; for (size_t q = 1; q < K; ++q) if (dist2(pts[i], cen[q]) < dist2(pts[i], cen[b])) b = (int)q; if (b != lab[i]) { lab[i] = b; moved = true; } }
+      for (size_t q = 0; q < K; ++q) { std::vector<double> m(d, 0); double cnt = 0; for (size_t i = 0; i < n; ++i) if (lab[i] == (int)q) { for (size_t j = 0; j < d; ++j) m[j] += pts[i][j]; cnt += 1; } if (cnt) { for (auto& x : m) x /= cnt; cen[q] = m; } }
+      if (!moved) break; }
+    double w = 0; for (size_t i = 0; i < n; ++i) w += dist2(pts[i], cen[lab[i]]); if (w < best - 1e-9) { best = w; bestLab = lab; } }
+  std::map<int, int> number; for (int l : bestLab) if (!number.count(l)) { int nn = (int)number.size() + 1; number[l] = nn; }
+  {df}.cols.push_back("cluster"); for (auto& r : {df}.rows) r.push_back(""); std::map<int, std::vector<double>> sums; std::map<int, int> sizes;
+  for (size_t i = 0; i < n; ++i) { int cl = number[bestLab[i]]; {df}.rows[idx[i]].back() = std::to_string(cl); sizes[cl]++; auto& sm = sums[cl]; sm.resize(d, 0); for (size_t j = 0; j < d; ++j) sm[j] += raw[i][j]; }
+  for (auto& [cl, nn] : sizes) { std::cout << "cluster " << cl << ": " << nn << " rows, means"; for (size_t j = 0; j < d; ++j) std::cout << " " << names[j] << "=" << sums[cl][j] / nn; std::cout << "\n"; }
+  std::cout << "within-cluster sum of squares (z-scores): " << best << "\n"; }` },
+    { cppNeeds: ["table", "stats"], cppHelpers: ["mapinc", "randominc"], slots: { cols: "cols", k: "int" }, pyPkgs: ["scikit-learn"] }),
   P("hclust", "Scales & dimensions", ["hierarchical clustering (of|on|for) {cols} (into|with) {k} (groups|clusters)"], "Hierarchical clustering of a, b and c into 3 clusters",
     { py: R`from scipy.cluster.hierarchy import linkage, fcluster, dendrogram
 cols = {cols}
