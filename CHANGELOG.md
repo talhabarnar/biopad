@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.10.0
+- **Cleaning data**: missing-value counts, filling with mean / median / a value / forward, lower- and uppercase, trimming, replacing values, numbers from text, text to numbers, dates (convert, filter by date, year / month / weekday), unique values, row numbers.
 - **Lab calculations**: dilutions (C1V1 = C2V2), molarity, grams needed, buffer pH (Henderson–Hasselbalch), Michaelis–Menten rate, half-life and doubling time, hemocytometer counts, DNA copy number, A260 concentration (DNA, RNA, oligo), Beer–Lambert, rcf ↔ rpm, ligation insert mass, BMI. Python, R, C++ and PowerShell.
 - **Any package function**: `Apply psych::describe to reads and gc` (R installs the package if needed), `Apply scipy.stats.skew to each of reads and gc` (Python).
 - **Gene results**: significance filter, MA plot, offline gene set enrichment from `.gmt` files (hypergeometric test with FDR), limma-voom differential expression (R).

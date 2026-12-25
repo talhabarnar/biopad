@@ -509,7 +509,7 @@ export const MATH: Entry[] = [
   E("cmul", "Complex numbers", ["(multiply|product of) \\({a} \\+ {b}i\\) (and|by|times) \\({c} \\+ {d}i\\)"], "multiply (2 + 3i) by (4 + 5i)",
     { py: "print(complex({a}, {b}) * complex({c}, {d}))", r: "print(complex(real = {a}, imaginary = {b}) * complex(real = {c}, imaginary = {d}))", cpp: "std::cout << ({a}) * ({c}) - ({b}) * ({d}) << \" + \" << ({a}) * ({d}) + ({b}) * ({c}) << \"i\\n\";" }, { out: "none" }),
   // ============================================================ lab calculations
-  E("dilution", G_LAB, ["(how much|volume) of (a )?{c1} (stock )?(to make|for|needed for) {v2} (of|at) {c2}", "dilute {c1} to {c2} in (a )?(final )?volume of {v2}", "c1v1 ?= ?c2v2 with c1 = {c1}, c2 = {c2} and v2 = {v2}"], "how much of a 10 stock to make 50 of 1",
+  E("stock_volume", G_LAB, ["(how much|volume) of (a )?{c1} (stock )?(to make|for|needed for) {v2} (of|at) {c2}"], "how much of a 10 stock to make 50 of 1",
     S3(Q("stock volume needed (same units as the final volume):"), "{c2} * {v2} / {c1}", "{c2} * {v2} / {c1}", "(double)({c2}) * ({v2}) / ({c1})", "{c2} * {v2} / {c1}")),
   E("molarity", G_LAB, ["molarity of {m} (g|grams) in {v} (ml|milliliters) with (a )?molar mass (of )?{mw}", "concentration of {m} g in {v} ml with molar mass {mw}"], "molarity of 5 g in 250 ml with molar mass 58.44",
     S3(Q("molarity (mol/L):"), "{m} / {mw} / ({v} / 1000)", "{m} / {mw} / ({v} / 1000)", "(double)({m}) / ({mw}) / (({v}) / 1000.0)", "{m} / {mw} / ({v} / 1000)")),

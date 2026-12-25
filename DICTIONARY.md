@@ -399,6 +399,27 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Apply psych::describe to reads and gc | `(apply\|use\|run\|call) (the function )?… (to\|on\|with\|for) …`<br>`(apply\|use\|run\|call) (the function )?… (to\|on) the (whole )?(table\|data)` | Py · R |
 | Apply scipy.stats.skew to each of reads and gc | `(apply\|use\|run\|call) (the function )?… (to\|on) each (of )?(the columns )?…`<br>`… of each (of )?(the columns )?…` | Py · R |
 
+## Cleaning data
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Count the missing values per column | `count (the )?missing values( (per\|in each\|for each\|by) column)?`<br>`how many (values are )?missing (values )?(per\|in each) column`<br>`missing values (per\|in each\|by) column` | Py · R · PS |
+| Fill the missing values in a with the mean | `fill (the )?missing values (in\|of) … with (the \|its )?(mean\|average)`<br>`replace (the )?missing values (in\|of) … with (the \|its )?(mean\|average)`<br>`impute … with (the )?(mean\|average)` | Py · R |
+| Fill the missing values in a with the median | `fill (the )?missing values (in\|of) … with (the \|its )?median`<br>`replace (the )?missing values (in\|of) … with (the \|its )?median`<br>`impute … with (the )?median` | Py · R |
+| Fill the missing values in a with 0 | `fill (the )?missing values (in\|of) … with …`<br>`replace (the )?missing values (in\|of) … with …` | Py · R · PS |
+| Fill the missing values in a forward | `fill (the )?missing values (in\|of) … (forward\|downward\|from the (row\|value) above)`<br>`carry … forward( into (the )?missing values)?` | Py · R |
+| Make tissue lowercase | `(make\|convert\|change) … (to )?lower(-\| )?case`<br>`lower(-\| )?case …` | Py · R · PS |
+| Make tissue uppercase | `(make\|convert\|change) … (to )?upper(-\| )?case`<br>`upper(-\| )?case …` | Py · R · PS |
+| Trim the spaces in tissue | `trim (the )?(spaces\|whitespace\|blanks) (in\|from\|of) …`<br>`strip (the )?(spaces\|whitespace) (in\|from) …` | Py · R · PS |
+| Replace "lung" with "lungs" in the column tissue | `replace … with … in (the )?column …`<br>`in (the )?column …(,)? replace … with …` | Py · R · PS |
+| Extract the numbers from sample | `extract (the )?numbers? (from\|in\|out of) …`<br>`(get\|pull) (the )?numbers? out of …` | Py · R · PS |
+| Convert reads to a number | `(convert\|change\|make) … (to\|into) (a )?numbers?`<br>`make … numeric`<br>`convert … to numeric` | Py · R |
+| Convert visit_date to a date | `(convert\|change\|make) … (to\|into) (a )?dates?`<br>`read … as (a )?dates?`<br>`parse … as (a )?dates?` | Py · R |
+| Keep the rows where visit_date is after 2024-01-01 | `keep (the )?rows (where\|with) … (is )?(after\|before\|on or after\|on or before\|from\|until) …` | Py · R |
+| Add the year from visit_date | `(add\|extract\|get) (the )?(year\|month\|weekday\|day of the week) (from\|of) …` | Py · R |
+| Unique values of tissue | `(show \|list )?(the )?(unique\|distinct\|different) values (of\|in) …`<br>`how many (unique\|distinct\|different) values (are )?(in\|of) …` | Py · R · PS |
+| Add row numbers | `add (a column of )?row numbers`<br>`number the rows`<br>`add an id column` | Py · R · PS |
+
 ## Describing data
 
 | Example | Other ways to say it | Languages |
@@ -713,7 +734,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| how much of a 10 stock to make 50 of 1 | `(how much\|volume) of (a )?… (stock )?(to make\|for\|needed for) … (of\|at) …`<br>`dilute … to … in (a )?(final )?volume of …`<br>`c1v1 ?= ?c2v2 with c1 = …, c2 = … and v2 = …` | Py · R · C++ · PS |
+| how much of a 10 stock to make 50 of 1 | `(how much\|volume) of (a )?… (stock )?(to make\|for\|needed for) … (of\|at) …` | Py · R · C++ · PS |
 | molarity of 5 g in 250 ml with molar mass 58.44 | `molarity of … (g\|grams) in … (ml\|milliliters) with (a )?molar mass (of )?…`<br>`concentration of … g in … ml with molar mass …` | Py · R · C++ · PS |
 | grams needed for 100 ml of 0.5 M with molar mass 58.44 | `(mass\|grams\|how many grams) (needed \|of solute )?(for\|to make) … (ml\|mL) of (a )?… (m\|M\|molar)( solution)? with (a )?molar mass (of )?…` | Py · R · C++ · PS |
 | pH of a buffer with pKa 4.76, acid 0.1 and base 0.2 | `(ph\|pH) of a buffer with pka …(,)? (acid\|weak acid) … and (base\|conjugate base\|salt) …`<br>`henderson(-\| )hasselbalch with pka …(,)? acid … and base …` | Py · R · C++ · PS |
