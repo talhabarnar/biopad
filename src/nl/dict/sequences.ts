@@ -366,6 +366,49 @@ cat(K, "-mer cosine distances, average linkage (UPGMA); tree saved to tree.nwk\n
 png("sequence_tree.png", width = 1050, height = max(450, 45 * nrow(m)), res = 150); plot(as.dendrogram(tree), horiz = TRUE, xlab = "k-mer distance"); invisible(dev.off())
 cat("Saved plot to sequence_tree.png\n")` }),
 
+  {
+    id: "digest", group: "Sequences", out: "none", needsSeqs: true, slots: { enz: "raw" },
+    patterns: ["(digest|cut) (the |each )?sequences? with {enz}", "restriction (digest|map|sites) (of the sequences )?(with|for) {enz}"],
+    example: "Digest the sequences with EcoRI and BamHI",
+    fn: Object.fromEntries((["python", "r", "cpp", "ps"] as const).map((lang) => [lang, (sl: Record<string, any>) => {
+      const ENZ: Record<string, [string, number]> = { ecori: ["GAATTC", 1], bamhi: ["GGATCC", 1], hindiii: ["AAGCTT", 1], noti: ["GCGGCCGC", 2], xhoi: ["CTCGAG", 1], psti: ["CTGCAG", 5], smai: ["CCCGGG", 3],
+        ecorv: ["GATATC", 3], ncoi: ["CCATGG", 1], ndei: ["CATATG", 2], xbai: ["TCTAGA", 1], sali: ["GTCGAC", 1], kpni: ["GGTACC", 5], saci: ["GAGCTC", 5], bglii: ["AGATCT", 1], spei: ["ACTAGT", 1], nhei: ["GCTAGC", 1], mlui: ["ACGCGT", 1], apai: ["GGGCCC", 5], scai: ["AGTACT", 3] };
+      const words = String(sl.enz?.s ?? "").split(/\s*(?:,|\band\b)\s*/).map((w) => w.trim()).filter(Boolean);
+      const known = words.filter((w) => ENZ[w.toLowerCase()]); const unknown = words.filter((w) => !ENZ[w.toLowerCase()]);
+      if (!known.length) return { unsupported: `BioPad knows these enzymes: ${Object.keys(ENZ).map((k) => k.replace(/^(\w)(\w*?)(i+|v)$/i, (_a, a, b, c) => a.toUpperCase() + b + c.toUpperCase())).join(", ")}.` };
+      const list = known.map((w) => [w, ...ENZ[w.toLowerCase()]] as [string, string, number]);
+      const note = unknown.length ? `unknown enzyme(s) skipped: ${unknown.join(", ")}` : "";
+      if (lang === "python") return `enzymes = [${list.map(([n, site, cut]) => `("${n}", "${site}", ${cut})`).join(", ")}]${note ? `\nprint("${note}")` : ""}
+for r in {df}:
+    s = r["seq"].upper()
+    cuts = sorted({m.start() + cut for name, site, cut in enzymes for m in re.finditer(f"(?={site})", s)})
+    edges = [0] + cuts + [len(s)]
+    sizes = [b - a for a, b in zip(edges, edges[1:])]
+    sites = ", ".join(f"{name} {m.start() + 1}" for name, site, cut in enzymes for m in re.finditer(f"(?={site})", s))
+    print(f"{r['id']}: {len(cuts)} cuts ({sites or 'none'}); fragments {sorted(sizes, reverse=True)}")`;
+      if (lang === "r") return `enzymes <- list(${list.map(([n, site, cut]) => `c("${n}", "${site}", "${cut}")`).join(", ")})${note ? `\ncat("${note}\\n")` : ""}
+for (i in seq_len(nrow({df}))) {
+  s <- toupper({df}$seq[i]); cuts <- integer(0); sites <- character(0)
+  for (e in enzymes) { pos <- gregexpr(paste0("(?=", e[2], ")"), s, perl = TRUE)[[1]]; pos <- pos[pos > 0]
+    if (length(pos)) { cuts <- c(cuts, pos - 1 + as.integer(e[3])); sites <- c(sites, paste(e[1], pos)) } }
+  edges <- c(0, sort(unique(cuts)), nchar(s)); sizes <- sort(diff(edges), decreasing = TRUE)
+  cat(sprintf("%s: %d cuts (%s); fragments %s\\n", {df}$id[i], length(unique(cuts)), if (length(sites)) paste(sites, collapse = ", ") else "none", paste(sizes, collapse = ", ")))
+}`;
+      if (lang === "cpp") return `{ std::vector<std::tuple<std::string, std::string, int>> enzymes = {${list.map(([n, site, cut]) => `{"${n}", "${site}", ${cut}}`).join(", ")}};${note ? `\n  std::cout << "${note}\\n";` : ""}
+  for (auto& r : {df}) { std::string s = r.seq; for (auto& c : s) c = (char)std::toupper((unsigned char)c); std::vector<size_t> cuts; std::string sites;
+    for (auto& [name, site, cut] : enzymes) for (size_t p = s.find(site); p != std::string::npos; p = s.find(site, p + 1)) { cuts.push_back(p + cut); sites += (sites.empty() ? "" : ", ") + name + " " + std::to_string(p + 1); }
+    std::sort(cuts.begin(), cuts.end()); cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
+    std::vector<size_t> edges = {0}; edges.insert(edges.end(), cuts.begin(), cuts.end()); edges.push_back(s.size());
+    std::vector<size_t> sizes; for (size_t k = 1; k < edges.size(); ++k) sizes.push_back(edges[k] - edges[k - 1]); std::sort(sizes.rbegin(), sizes.rend());
+    std::cout << r.id << ": " << cuts.size() << " cuts (" << (sites.empty() ? "none" : sites) << "); fragments"; for (size_t z : sizes) std::cout << " " << z; std::cout << "\\n"; } }`;
+      return `$enzymes = @(${list.map(([n, site, cut]) => `@('${n}', '${site}', ${cut})`).join(", ")})${note ? `\nWrite-Output '${note}'` : ""}
+foreach ($r in {df}) { $s = $r.seq.ToUpper(); $cuts = [System.Collections.Generic.SortedSet[int]]::new(); $sites = @()
+    foreach ($e in $enzymes) { $p = $s.IndexOf($e[1]); while ($p -ge 0) { [void]$cuts.Add($p + $e[2]); $sites += "$($e[0]) $($p + 1)"; $p = $s.IndexOf($e[1], $p + 1) } }
+    $edges = @(0) + @($cuts) + @($s.Length); $sizes = @(for ($k = 1; $k -lt $edges.Count; $k++) { $edges[$k] - $edges[$k - 1] }) | Sort-Object -Descending
+    Write-Output ("{0}: {1} cuts ({2}); fragments {3}" -f $r.id, $cuts.Count, $(if ($sites.Count) { $sites -join ', ' } else { 'none' }), ($sizes -join ', ')) }`;
+    }])) as Entry["fn"],
+    pyImports: ["import re"],
+  },
   // ============================================================ a sequence typed in the sentence
   ONE("one_revcomp", ["reverse complement of {s}"], "Reverse complement of ATGCGTTA",
     { py: R`print(reverse_complement({s}))`, r: R`cat(reverse_complement({s}), "\n")`, cpp: R`std::cout << reverse_complement({s}) << "\n";`, ps: R`Write-Output (Get-ReverseComplement {s})` },
