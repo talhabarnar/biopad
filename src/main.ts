@@ -14,13 +14,15 @@ import { linter } from "@codemirror/lint";
 import { StepsPanel } from "./nl/panel";
 
 export const STEPS_TEMPLATE = `# Write what you want in plain English, one instruction per line.
-# The Python code appears on the right. Click a sentence to see its code.
-Open the downloads folder
-Read the csv file
+# The code appears on the right: pick Python, R or C++ there, or write "Do it in R".
+# Click a sentence to see its code. "📖 Phrases" lists what BioPad understands.
+Use the example data
 Show the first 5 rows
-Keep rows where reads > 1000000
-Count rows by tissue
-Save the result to "filtered.csv"
+Spearman correlation between b and c
+Linear regression of a on b and c
+Plot a against b
+Take the derivative of x^3 + 2x
+Save the result to "results.csv"
 `;
 
 // ---------------------------------------------------------------- state
@@ -272,7 +274,7 @@ function scheduleViz(delay = 700) {
     const tab = active; if (!tab || !prefs.side) return;
     const bio = LANGS[tab.lang]?.bio;
     if (tab.lang === "steps") {
-      $("#sidetitle").textContent = "Python (generated)";
+      $("#sidetitle").textContent = "Generated code";
       vizFor = null; steps.render(view.state.doc.toString());
       steps.focusLine(view.state.doc.lineAt(view.state.selection.main.head).number - 1);
       return;
@@ -287,7 +289,13 @@ function scheduleViz(delay = 700) {
 }
 const steps = new StepsPanel(vizBox, {
   goto: (off) => { const p = Math.min(off, view.state.doc.length); view.dispatch({ selection: { anchor: p }, effects: EditorView.scrollIntoView(p, { y: "center" }) }); view.focus(); },
-  openPython: (code) => { const base = active ? active.title.replace(/\.steps$/i, "").replace(/^Untitled-/, "script") : "script"; const t = newTab({ title: base + ".py", lang: "python", text: code, untitled: true }); activate(t); },
+  openCode: (code, ext, lang) => { const base = active ? active.title.replace(/\.steps$/i, "").replace(/^Untitled-/, "script") : "script"; const t = newTab({ title: base + ext, lang, text: code, untitled: true }); activate(t); },
+  insert: (text) => {
+    // add the sentence on its own line after the cursor's line
+    const line = view.state.doc.lineAt(view.state.selection.main.head);
+    const ins = line.text.trim() ? "\n" + text : text; const at = line.text.trim() ? line.to : line.from;
+    view.dispatch({ changes: { from: at, to: line.text.trim() ? at : line.to, insert: ins }, selection: { anchor: at + ins.length } }); view.focus();
+  },
   toast: (m, k) => toast(m, k || ""),
   dark: () => prefs.dark,
   cwd: () => active && active.path ? active.path.replace(/[\\/][^\\/]*$/, "") : undefined,

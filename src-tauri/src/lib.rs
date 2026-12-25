@@ -251,6 +251,112 @@ async fn run_python(code: String, cwd: Option<String>) -> Result<RunOutput, Stri
     }).await.map_err(|e| e.to_string())?
 }
 
+/// Rscript on PATH, or the newest R under Program Files (the R installer doesn't add itself to PATH).
+fn find_rscript() -> Option<(PathBuf, String)> {
+    let mut cands: Vec<PathBuf> = vec![PathBuf::from("Rscript")];
+    if cfg!(windows) {
+        for root in [std::env::var_os("ProgramFiles"), std::env::var_os("ProgramW6432"), std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("Programs").into_os_string())].into_iter().flatten() {
+            let r = PathBuf::from(root).join("R");
+            if let Ok(rd) = fs::read_dir(&r) {
+                let mut vs: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.join("bin").join("Rscript.exe").is_file()).collect();
+                vs.sort();
+                for v in vs.into_iter().rev() { cands.push(v.join("bin").join("Rscript.exe")); }
+            }
+        }
+    }
+    for c in cands {
+        if let Ok(o) = cmd(&c.to_string_lossy()).arg("--version").stdout(Stdio::piped()).stderr(Stdio::piped()).output() {
+            if o.status.success() {
+                let t = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+                return Some((c, t.lines().next().unwrap_or("R").trim().to_string()));
+            }
+        }
+    }
+    None
+}
+
+fn work_dir(cwd: Option<String>) -> Option<PathBuf> {
+    cwd.map(PathBuf::from).filter(|p| p.is_dir()).or_else(|| std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from))
+}
+
+/// Installs the Python packages a generated script imports, when they are missing (pip --user).
+fn ensure_python_packages(exe: &[&str], packages: &[String], log: &mut String) {
+    if packages.is_empty() { return; }
+    let import_name = |p: &str| match p { "scikit-learn" => "sklearn", "pyyaml" => "yaml", "pillow" => "PIL", other => other }.to_string();
+    let pairs: Vec<String> = packages.iter().map(|p| format!("('{}','{}')", p.replace('\'', ""), import_name(p).replace('\'', ""))).collect();
+    let probe = format!("import importlib.util as u\nprint(' '.join(p for p, m in [{}] if u.find_spec(m) is None))", pairs.join(","));
+    let mut c = cmd(exe[0]); c.args(&exe[1..]).args(["-c", &probe]);
+    let missing = match run_with_timeout(c, 60) { Ok((0, out, _)) => out.split_whitespace().map(|x| x.to_string()).collect::<Vec<_>>(), _ => vec![] };
+    if missing.is_empty() { return; }
+    log.push_str(&format!("Installing Python packages: {} …\n", missing.join(", ")));
+    let mut c = cmd(exe[0]); c.args(&exe[1..]).args(["-m", "pip", "install", "--user", "--disable-pip-version-check", "--no-input"]).args(&missing);
+    match run_with_timeout(c, 900) {
+        Ok((0, _, _)) => log.push_str("Packages installed.\n\n"),
+        Ok((code, out, err)) => log.push_str(&format!("pip failed (exit {code}):\n{}{}\n\n", tail(&out, 1500), tail(&err, 1500))),
+        Err(e) => log.push_str(&format!("pip failed: {e}\n\n")),
+    }
+}
+fn tail(s: &str, n: usize) -> String { if s.len() <= n { s.to_string() } else { let mut i = s.len() - n; while !s.is_char_boundary(i) { i += 1; } format!("…{}", &s[i..]) } }
+
+/// Runs generated code: Python (installing missing packages first), R via Rscript, or C++ compiled with g++/clang++.
+#[tauri::command]
+async fn run_code(lang: String, code: String, cwd: Option<String>, packages: Option<Vec<String>>) -> Result<RunOutput, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!("biopad-run-{}-{}", std::process::id(), nanos));
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let work = work_dir(cwd);
+        let mut log = String::new();
+        let result = (|| -> Result<RunOutput, String> {
+            match lang.as_str() {
+                "python" => {
+                    let Some((exe, version)) = find_tool("python") else {
+                        return Ok(RunOutput { code: -1, stdout: String::new(), stderr: "Python was not found on this PC. Install it from python.org (tick \"Add to PATH\") and try again.".into(), tool: String::new() });
+                    };
+                    ensure_python_packages(&exe, &packages.unwrap_or_default(), &mut log);
+                    let script = dir.join("biopad_script.py");
+                    fs::write(&script, code.as_bytes()).map_err(|e| e.to_string())?;
+                    let mut c = cmd(exe[0]); c.args(&exe[1..]).args(["-X", "utf8", &script.to_string_lossy()]);
+                    if let Some(w) = &work { c.current_dir(w); }
+                    c.env("PYTHONIOENCODING", "utf-8").env("MPLBACKEND", "Agg");
+                    let (code_, stdout, stderr) = run_with_timeout(c, 1800)?;
+                    Ok(RunOutput { code: code_, stdout: log + &stdout, stderr, tool: version })
+                }
+                "r" => {
+                    let Some((rs, version)) = find_rscript() else {
+                        return Ok(RunOutput { code: -1, stdout: String::new(), stderr: "R was not found on this PC. Install it from https://cran.r-project.org (Download R for Windows → base) and try again.".into(), tool: String::new() });
+                    };
+                    let script = dir.join("biopad_script.R");
+                    fs::write(&script, code.as_bytes()).map_err(|e| e.to_string())?;
+                    let mut c = cmd(&rs.to_string_lossy()); c.args(["--vanilla", &script.to_string_lossy()]);
+                    if let Some(w) = &work { c.current_dir(w); }
+                    let (code_, stdout, stderr) = run_with_timeout(c, 1800)?;
+                    Ok(RunOutput { code: code_, stdout, stderr, tool: version })
+                }
+                "cpp" => {
+                    let found = find_tool("g++").map(|t| (t, "g++")).or_else(|| find_tool("clang++").map(|t| (t, "clang++")));
+                    let Some(((exe, version), _)) = found else {
+                        return Ok(RunOutput { code: -1, stdout: String::new(), stderr: "No C++ compiler (g++ or clang++) was found on this PC. One way to get one: run  winget install BrechtSanders.WinLibs.POSIX.UCRT  in PowerShell, then restart BioPad.".into(), tool: String::new() });
+                    };
+                    let src = dir.join("program.cpp");
+                    let bin = dir.join(if cfg!(windows) { "program.exe" } else { "program" });
+                    fs::write(&src, code.as_bytes()).map_err(|e| e.to_string())?;
+                    let mut c = cmd(exe[0]); c.args(&exe[1..]).args(["-std=c++17", "-O2", &src.to_string_lossy(), "-o", &bin.to_string_lossy()]);
+                    let (cc, cout, cerr) = run_with_timeout(c, 300)?;
+                    if cc != 0 { return Ok(RunOutput { code: cc, stdout: cout, stderr: format!("Compiling failed:\n{cerr}"), tool: version }); }
+                    let mut r = cmd(&bin.to_string_lossy());
+                    if let Some(w) = &work { r.current_dir(w); }
+                    let (code_, stdout, stderr) = run_with_timeout(r, 1800)?;
+                    Ok(RunOutput { code: code_, stdout, stderr, tool: version })
+                }
+                other => Err(format!("can't run {other} code")),
+            }
+        })();
+        let _ = fs::remove_dir_all(&dir);
+        result
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -263,7 +369,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![read_text, write_text, file_sizes, list_dir, startup_files, detect_tools, deep_check, run_python])
+        .invoke_handler(tauri::generate_handler![read_text, write_text, file_sizes, list_dir, startup_files, detect_tools, deep_check, run_python, run_code])
         .run(tauri::generate_context!())
         .expect("error while running BioPad");
 }

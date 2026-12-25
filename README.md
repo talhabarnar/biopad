@@ -38,15 +38,41 @@ The latest build from `main` is also available on the [Actions](https://github.c
 - **Fix all** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>) applies the first fix of every error in one undoable step.
 - Outline panel lists functions and classes.
 
-### Plain English → Python
-- Click **✎ English → Python** (or open/save a `.steps` file). Write one instruction per line; `#` lines are comments.
-- The Python appears in the side panel as you type, with each sentence turned into its own commented block. Clicking a sentence highlights its code, and clicking code jumps back to the sentence.
-- Imports (`sys`, `csv`, `pathlib`, `statistics`, `collections`, `pandas`, `matplotlib`…) and small helper functions (FASTA/FASTQ/VCF readers, GC content, reverse complement, translation) are added only when needed.
-- It understands things like: open a folder (Downloads, Desktop, a path), take a file from the command line, list/find files, read CSV/TSV/FASTA/FASTQ/VCF/JSON/text (optionally `with pandas`), show rows or columns, count (also *by* a column), keep/remove rows or sequences *where …*, sort, mean/sum/min/max/median, unique values, GC content, reverse complement, translate, histogram/scatter/bar plots, save results, ask the user for a value.
-- It is a fixed phrase grammar, not AI: the same sentence always gives the same code. A sentence it doesn't understand is underlined in the Problems panel with suggested phrasings, and becomes a `# TODO` comment instead of a guess.
-- **▶ Run** (desktop app) runs the script with your Python and shows the output. **Open as .py** turns it into a normal Python tab with all the code checks.
+### Plain English → Python, R or C++
+- Click **✎ English → Code** (or open/save a `.steps` file). Write one instruction per line; `#` lines are comments.
+- The code appears in the side panel as you type, one commented block per sentence. Clicking a sentence highlights its code; clicking code jumps back to the sentence.
+- **Pick the language** in the panel (Python, R or C++), or write it in the text: `Do it in R`, `Do it in C++`, `Do it in Python`. A sentence can also end with `… in R`.
+- **📖 Phrases** lists everything it understands, grouped; click one to add it to your text.
+- It is a fixed grammar, not AI: no thinking, no internet, and the same sentences always give the same code. A sentence it doesn't understand is underlined with suggested phrasings and becomes a `TODO` comment instead of a guess.
 
-![Plain English to Python](docs/english-to-python.jpg)
+What you can write:
+
+| Area | Examples |
+|---|---|
+| Files & data | `Open the downloads folder` · `Load a.csv` · `Read the fasta file` · `Take the file name from the command line` · `Use the example data` · `Load the iris data` |
+| Tables | `Show the first 5 rows` · `Summarize the data` · `Count rows by tissue` · `Keep rows where reads > 1000000` · `Sort by reads descending` · `Calculate the mean of gc` |
+| Sequences | `Keep sequences longer than 500` · `Calculate the GC content of each sequence` · `Reverse complement each sequence` · `Translate each sequence` |
+| Statistics | `Spearman correlation between b and c` · `Linear regression of a on b and c` · `a ~ b + c` · `Logistic regression of outcome on age and dose` · `Quadratic regression of y on x` · `T-test of a by group` · `Paired t-test between before and after` · `Mann-Whitney test of reads by tissue` · `ANOVA of yield by fertilizer` · `Chi-square test of tissue and batch` · `Test whether gc is normally distributed` |
+| Arithmetic | `Let x be 5` · `y = 3x^2 + 2x - 1` · `Calculate 2 plus 3 times 4` · `What is the square root of 144` · `x squared plus 1 where x is 3` · `Add 5 to x` · `Double x` |
+| Loops & conditions | `For i from 1 to 10, add i to total` · `Repeat 3 times: print "hello"` · `While x < 100, double x` · `If x > 10, print "big" otherwise print "small"` · `Sum of i^2 for i from 1 to 100` |
+| Calculus & algebra | `Define f(x) = x^2 + 3x` · `Take the derivative of x^3 + 2x` · `Second derivative of sin(x) * x` · `Derivative of f at x = 2` · `Integrate x^2 from 0 to 3` · `Integral of cos(x)` · `Solve x^2 - 5x + 6 = 0` · `Limit of sin(x)/x as x approaches 0` · `Simplify / Expand / Factor …` |
+| Matrices | `Let A be [[1, 2], [3, 4]]` · `Inverse of A` · `Determinant of A` · `Eigenvalues of A` · `Multiply A by B` · `Solve A x = b` |
+| Numbers | `Primes up to 100` · `First 15 fibonacci numbers` · `Is 97 prime` · `Generate 100 random numbers from a normal distribution with mean 5 and sd 2 called noise` · `Set the seed to 42` |
+| Plots & output | `Plot a histogram of gc` · `Plot reads against gc` · `Make a bar chart of counts by tissue` · `Plot sin(x) from 0 to 10` · `Save the result to "filtered.csv"` · `Print "done"` |
+
+For example `Load a.csv. Do spearman on b and c, then linear regression abc.` gives a pandas + SciPy + statsmodels script in Python, `cor.test` + `lm` in R, and a self-contained C++17 program with its own statistics code. All three print the same numbers.
+
+How each language does it:
+- **Python** uses the standard library where it can, and pandas, SciPy, statsmodels, SymPy, NumPy and matplotlib only when a sentence needs them.
+- **R** uses base R (`cor.test`, `lm`, `glm`, `t.test`, `D()`, `integrate`, `solve`, `eigen`, base graphics saved as PNG). Simplify/expand/factor and antiderivatives use the Ryacas package; scripts install missing packages into your personal R library.
+- **C++** produces one C++17 file with no libraries: CSV/FASTA readers, statistics with p-values, regression, matrix algebra, numerical integration and root finding. Derivatives are worked out symbolically by BioPad. C++ has no plotting or computer algebra, so those sentences become a `TODO` saying to switch to Python or R.
+- The made-up "example data" uses each language's own random numbers, so its values differ between languages; your own files give identical results.
+
+**▶ Run** (desktop app) runs the code on your PC and shows the output: Python (missing packages are installed first with `pip install --user`), R with `Rscript` (also found in `C:\Program Files\R` when it isn't on PATH), or C++ compiled with g++ or clang++. **Open .py / .R / .cpp** turns the code into a normal tab with all the code checks.
+
+| Python | R |
+|---|---|
+| ![Plain English to Python](docs/english-math-python.jpg) | ![Plain English to R](docs/english-math-r.jpg) |
 
 ### Bioinformatics views
 
@@ -106,6 +132,7 @@ Every push to `main` builds the Windows app on GitHub Actions and updates the we
 - More languages and deeper checks (undefined variables, type hints)
 - BAM/CRAM and indexed VCF (`.tbi`) reading, larger-than-memory files
 - Compare two files (diff view)
+- Plain English: more sentences (merging tables, group summaries, survival analysis, sequence alignment), more output languages
 
 ## Code signing
 
@@ -115,4 +142,4 @@ Windows releases are being prepared for signing through the [SignPath Foundation
 
 MIT, see [LICENSE](LICENSE).
 
-**Disclaimer:** BioPad is provided "as is", without warranty of any kind. Its error checks, suggested fixes, format validation and visualisations are heuristic and may be wrong or incomplete. Always review changes before saving, keep backups of important files, and verify scientific results with established tools. The author is not responsible for lost or damaged files, incorrect code changes, incorrect analyses, or any other consequence of using this software.
+**Disclaimer:** BioPad is provided "as is", without warranty of any kind. Its error checks, suggested fixes, format validation and visualisations are heuristic and may be wrong or incomplete. Always review changes before saving, keep backups of important files, and verify scientific results with established tools. Code generated from plain English is a starting point: check that it does what you meant before relying on its results. The author is not responsible for lost or damaged files, incorrect code changes, incorrect analyses, or any other consequence of using this software.

@@ -4,7 +4,8 @@ function dna(r: () => number, n: number, gc = 0.5) { let s = ""; for (let i = 0;
 const wrap = (s: string, w = 70) => s.match(new RegExp(`.{1,${w}}`, "g"))!.join("\n");
 
 export const SAMPLES: { name: string; label: string; text: () => string }[] = [
-  { name: "analysis.steps", label: "Plain English → Python", text: () => `# Write instructions in plain English. The Python appears on the right.
+  { name: "analysis.steps", label: "English → code", text: () => `# Write instructions in plain English. The code appears on the right.
+# Switch the language there, or add a line like "Do it in R".
 Open the downloads folder
 Read the csv file and show the first 5 rows
 Keep rows where tissue is liver
@@ -14,6 +15,22 @@ Count rows by batch
 Plot a histogram of gc to "gc.png"
 Save the result to "liver.csv"
 Make the coffee
+` },
+  { name: "math.steps", label: "Math & stats in English", text: () => `# Math, calculus and statistics in words. Try "Do it in R" or "Do it in C++" at the end.
+Let x be 5
+y = 3x^2 + 2x - 1
+Calculate the square root of 2 times pi
+For i from 1 to 5, print i squared
+Define f(x) = x^3 - 6x
+Take the derivative of f
+Solve x^2 - 5x + 6 = 0
+Integrate sin(x) from 0 to pi
+Let A be [[2, 1], [1, 3]]
+Eigenvalues of A
+Use the example data
+Spearman correlation between b and c
+Linear regression of a on b and c
+T-test of a by group
 ` },
   { name: "broken.py", label: "Python with mistakes", text: () => `# BioPad finds these mistakes and offers fixes (Problems panel, or click the lightbulb)
 import math

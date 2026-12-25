@@ -39,7 +39,7 @@ const SL = (m: any) => () => StreamLanguage.define(m);
 
 export const LANGS: Record<string, Lang> = {
   text: L("text", "Plain text"),
-  steps: L("steps", "Plain English → Python", () => stepsHighlighter),
+  steps: L("steps", "Plain English → Code", () => stepsHighlighter),
   python: L("python", "Python", () => python(), "python"),
   java: L("java", "Java", () => java(), "java"),
   cpp: L("cpp", "C++", () => cpp(), "cpp"),

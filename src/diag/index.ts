@@ -5,7 +5,7 @@ import { pythonDiags } from "./python";
 import { clikeDiags } from "./clike";
 import { LANGS } from "../languages";
 import { validateBio } from "../bio/validate";
-import { toPython } from "../nl/engine";
+import { compile } from "../nl/engine";
 
 export type { Diag, Sym };
 export const MAX_CHECK = 3_000_000;
@@ -13,7 +13,8 @@ export const MAX_CHECK = 3_000_000;
 export async function analyze(lang: string, text: string, fileName?: string): Promise<{ diags: Diag[]; outline: Sym[] }> {
   const info = LANGS[lang];
   if (lang === "steps") {
-    const r = toPython(text);
+    let pref: "python" | "r" | "cpp" = "python"; try { const l = localStorage.getItem("biopad.stepsLang"); if (l === "r" || l === "cpp") pref = l; } catch { /* ignore */ }
+    const r = compile(text, pref);
     return { outline: [], diags: r.blocks.filter((b) => !b.ok).map((b) => ({
       from: b.from, to: b.to, severity: b.note ? "warning" as const : "error" as const, source: "plain english",
       message: b.note ? b.note : `Not understood: "${b.sentence.length > 50 ? b.sentence.slice(0, 50) + "…" : b.sentence}"`,

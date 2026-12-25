@@ -147,3 +147,11 @@ body.dropping #center::after { content: "Drop files to open"; position: absolute
 .nl-verb { color: #c792ea; font-weight: 600; } .nl-str { color: #c3e88d; } .nl-num { color: #f78c6c; } .nl-file { color: #82aaff; text-decoration: underline; text-underline-offset: 3px; } .nl-comment { color: #6b7891; font-style: italic; }
 [data-theme="light"] .nl-verb { color: #8e24aa; } [data-theme="light"] .nl-str { color: #2e7d32; } [data-theme="light"] .nl-num { color: #d84315; } [data-theme="light"] .nl-file { color: #1565c0; }
 .l-steps { background: linear-gradient(135deg, #c792ea, #82aaff); }
+.nl-lang { font: inherit; font-size: 12px; padding: 2px 4px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); margin-right: 6px; }
+.nl-lang:disabled { opacity: .75; }
+.nl-book { max-height: 260px; overflow: auto; padding: 6px 10px 10px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.nl-book-head { color: var(--muted); margin: 2px 0 6px; }
+.nl-book-g { margin: 6px 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+.nl-book-g b { width: 100%; font-weight: 600; margin-bottom: 2px; }
+.nl-ph { cursor: pointer; padding: 2px 7px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
+.nl-ph:hover { border-color: var(--accent); color: var(--accent); }
