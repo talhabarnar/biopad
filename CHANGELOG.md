@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.13.0
+- **C++ reads BED, GFF/GTF and SAM** files, and does per-chromosome/strand/type counts, filters (PASS, quality, type, mapped, primary, mapping quality, region), interval lengths, Ti/Tv, variant types and mapping statistics.
+- Nearest gene and distance to the TSS.
 - **Annotation**: overlap variants, intervals, peaks or reads with the genes of a GFF/GTF file.
 - Position frequency matrix with consensus and sequence logo; trend test (Kendall tau, Sen's slope).
 - **Proteins**: molecular weight, isoelectric point, GRAVY and amino acid composition.

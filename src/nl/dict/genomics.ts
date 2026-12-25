@@ -5,9 +5,24 @@ import { Entry, helper } from "./core";
 
 const R = String.raw;
 const CPP_WHY = "Genomic file sentences are written for Python, R and PowerShell; switch the language to one of those (C++ can still read VCF files as a table).";
-const G = (id: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r" | "ps">, more: Partial<Entry> = {}): Entry =>
+const G = (id: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r" | "ps"> & Partial<Pick<Entry, "cpp">>, more: Partial<Entry> = {}): Entry =>
   ({ id, group: "Genomic files (VCF, BED, GFF, SAM)", patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", needsTable: true, why: CPP_WHY, ...code, ...more });
 
+helper("cpp", "gcols", R`static std::string chrom_column(const Table& t) { for (const char* c : {"CHROM", "chrom", "seqid", "RNAME", "seqnames", "chr"}) for (auto& x : t.cols) if (x == c) return c; throw std::runtime_error("no chromosome column"); }
+static bool has_col(const Table& t, const std::string& c) { for (auto& x : t.cols) if (x == c) return true; return false; }
+static std::vector<std::pair<double, double>> row_span(const Table& t) {
+    // 0-based half-open start/end of every row, for VCF, BED, GFF or SAM tables
+    std::vector<std::pair<double, double>> out;
+    if (has_col(t, "CIGAR")) { auto pos = t.num("POS"); auto cig = t.str("CIGAR");
+        for (size_t i = 0; i < pos.size(); ++i) { double len = 0, n = 0; for (char c : cig[i]) { if (std::isdigit((unsigned char)c)) n = n * 10 + (c - '0'); else { if (std::string("MDN=X").find(c) != std::string::npos) len += n; n = 0; } } out.push_back({pos[i] - 1, pos[i] - 1 + len}); }
+        return out; }
+    if (has_col(t, "POS")) { auto pos = t.num("POS"); auto ref = t.str("REF"); for (size_t i = 0; i < pos.size(); ++i) out.push_back({pos[i] - 1, pos[i] - 1 + ref[i].size()}); return out; }
+    auto a = t.num("start"), b = t.num("end"); bool gff = has_col(t, "seqid"); for (size_t i = 0; i < a.size(); ++i) out.push_back({gff ? a[i] - 1 : a[i], b[i]}); return out;
+}
+static void count_by(const Table& t, const std::string& col) { std::map<std::string, long long> c; for (auto& v : t.str(col)) c[v]++; for (auto& [k, n] : c) std::cout << k << "\t" << n << "\n"; }
+static void keep_rows(Table& t, const std::function<bool(size_t)>& keep, const std::string& what) {
+    std::vector<std::vector<std::string>> rows; for (size_t i = 0; i < t.rows.size(); ++i) if (keep(i)) rows.push_back(t.rows[i]);
+    std::cout << t.rows.size() - rows.size() << " " << what << " removed, " << rows.size() << " left\n"; t.rows = rows; }`);
 // --- shared helpers: find the chromosome column, start/end of each row whatever the format
 helper("python", "gcols", R`import re
 
@@ -62,11 +77,13 @@ export const GENOMICS: Entry[] = [
     { py: R`counts = {df}[chrom_column({df})].value_counts()
 print(counts.sort_index().to_string())`,
       r: R`print(table({df}[[chrom_column({df})]]))`,
-      ps: R`{df} | Group-Object (Get-ChromColumn {df}) | Sort-Object Name | ForEach-Object { Write-Output "$($_.Name)$([char]9)$($_.Count)" }` },
-    { pyHelpers: ["gcols"], rHelpers: ["gcols"], psHelpers: ["gcols"] }),
+      ps: R`{df} | Group-Object (Get-ChromColumn {df}) | Sort-Object Name | ForEach-Object { Write-Output "$($_.Name)$([char]9)$($_.Count)" }`,
+      cpp: R`count_by({df}, chrom_column({df}));` },
+    { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"], pyHelpers: ["gcols"], rHelpers: ["gcols"], psHelpers: ["gcols"] }),
   G("per_strand", ["count (the )?(features|intervals|genes|rows) (per|by|on each) strand"], "Count the features per strand",
     { py: R`print({df}["strand"].value_counts().to_string())`, r: R`print(table({df}$strand))`,
-      ps: R`{df} | Group-Object strand | ForEach-Object { Write-Output "$($_.Name)$([char]9)$($_.Count)" }` }),
+      ps: R`{df} | Group-Object strand | ForEach-Object { Write-Output "$($_.Name)$([char]9)$($_.Count)" }`,
+      cpp: R`count_by({df}, "strand");` }, { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"] }),
   G("titv", ["(ti/tv|titv|transition/transversion|transition-transversion|transition to transversion)( ratio)?"], "Transition/transversion ratio",
     { py: R`pairs = [(ref.upper(), alt.upper()) for ref, alts in zip({df}["REF"], {df}["ALT"]) for alt in alts.split(",") if len(ref) == 1 and len(alt) == 1]
 transitions = {("A", "G"), ("G", "A"), ("C", "T"), ("T", "C")}
@@ -80,30 +97,38 @@ ti <- sum(pair %in% c("AG", "GA", "CT", "TC")); tv <- length(pair) - ti
 cat("transitions", ti, " transversions", tv, " Ti/Tv", if (tv > 0) round(ti / tv, 3) else "n/a", "\n")`,
       ps: R`$ti = 0; $tv = 0
 foreach ($r in {df}) { foreach ($alt in $r.ALT.Split(',')) { if ($r.REF.Length -eq 1 -and $alt.Length -eq 1) { if ("AG GA CT TC".Contains(($r.REF + $alt).ToUpper())) { $ti++ } else { $tv++ } } } }
-Write-Output ("transitions {0}  transversions {1}  Ti/Tv {2}" -f $ti, $tv, $(if ($tv) { [math]::Round($ti / $tv, 3) } else { 'n/a' }))` }),
+Write-Output ("transitions {0}  transversions {1}  Ti/Tv {2}" -f $ti, $tv, $(if ($tv) { [math]::Round($ti / $tv, 3) } else { 'n/a' }))`,
+      cpp: R`{ auto ref = {df}.str("REF"), alt = {df}.str("ALT"); long long ti = 0, tv = 0;
+  for (size_t i = 0; i < ref.size(); ++i) { std::stringstream ss(alt[i]); std::string a; while (std::getline(ss, a, ',')) if (ref[i].size() == 1 && a.size() == 1) { std::string p = ref[i] + a; for (auto& c : p) c = (char)std::toupper((unsigned char)c); (p == "AG" || p == "GA" || p == "CT" || p == "TC" ? ti : tv)++; } }
+  std::cout << "transitions " << ti << "  transversions " << tv << "  Ti/Tv " << (tv ? std::to_string(std::round(1000.0 * ti / tv) / 1000).substr(0, 5) : std::string("n/a")) << "\n"; }` }, { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"] }),
   G("var_types", ["(count )?(the )?variant types", "count (the )?snps? and indels?", "how many snps? and indels?"], "Count the variant types",
     { py: R`types = [variant_type(ref, alt) for ref, alts in zip({df}["REF"], {df}["ALT"]) for alt in alts.split(",")]
 print(pd.Series(types).value_counts().to_string())`,
       r: R`alt <- strsplit({df}$ALT, ",", fixed = TRUE); ref <- rep({df}$REF, lengths(alt))
 print(table(variant_type(ref, unlist(alt))))`,
       ps: R`$types = foreach ($r in {df}) { foreach ($alt in $r.ALT.Split(',')) { if ($alt -eq '.' -or $alt -eq '*' -or $alt.StartsWith('<')) { 'other' } elseif ($alt.Length -eq $r.REF.Length) { if ($alt.Length -eq 1) { 'SNV' } else { 'MNV' } } elseif ($alt.Length -gt $r.REF.Length) { 'insertion' } else { 'deletion' } } }
-$types | Group-Object | Sort-Object Count -Descending | ForEach-Object { Write-Output "$($_.Name)$([char]9)$($_.Count)" }` },
-    { pyHelpers: ["vtype"], rHelpers: ["vtype"], pyImports: ["import pandas as pd"] }),
+$types | Group-Object | Sort-Object Count -Descending | ForEach-Object { Write-Output "$($_.Name)$([char]9)$($_.Count)" }`,
+      cpp: R`{ auto ref = {df}.str("REF"), alt = {df}.str("ALT"); std::map<std::string, long long> c;
+  for (size_t i = 0; i < ref.size(); ++i) { std::stringstream ss(alt[i]); std::string a; while (std::getline(ss, a, ',')) { std::string ty = a == "." || a == "*" || a[0] == '<' ? "other" : a.size() == ref[i].size() ? (a.size() == 1 ? "SNV" : "MNV") : a.size() > ref[i].size() ? "insertion" : "deletion"; c[ty]++; } }
+  for (auto& [k, n] : c) std::cout << k << "\t" << n << "\n"; }` },
+    { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"], pyHelpers: ["vtype"], rHelpers: ["vtype"], pyImports: ["import pandas as pd"] }),
   G("pass_only", ["keep (only )?(the )?(pass|passing|passed) variants", "keep (only )?(the )?variants that pass(ed)?( the| all)?( filters?)?", "remove (the )?filtered variants"], "Keep only the PASS variants",
     { py: R`n = len({df})
 {df} = {df}[{df}["FILTER"].isin(["PASS", "."])]
 print(n - len({df}), "filtered variants removed,", len({df}), "left")`,
       r: R`n <- nrow({df}); {df} <- {df}[{df}$FILTER %in% c("PASS", "."), ]
 cat(n - nrow({df}), "filtered variants removed,", nrow({df}), "left\n")`,
-      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { $_.FILTER -eq 'PASS' -or $_.FILTER -eq '.' }); Write-Output "$($n - {df}.Count) filtered variants removed, $({df}.Count) left"` }),
+      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { $_.FILTER -eq 'PASS' -or $_.FILTER -eq '.' }); Write-Output "$($n - {df}.Count) filtered variants removed, $({df}.Count) left"`,
+      cpp: R`{ auto f = {df}.str("FILTER"); keep_rows({df}, [&](size_t i) { return f[i] == "PASS" || f[i] == "."; }, "filtered variants"); }` }, { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"] }),
   G("qual_min", ["keep (the )?variants with (a )?(qual|quality)( score)? (of )?(at least|above|over|greater than|>=?) {q}", "(remove|drop) (the )?variants with (a )?(qual|quality) (below|under|less than) {q}"], "Keep the variants with a quality of at least 30",
     { py: R`n = len({df})
 {df} = {df}[pd.to_numeric({df}["QUAL"], errors="coerce") >= {q}]
 print(n - len({df}), "variants removed,", len({df}), "left")`,
       r: R`n <- nrow({df}); q <- suppressWarnings(as.numeric({df}$QUAL)); {df} <- {df}[!is.na(q) & q >= {q}, ]
 cat(n - nrow({df}), "variants removed,", nrow({df}), "left\n")`,
-      ps: R`$n = {df}.Count; $q = 0.0; {df} = @({df} | Where-Object { [double]::TryParse($_.QUAL, [ref]$q) -and $q -ge {q} }); Write-Output "$($n - {df}.Count) variants removed, $({df}.Count) left"` },
-    { slots: { q: "num" }, pyImports: ["import pandas as pd"] }),
+      ps: R`$n = {df}.Count; $q = 0.0; {df} = @({df} | Where-Object { [double]::TryParse($_.QUAL, [ref]$q) -and $q -ge {q} }); Write-Output "$($n - {df}.Count) variants removed, $({df}.Count) left"`,
+      cpp: R`{ auto q = {df}.num("QUAL"); keep_rows({df}, [&](size_t i) { return !std::isnan(q[i]) && q[i] >= {q}; }, "variants"); }` },
+    { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"], slots: { q: "num" }, pyImports: ["import pandas as pd"] }),
   G("info_field", ["extract {k} from (the )?info( column| field)?", "(get|add) (the )?{k} (value|field) from (the )?info( column| field)?"], "Extract DP from the INFO column",
     { py: R`{df}["{k:txt}"] = {df}["INFO"].str.extract(r"(?:^|;){k:txt}=([^;]*)", expand=False)
 if {df}["{k:txt}"].notna().any():
@@ -153,8 +178,9 @@ n <- nrow({df}); {df} <- {df}[inside, ]
 cat(nrow({df}), "of", n, "rows lie in {c:txt}:{a}-{b}\n")`,
       ps: R`$col = Get-ChromColumn {df}; $n = {df}.Count
 {df} = @({df} | Where-Object { $sp = Get-Span $_; $_.$col -eq '{c:txt}' -and $sp[1] -gt ({a} - 1) -and $sp[0] -lt {b} })
-Write-Output "$({df}.Count) of $n rows lie in {c:txt}:{a}-{b}"` },
-    { slots: { c: "var", a: "int", b: "int" }, pyHelpers: ["gcols"], rHelpers: ["gcols"], psHelpers: ["gcols"] }),
+Write-Output "$({df}.Count) of $n rows lie in {c:txt}:{a}-{b}"`,
+      cpp: R`{ auto sp = row_span({df}); auto ch = {df}.str(chrom_column({df})); size_t n = ch.size(); keep_rows({df}, [&](size_t i) { return ch[i] == "{c:txt}" && sp[i].second > {a} - 1 && sp[i].first < {b}; }, "rows outside the region"); std::cout << {df}.rows.size() << " of " << n << " rows lie in {c:txt}:{a}-{b}\n"; }` },
+    { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"], slots: { c: "var", a: "int", b: "int" }, pyHelpers: ["gcols"], rHelpers: ["gcols"], psHelpers: ["gcols"] }),
   G("interval_len", ["(total |the )?length of (the |all )?(intervals|features|regions|genes)", "(interval|feature|region) lengths", "how many bases (do the|are in the) (intervals|regions|features)( cover)?"], "Total length of the intervals",
     { py: R`start, end = row_span({df})
 lengths = end - start
@@ -163,8 +189,10 @@ for label, value in [("intervals", len(lengths)), ("total bases", int(lengths.su
       r: R`sp <- row_span({df}); len <- sp$end - sp$start
 cat(paste(c("intervals", "total bases", "mean", "median", "shortest", "longest"), c(length(len), sum(len), round(mean(len), 1), median(len), min(len), max(len))), sep = "\n")`,
       ps: R`$len = @({df} | ForEach-Object { $sp = Get-Span $_; $sp[1] - $sp[0] }); $m = $len | Measure-Object -Sum -Average -Minimum -Maximum
-Write-Output "intervals $($m.Count)"; Write-Output "total bases $($m.Sum)"; Write-Output ("mean {0:N1}" -f $m.Average); Write-Output "shortest $($m.Minimum)"; Write-Output "longest $($m.Maximum)"` },
-    { pyHelpers: ["gcols"], rHelpers: ["gcols"], psHelpers: ["gcols"] }),
+Write-Output "intervals $($m.Count)"; Write-Output "total bases $($m.Sum)"; Write-Output ("mean {0:N1}" -f $m.Average); Write-Output "shortest $($m.Minimum)"; Write-Output "longest $($m.Maximum)"`,
+      cpp: R`{ auto sp = row_span({df}); std::vector<double> len; for (auto& [a, b] : sp) len.push_back(b - a); std::sort(len.begin(), len.end()); double tot = 0; for (double x : len) tot += x;
+  std::cout << "intervals " << len.size() << "\ntotal bases " << (long long)tot << "\nmean " << tot / len.size() << "\nmedian " << (len.size() % 2 ? len[len.size() / 2] : (len[len.size() / 2 - 1] + len[len.size() / 2]) / 2) << "\nshortest " << len.front() << "\nlongest " << len.back() << "\n"; }` },
+    { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"], pyHelpers: ["gcols"], rHelpers: ["gcols"], psHelpers: ["gcols"] }),
   G("merge_iv", ["merge (the )?overlapping (intervals|features|regions)", "merge (the )?(intervals|regions)"], "Merge the overlapping intervals",
     { py: R`start, end = row_span({df})
 iv = pd.DataFrame({"chrom": {df}[chrom_column({df})].astype(str).values, "start": start.values, "end": end.values}).sort_values(["chrom", "start"])
@@ -193,14 +221,16 @@ Write-Output "$($iv.Count) intervals merged into $($merged.Count) covering $(($m
     { pyHelpers: ["gcols"], rHelpers: ["gcols"], psHelpers: ["gcols"], pyImports: ["import pandas as pd"] }),
   G("by_type", ["count (the )?features (by|per) type", "(feature|annotation) types", "how many (genes|exons|features) of each type"], "Count the features by type",
     { py: R`print({df}["type"].value_counts().to_string())`, r: R`print(sort(table({df}$type), decreasing = TRUE))`,
-      ps: R`{df} | Group-Object type | Sort-Object Count -Descending | ForEach-Object { Write-Output "$($_.Name)$([char]9)$($_.Count)" }` }),
+      ps: R`{df} | Group-Object type | Sort-Object Count -Descending | ForEach-Object { Write-Output "$($_.Name)$([char]9)$($_.Count)" }`,
+      cpp: R`count_by({df}, "type");` }, { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"] }),
   G("keep_type", ["keep (only )?(the )?{t} features", "keep (only )?(the )?features of type {t}"], "Keep only the gene features",
     { py: R`n = len({df})
 {df} = {df}[{df}["type"] == "{t:txt}"]
 print(len({df}), "of", n, "features are {t:txt}")`,
       r: R`n <- nrow({df}); {df} <- {df}[{df}$type == "{t:txt}", ]; cat(nrow({df}), "of", n, "features are {t:txt}\n")`,
-      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { $_.type -eq '{t:txt}' }); Write-Output "$({df}.Count) of $n features are {t:txt}"` },
-    { slots: { t: "var" } }),
+      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { $_.type -eq '{t:txt}' }); Write-Output "$({df}.Count) of $n features are {t:txt}"`,
+      cpp: R`{ auto ty = {df}.str("type"); size_t n = ty.size(); keep_rows({df}, [&](size_t i) { return ty[i] == "{t:txt}"; }, "other features"); std::cout << {df}.rows.size() << " of " << n << " features are {t:txt}\n"; }` },
+    { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"], slots: { t: "var" } }),
   G("gff_attr", ["extract {k} from (the )?attributes( column)?", "(get|add) (the )?{k} (attribute|from the attributes)"], "Extract gene_id from the attributes",
     { py: R`{df}["{k:txt}"] = {df}["attributes"].str.extract(r'(?:^|;)\s*{k:txt}[= ]"?([^";]+)"?', expand=False)
 print({df}[["seqid", "type", "start", "end", "{k:txt}"]].head(10).to_string(index=False))`,
@@ -244,26 +274,33 @@ for (k in names(n)) cat(sprintf("%-18s%10d%s\n", k, n[[k]], if (k %in% c("mapped
 $c = [ordered]@{ 'alignments' = $f.Count; 'primary' = $p.Count; 'secondary' = @($f | Where-Object { $_ -band 0x100 }).Count; 'supplementary' = @($f | Where-Object { $_ -band 0x800 }).Count
   'duplicates' = @($f | Where-Object { $_ -band 0x400 }).Count; 'mapped (primary)' = @($p | Where-Object { -not ($_ -band 0x4) }).Count; 'paired' = @($p | Where-Object { $_ -band 0x1 }).Count
   'properly paired' = @($p | Where-Object { $_ -band 0x2 }).Count; 'QC failed' = @($f | Where-Object { $_ -band 0x200 }).Count }
-foreach ($k in $c.Keys) { $pct = if (($k -eq 'mapped (primary)' -or $k -eq 'properly paired') -and $p.Count) { "  ({0:N2}%)" -f (100 * $c[$k] / $p.Count) } else { '' }; Write-Output ("{0,-18}{1,10}{2}" -f $k, $c[$k], $pct) }` }),
+foreach ($k in $c.Keys) { $pct = if (($k -eq 'mapped (primary)' -or $k -eq 'properly paired') -and $p.Count) { "  ({0:N2}%)" -f (100 * $c[$k] / $p.Count) } else { '' }; Write-Output ("{0,-18}{1,10}{2}" -f $k, $c[$k], $pct) }`,
+      cpp: R`{ auto f = {df}.num("FLAG"); long long total = f.size(), primary = 0, sec = 0, sup = 0, dup = 0, mapped = 0, paired = 0, proper = 0, qc = 0;
+  for (double x : f) { int v = (int)x; bool pr = (v & 0x900) == 0; primary += pr; sec += (v & 0x100) > 0; sup += (v & 0x800) > 0; dup += (v & 0x400) > 0; qc += (v & 0x200) > 0; if (pr) { mapped += (v & 0x4) == 0; paired += (v & 0x1) > 0; proper += (v & 0x2) > 0; } }
+  auto row = [&](const char* k, long long n, bool pct) { std::cout << std::left << std::setw(18) << k << std::right << std::setw(10) << n; if (pct && primary) std::cout << "  (" << std::fixed << std::setprecision(2) << 100.0 * n / primary << "%)" << std::defaultfloat; std::cout << "\n"; };
+  row("alignments", total, false); row("primary", primary, false); row("secondary", sec, false); row("supplementary", sup, false); row("duplicates", dup, false); row("mapped (primary)", mapped, true); row("paired", paired, false); row("properly paired", proper, true); row("QC failed", qc, false); }` }, { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"] }),
   G("mapped_only", ["keep (only )?(the )?mapped reads", "remove (the )?unmapped reads"], "Keep only the mapped reads",
     { py: R`n = len({df})
 {df} = {df}[({df}["FLAG"].astype(int) & 0x4) == 0]
 print(n - len({df}), "unmapped removed,", len({df}), "left")`,
       r: R`n <- nrow({df}); {df} <- {df}[bitwAnd(as.integer({df}$FLAG), 4L) == 0, ]; cat(n - nrow({df}), "unmapped removed,", nrow({df}), "left\n")`,
-      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { -not ([int]$_.FLAG -band 4) }); Write-Output "$($n - {df}.Count) unmapped removed, $({df}.Count) left"` }),
+      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { -not ([int]$_.FLAG -band 4) }); Write-Output "$($n - {df}.Count) unmapped removed, $({df}.Count) left"`,
+      cpp: R`{ auto f = {df}.num("FLAG"); keep_rows({df}, [&](size_t i) { return ((int)f[i] & 0x4) == 0; }, "unmapped"); }` }, { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"] }),
   G("primary_only", ["keep (only )?(the )?primary (alignments|reads)", "remove (the )?(secondary|supplementary)( and (secondary|supplementary))? alignments"], "Keep only the primary alignments",
     { py: R`n = len({df})
 {df} = {df}[({df}["FLAG"].astype(int) & 0x900) == 0]
 print(n - len({df}), "secondary/supplementary removed,", len({df}), "left")`,
       r: R`n <- nrow({df}); {df} <- {df}[bitwAnd(as.integer({df}$FLAG), 0x900L) == 0, ]; cat(n - nrow({df}), "secondary/supplementary removed,", nrow({df}), "left\n")`,
-      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { -not ([int]$_.FLAG -band 0x900) }); Write-Output "$($n - {df}.Count) secondary/supplementary removed, $({df}.Count) left"` }),
+      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { -not ([int]$_.FLAG -band 0x900) }); Write-Output "$($n - {df}.Count) secondary/supplementary removed, $({df}.Count) left"`,
+      cpp: R`{ auto f = {df}.num("FLAG"); keep_rows({df}, [&](size_t i) { return ((int)f[i] & 0x900) == 0; }, "secondary/supplementary"); }` }, { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"] }),
   G("mapq_min", ["keep (the )?(reads|alignments) with (a )?mapping quality (of )?(at least|above|over|>=?) {q}", "(remove|drop) (the )?(reads|alignments) with (a )?mapping quality (below|under|less than) {q}"], "Keep the reads with a mapping quality of at least 30",
     { py: R`n = len({df})
 {df} = {df}[{df}["MAPQ"].astype(int) >= {q}]
 print(n - len({df}), "removed,", len({df}), "left")`,
       r: R`n <- nrow({df}); {df} <- {df}[as.integer({df}$MAPQ) >= {q}, ]; cat(n - nrow({df}), "removed,", nrow({df}), "left\n")`,
-      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { [int]$_.MAPQ -ge {q} }); Write-Output "$($n - {df}.Count) removed, $({df}.Count) left"` },
-    { slots: { q: "num" } }),
+      ps: R`$n = {df}.Count; {df} = @({df} | Where-Object { [int]$_.MAPQ -ge {q} }); Write-Output "$($n - {df}.Count) removed, $({df}.Count) left"`,
+      cpp: R`{ auto q = {df}.num("MAPQ"); keep_rows({df}, [&](size_t i) { return q[i] >= {q}; }, "alignments"); }` },
+    { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"], slots: { q: "num" } }),
   G("mapq_dist", ["mapping quality (distribution|histogram|summary)", "(distribution|histogram|summary) of (the )?mapping qualit(y|ies)"], "Mapping quality distribution",
     { py: R`bins = pd.cut({df}["MAPQ"].astype(int), [-1, 0, 9, 19, 29, 39, 10 ** 6], labels=["0", "1-9", "10-19", "20-29", "30-39", "40+"])
 print(bins.value_counts(sort=False).to_string())

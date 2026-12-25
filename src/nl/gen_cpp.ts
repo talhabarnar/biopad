@@ -82,6 +82,23 @@ static bool num_less(const std::string& a, const std::string& b) {
 }
 static std::string trim(const std::string& s) { size_t a = s.find_first_not_of(" \\t"), b = s.find_last_not_of(" \\t"); return a == std::string::npos ? "" : s.substr(a, b - a + 1); }
 static bool ends_with(const std::string& s, const std::string& e) { return s.size() >= e.size() && s.compare(s.size() - e.size(), e.size(), e) == 0; }` },
+  genomic: { deps: ["table"], code: `static Table read_genomic(const std::string& path, const std::string& kind) {
+    // BED, GFF/GTF or SAM: tab-separated, no header line; columns get their standard names
+    std::vector<std::string> bed = {"chrom", "start", "end", "name", "score", "strand", "thickStart", "thickEnd", "itemRgb", "blockCount", "blockSizes", "blockStarts"};
+    std::vector<std::string> gff = {"seqid", "source", "type", "start", "end", "score", "strand", "phase", "attributes"};
+    std::vector<std::string> sam = {"QNAME", "FLAG", "RNAME", "POS", "MAPQ", "CIGAR", "RNEXT", "PNEXT", "TLEN", "SEQ", "QUAL", "TAGS"};
+    std::ifstream f(path); if (!f) throw std::runtime_error("can't open " + path);
+    Table t; t.cols = kind == "bed" ? bed : kind == "gff" ? gff : sam; std::string line; size_t width = 0;
+    while (std::getline(f, line)) {
+        if (!line.empty() && line.back() == '\\r') line.pop_back();
+        if (line.empty() || line[0] == '#' || line[0] == '@' || line.rfind("track", 0) == 0 || line.rfind("browser", 0) == 0) continue;
+        std::vector<std::string> cells; size_t a = 0, b;
+        while ((b = line.find('\\t', a)) != std::string::npos && (kind != "gff" || cells.size() < 8) && (kind != "sam" || cells.size() < 11)) { cells.push_back(line.substr(a, b - a)); a = b + 1; }
+        cells.push_back(line.substr(a)); width = std::max(width, cells.size()); cells.resize(t.cols.size()); t.rows.push_back(cells);
+    }
+    if (kind == "bed") t.cols.resize(std::max<size_t>(3, width)), [&] { for (auto& r : t.rows) r.resize(t.cols.size()); }();
+    return t;
+}` },
   vcf: { deps: ["table"], code: `static Table read_vcf(const std::string& path) {
     std::ifstream f(path); if (!f) throw std::runtime_error("can't open " + path);
     Table t; std::string line;
@@ -373,7 +390,7 @@ static double numeric_limit(const std::function<double(double)>& f, double a) {
     return t;
 }` },
 };
-const ORDER = ["base", "fact", "gcd", "home", "files", "table", "vcf", "fasta", "gc", "revcomp", "translate", "stats", "dist", "corr", "mat", "ols", "logit", "tests", "calc", "primes", "isprime", "fib", "random", "demo"];
+const ORDER = ["base", "fact", "gcd", "home", "files", "table", "vcf", "genomic", "fasta", "gc", "revcomp", "translate", "stats", "dist", "corr", "mat", "ols", "logit", "tests", "calc", "primes", "isprime", "fib", "random", "demo"];
 
 type DK = "none" | "df" | "seqs" | "lines" | "files";
 export class CppGen implements Backend {
@@ -438,7 +455,7 @@ export class CppGen implements Backend {
       }
       case "read": {
         if (o.all) return { unsupported: "Reading many files at once isn't available in C++ yet; read one file, or switch to Python or R." };
-        if (o.ftype === "json" || o.ftype === "excel" || o.ftype === "sav" || o.ftype === "bed" || o.ftype === "gff" || o.ftype === "sam") return { unsupported: `C++ has no built-in ${o.ftype.toUpperCase()} reader; switch to Python or R for this file.` };
+        if (o.ftype === "json" || o.ftype === "excel" || o.ftype === "sav") return { unsupported: `C++ has no built-in ${o.ftype.toUpperCase()} reader; switch to Python or R for this file.` };
         if (o.folder) { L.push(this.decl("std::filesystem::path", "folder", this.path(o.folder))); this.folder = "folder"; }
         const base = this.folder || "std::filesystem::current_path()";
         if (o.file) L.push(this.decl("std::string", "path", /[\\/]|^[A-Za-z]:/.test(o.file) ? S(o.file.replace(/\\/g, "/")) : `(${base} / ${S(o.file)}).string()`));
@@ -447,6 +464,7 @@ export class CppGen implements Backend {
         if (t === "fasta" || t === "fastq") { this.help("fasta"); const name = t === "fastq" ? "reads" : "records"; L.push(this.decl("std::vector<Rec>", name, `read_${t}(path)`), `std::cout << ${name}.size() << ${S(t === "fastq" ? " reads\n" : " sequences\n")};`); this.data = "seqs"; this.v = name; this.unit = t === "fastq" ? "reads" : "sequences"; break; }
         if (t === "text") { L.push(this.decl("std::vector<std::string>", "lines", "{}"), `{ std::ifstream f(path); std::string line; while (std::getline(f, line)) lines.push_back(line); }`, `std::cout << lines.size() << " lines\\n";`); this.helpers.add("table"); this.data = "lines"; this.v = "lines"; this.unit = "lines"; break; }
         if (t === "vcf") { this.help("vcf"); L.push(this.decl("Table", "df", "read_vcf(path)")); this.unit = "variants"; }
+        else if (t === "bed" || t === "gff" || t === "sam") { this.help("genomic"); L.push(this.decl("Table", "df", `read_genomic(path, "${t}")`)); this.unit = t === "bed" ? "intervals" : t === "gff" ? "features" : "alignments"; }
         else { this.help("table"); L.push(this.decl("Table", "df", `read_table(path, ${t === "tsv" ? "'\\t'" : "','"})`)); this.unit = "rows"; }
         L.push(`std::cout << df.rows.size() << " ${this.unit}, " << df.cols.size() << " columns\\n";`); this.data = "df"; this.v = "df"; break;
       }
