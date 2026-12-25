@@ -75,3 +75,8 @@ export async function deepCheck(lang: string, code: string, fileName: string): P
   if (!isTauri) return null;
   return tauriInvoke<CheckOutput>("deep_check", { lang, code, fileName });
 }
+
+export interface RunOutput { code: number; stdout: string; stderr: string; tool: string }
+export async function runPython(code: string, cwd?: string): Promise<RunOutput> {
+  return tauriInvoke<RunOutput>("run_python", { code, cwd: cwd ?? null });
+}

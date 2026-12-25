@@ -11,6 +11,17 @@ import { parseDeep } from "./diag/deep";
 import { isTauri, openFiles, openFolder, readPath, writePath, saveAs, baseName, startupFiles, detectTools, deepCheck, ToolInfo } from "./platform";
 import { SAMPLES } from "./samples";
 import { linter } from "@codemirror/lint";
+import { StepsPanel } from "./nl/panel";
+
+export const STEPS_TEMPLATE = `# Write what you want in plain English, one instruction per line.
+# The Python code appears on the right. Click a sentence to see its code.
+Open the downloads folder
+Read the csv file
+Show the first 5 rows
+Keep rows where reads > 1000000
+Count rows by tissue
+Save the result to "filtered.csv"
+`;
 
 // ---------------------------------------------------------------- state
 interface Tab {
@@ -54,6 +65,10 @@ const updates = EditorView.updateListener.of((u) => {
     scheduleViz();
   }
   if (u.docChanged || u.selectionSet) refreshStatus();
+  if ((u.selectionSet || u.docChanged) && active.lang === "steps" && prefs.side) {
+    const ln = u.state.doc.lineAt(u.state.selection.main.head).number - 1;
+    if (u.docChanged) setTimeout(() => steps.focusLine(ln), 320); else steps.focusLine(ln);
+  }
 });
 function stateFor(tab: Tab, text: string) {
   return makeState({ text, lang: tab.lang, dark: prefs.dark, wrap: prefs.wrap, huge: text.length > HUGE, lintSource: lintSource() }, [updates]);
@@ -185,7 +200,7 @@ const probList = $("#problist");
 function refreshProblems() {
   const tab = active; const ds = tab ? [...tab.diags, ...tab.deep].sort((a, b) => a.from - b.from) : [];
   const e = ds.filter((d) => d.severity === "error").length, w = ds.filter((d) => d.severity === "warning").length, i = ds.length - e - w;
-  $("#probcount").innerHTML = ds.length ? `<b class="e">${e}</b> errors · <b class="w">${w}</b> warnings · <b class="i">${i}</b> hints` : (tab && tab.lang !== "text" ? (LANGS[tab.lang]?.bio ? `${LANGS[tab.lang].name} format looks valid ✓` : "No problems found ✓") : "");
+  $("#probcount").innerHTML = ds.length ? `<b class="e">${e}</b> errors · <b class="w">${w}</b> warnings · <b class="i">${i}</b> hints` : (tab && tab.lang !== "text" ? (LANGS[tab.lang]?.bio ? `${LANGS[tab.lang].name} format looks valid ✓` : tab.lang === "steps" ? "Every sentence understood ✓" : "No problems found ✓") : "");
   $("#fixall").toggleAttribute("disabled", !ds.some((d) => d.fixes.length && d.severity === "error"));
   if (!ds.length) { probList.innerHTML = tab && LANGS[tab.lang]?.bio ? `<div class="empty">No format problems. Charts and tracks are in the Visual panel →</div>` : `<div class="empty">${tab && tab.lang === "text" ? "Plain text. Pick a language (bottom right) or paste code to get checks." : "Nothing to fix."}</div>`; return; }
   const doc = view.state.doc;
@@ -256,16 +271,29 @@ function scheduleViz(delay = 700) {
   vizTimer = window.setTimeout(() => {
     const tab = active; if (!tab || !prefs.side) return;
     const bio = LANGS[tab.lang]?.bio;
+    if (tab.lang === "steps") {
+      $("#sidetitle").textContent = "Python (generated)";
+      vizFor = null; steps.render(view.state.doc.toString());
+      steps.focusLine(view.state.doc.lineAt(view.state.selection.main.head).number - 1);
+      return;
+    }
     $("#sidetitle").textContent = bio ? `Visual · ${LANGS[tab.lang].name}` : "Outline";
-    if (!bio) { refreshOutline(); return; }
+    if (!bio) { steps.view = null; refreshOutline(); return; }
     const text = view.state.doc.toString();
     if (vizFor && vizFor.tab === tab && vizFor.len === text.length && vizBox.childElementCount) return;
-    vizFor = { tab, len: text.length };
+    vizFor = { tab, len: text.length }; steps.view = null;
     renderViz(vizBox, bio, text, gotoLine);
-  }, delay);
+  }, active && active.lang === "steps" ? Math.min(delay, 300) : delay);
 }
+const steps = new StepsPanel(vizBox, {
+  goto: (off) => { const p = Math.min(off, view.state.doc.length); view.dispatch({ selection: { anchor: p }, effects: EditorView.scrollIntoView(p, { y: "center" }) }); view.focus(); },
+  openPython: (code) => { const base = active ? active.title.replace(/\.steps$/i, "").replace(/^Untitled-/, "script") : "script"; const t = newTab({ title: base + ".py", lang: "python", text: code, untitled: true }); activate(t); },
+  toast: (m, k) => toast(m, k || ""),
+  dark: () => prefs.dark,
+  cwd: () => active && active.path ? active.path.replace(/[\\/][^\\/]*$/, "") : undefined,
+});
 function refreshOutline() {
-  const tab = active; if (!tab || LANGS[tab.lang]?.bio || !prefs.side) return;
+  const tab = active; if (!tab || LANGS[tab.lang]?.bio || tab.lang === "steps" || !prefs.side) return;
   $("#sidetitle").textContent = "Outline";
   if (!tab.outline.length) { vizBox.innerHTML = `<div class="viz-empty">${tab.lang === "text" ? "Open a code or bioinformatics file to see its structure here." : "No functions or classes found."}</div>`; vizFor = null; return; }
   vizFor = null;
@@ -352,7 +380,7 @@ function setTheme(dark: boolean) {
   view.dispatch({ effects: themeComp.reconfigure(themeExt(dark)) });
   for (const t of tabs) if (t.state && t !== active) { t.text = t.state.doc.toString(); t.state = null; } // rebuilt with the new theme when shown
   if (active) { active.state = view.state; }
-  vizFor = null; scheduleViz(0);
+  vizFor = null; steps.view = null; scheduleViz(0);
 }
 function setWrap(on: boolean) { prefs.wrap = on; savePrefs(); view.dispatch({ effects: wrapComp.reconfigure(on ? EditorView.lineWrapping : []) }); $("#wrap").classList.toggle("on", on); }
 function layout() {
@@ -428,6 +456,8 @@ document.addEventListener("keydown", (e) => {
   else if (mod && k === "j") { e.preventDefault(); prefs.problems = !prefs.problems; savePrefs(); layout(); }
 });
 $("#bnew").onclick = () => newUntitled();
+$("#bsteps").onclick = () => { const t = newUntitled(STEPS_TEMPLATE, "steps"); t.title = t.title + ".steps"; renderTabs(); };
+$("#wsteps").onclick = () => { hideWelcome(); const t = newUntitled(STEPS_TEMPLATE, "steps"); t.title = t.title + ".steps"; renderTabs(); };
 $("#bopen").onclick = () => openFiles().then(openPicked);
 $("#bfolder").onclick = () => openFolder().then(openPicked);
 $("#wopen").onclick = () => openFiles().then(openPicked);

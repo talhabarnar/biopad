@@ -5,12 +5,22 @@ import { pythonDiags } from "./python";
 import { clikeDiags } from "./clike";
 import { LANGS } from "../languages";
 import { validateBio } from "../bio/validate";
+import { toPython } from "../nl/engine";
 
 export type { Diag, Sym };
 export const MAX_CHECK = 3_000_000;
 
 export async function analyze(lang: string, text: string, fileName?: string): Promise<{ diags: Diag[]; outline: Sym[] }> {
   const info = LANGS[lang];
+  if (lang === "steps") {
+    const r = toPython(text);
+    return { outline: [], diags: r.blocks.filter((b) => !b.ok).map((b) => ({
+      from: b.from, to: b.to, severity: b.note ? "warning" as const : "error" as const, source: "plain english",
+      message: b.note ? b.note : `Not understood: "${b.sentence.length > 50 ? b.sentence.slice(0, 50) + "…" : b.sentence}"`,
+      why: b.note ? undefined : b.suggestions && b.suggestions.length ? "Try one of these phrasings, or rewrite the sentence:" : "Try a simpler sentence, e.g. \"Read the csv file\" or \"Keep rows where reads > 1000\".",
+      fixes: (b.suggestions || []).map((x) => ({ label: `Use: ${x}`, changes: [{ from: b.from, to: b.to, insert: x }] })),
+    })) };
+  }
   if (info?.bio) return { diags: text.length > 80_000_000 ? [] : validateBio(info.bio, text), outline: [] };
   if (!info || lang === "text" || text.length > MAX_CHECK) return { diags: [], outline: [] };
   const fam = familyOf(lang);

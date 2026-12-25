@@ -1,6 +1,6 @@
 [package]
 name = "biopad"
-version = "0.1.0"
+version = "0.2.0"
 description = "BioPad: a fast notepad with code checks and bioinformatics views"
 authors = ["Talha Barnar"]
 license = "MIT"

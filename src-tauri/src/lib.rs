@@ -167,14 +167,21 @@ struct CheckOutput { tool: String, code: i32, stdout: String, stderr: String, fi
 
 fn run_with_timeout(mut c: Command, secs: u64) -> Result<(i32, String, String), String> {
     let mut child = c.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| e.to_string())?;
+    // read both pipes on their own threads so a chatty program can't fill a pipe and hang
+    let mut so = child.stdout.take().unwrap();
+    let mut se = child.stderr.take().unwrap();
+    let t1 = std::thread::spawn(move || { let mut b = Vec::new(); let _ = so.read_to_end(&mut b); b });
+    let t2 = std::thread::spawn(move || { let mut b = Vec::new(); let _ = se.read_to_end(&mut b); b });
     let start = Instant::now();
-    loop {
-        if let Some(_st) = child.try_wait().map_err(|e| e.to_string())? { break; }
-        if start.elapsed() > Duration::from_secs(secs) { let _ = child.kill(); return Err(format!("timed out after {secs} s")); }
+    let status = loop {
+        if let Some(st) = child.try_wait().map_err(|e| e.to_string())? { break st; }
+        if start.elapsed() > Duration::from_secs(secs) { let _ = child.kill(); let _ = child.wait(); return Err(format!("timed out after {secs} s")); }
         std::thread::sleep(Duration::from_millis(20));
-    }
-    let o = child.wait_with_output().map_err(|e| e.to_string())?;
-    Ok((o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned()))
+    };
+    let out = t1.join().unwrap_or_default();
+    let err = t2.join().unwrap_or_default();
+    let cap = |v: Vec<u8>| { let s = String::from_utf8_lossy(&v).into_owned(); if s.len() > 2_000_000 { format!("{}\n… (output truncated)", &s[..s.char_indices().take_while(|(i, _)| *i < 2_000_000).last().map(|(i, _)| i).unwrap_or(0)]) } else { s } };
+    Ok((status.code().unwrap_or(-1), cap(out), cap(err)))
 }
 
 #[tauri::command]
@@ -217,6 +224,33 @@ fn deep_check_blocking(lang: String, code: String, file_name: String) -> Result<
     Ok(CheckOutput { tool: if tool == "gofmt" { "go".into() } else { tool.into() }, code: code_, stdout, stderr, file: f })
 }
 
+#[derive(Serialize)]
+struct RunOutput { code: i32, stdout: String, stderr: String, tool: String }
+
+/// Runs a generated Python script with the Python found on this PC (Plain English -> Python "Run").
+#[tauri::command]
+async fn run_python(code: String, cwd: Option<String>) -> Result<RunOutput, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some((exe, version)) = find_tool("python") else {
+            return Ok(RunOutput { code: -1, stdout: String::new(), stderr: "Python was not found on this PC. Install it from python.org (tick \"Add to PATH\") and try again.".into(), tool: String::new() });
+        };
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!("biopad-run-{}-{}", std::process::id(), nanos));
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let script = dir.join("biopad_script.py");
+        fs::write(&script, code.as_bytes()).map_err(|e| e.to_string())?;
+        let mut c = cmd(exe[0]);
+        c.args(&exe[1..]).args(["-X", "utf8", &script.to_string_lossy()]);
+        let work = cwd.map(PathBuf::from).filter(|p| p.is_dir()).or_else(|| std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from));
+        if let Some(w) = work { c.current_dir(w); }
+        c.env("PYTHONIOENCODING", "utf-8");
+        let res = run_with_timeout(c, 300);
+        let _ = fs::remove_dir_all(&dir);
+        let (code_, stdout, stderr) = res?;
+        Ok(RunOutput { code: code_, stdout, stderr, tool: version })
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -229,7 +263,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![read_text, write_text, file_sizes, list_dir, startup_files, detect_tools, deep_check])
+        .invoke_handler(tauri::generate_handler![read_text, write_text, file_sizes, list_dir, startup_files, detect_tools, deep_check, run_python])
         .run(tauri::generate_context!())
         .expect("error while running BioPad");
 }

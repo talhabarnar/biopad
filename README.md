@@ -7,6 +7,8 @@ BioPad is a lightweight text editor for Windows (Mac and Linux are planned). It 
 1. **Finds errors in code and offers fixes.** Paste or open Python, Java, C++, C, JavaScript, TypeScript, C#, Go, Rust, PHP, Ruby, Kotlin, Swift, Bash, JSON and more. Mistakes are underlined and listed in a Problems panel with a short explanation and one or more fixes. Hover a fix to see a before/after preview, then click to apply. *Deep check* (F7) also runs the real compiler or interpreter installed on your PC (python, javac, g++/clang, gcc, node, tsc, go, rustc).
 2. **Shows bioinformatics data visually.** FASTA, FASTQ, SAM, VCF, BED, GFF/GTF, alignments, CSV/TSV and Newick trees get colour-coded text plus a Visual panel with charts and tracks. It also checks the file's format and offers fixes (for example quality/sequence length mismatches, unsorted VCFs, BED start > end, spaces instead of tabs).
 
+3. **Turns plain English into Python.** Write instructions like *"Open the downloads folder. Read the csv file. Keep rows where tissue is liver. Plot a histogram of gc."* in a `.steps` file and BioPad writes the Python next to it, imports included. Click a sentence to see its code. Press **▶ Run** to run it with the Python on your PC.
+
 ![Code with problems and a fix preview](docs/code-fixes.jpg)
 
 ## Download
@@ -35,6 +37,16 @@ The latest build from `main` is also available on the [Actions](https://github.c
   - **JavaScript/TypeScript:** unclosed brackets, `==` vs `===`, misspelt `console`.
 - **Fix all** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>) applies the first fix of every error in one undoable step.
 - Outline panel lists functions and classes.
+
+### Plain English → Python
+- Click **✎ English → Python** (or open/save a `.steps` file). Write one instruction per line; `#` lines are comments.
+- The Python appears in the side panel as you type, with each sentence turned into its own commented block. Clicking a sentence highlights its code, and clicking code jumps back to the sentence.
+- Imports (`sys`, `csv`, `pathlib`, `statistics`, `collections`, `pandas`, `matplotlib`…) and small helper functions (FASTA/FASTQ/VCF readers, GC content, reverse complement, translation) are added only when needed.
+- It understands things like: open a folder (Downloads, Desktop, a path), take a file from the command line, list/find files, read CSV/TSV/FASTA/FASTQ/VCF/JSON/text (optionally `with pandas`), show rows or columns, count (also *by* a column), keep/remove rows or sequences *where …*, sort, mean/sum/min/max/median, unique values, GC content, reverse complement, translate, histogram/scatter/bar plots, save results, ask the user for a value.
+- It is a fixed phrase grammar, not AI: the same sentence always gives the same code. A sentence it doesn't understand is underlined in the Problems panel with suggested phrasings, and becomes a `# TODO` comment instead of a guess.
+- **▶ Run** (desktop app) runs the script with your Python and shows the output. **Open as .py** turns it into a normal Python tab with all the code checks.
+
+![Plain English to Python](docs/english-to-python.jpg)
 
 ### Bioinformatics views
 

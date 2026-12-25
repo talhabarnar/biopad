@@ -135,3 +135,15 @@ body.dropping #center::after { content: "Drop files to open"; position: absolute
 .rb-0 { color: #82aaff; } .rb-1 { color: #c3e88d; } .rb-2 { color: #f78c6c; } .rb-3 { color: #c792ea; } .rb-4 { color: #ffcb6b; } .rb-5 { color: #89ddff; } .rb-6 { color: #f07178; } .rb-7 { color: #b2ccd6; }
 [data-theme="light"] .rb-0 { color: #1e63b0; } [data-theme="light"] .rb-1 { color: #2e7d32; } [data-theme="light"] .rb-2 { color: #d84315; } [data-theme="light"] .rb-3 { color: #8e24aa; } [data-theme="light"] .rb-4 { color: #b26a00; } [data-theme="light"] .rb-5 { color: #00838f; } [data-theme="light"] .rb-6 { color: #c62828; } [data-theme="light"] .rb-7 { color: #455a64; }
 .hdr { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Plain English -> Python */
+.nl-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; } .nl-bar .sp { flex: 1; } .nl-stat { color: var(--muted); font-size: 12px; } .nl-stat b { color: var(--ok); }
+.nl-bar button[data-a="run"] { background: color-mix(in srgb, var(--ok) 25%, var(--panel2)); }
+.nl-code { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; max-height: 62vh; overflow-y: auto; cursor: pointer; }
+.nl-code .cm-editor { font-size: 12.5px; } .nl-code .cm-content { cursor: pointer; }
+.nl-active { background: color-mix(in srgb, var(--accent) 16%, transparent) !important; box-shadow: inset 3px 0 0 var(--accent); }
+.nl-out { margin-top: 8px; background: var(--ed-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; max-height: 30vh; overflow: auto; color: var(--muted); }
+.nl-out.ok { color: var(--text); border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); } .nl-out.fail { color: var(--err); border-color: var(--err); } .nl-out.running { animation: pulse 1s infinite; }
+.nl-verb { color: #c792ea; font-weight: 600; } .nl-str { color: #c3e88d; } .nl-num { color: #f78c6c; } .nl-file { color: #82aaff; text-decoration: underline; text-underline-offset: 3px; } .nl-comment { color: #6b7891; font-style: italic; }
+[data-theme="light"] .nl-verb { color: #8e24aa; } [data-theme="light"] .nl-str { color: #2e7d32; } [data-theme="light"] .nl-num { color: #d84315; } [data-theme="light"] .nl-file { color: #1565c0; }
+.l-steps { background: linear-gradient(135deg, #c792ea, #82aaff); }

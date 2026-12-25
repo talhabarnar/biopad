@@ -4,6 +4,17 @@ function dna(r: () => number, n: number, gc = 0.5) { let s = ""; for (let i = 0;
 const wrap = (s: string, w = 70) => s.match(new RegExp(`.{1,${w}}`, "g"))!.join("\n");
 
 export const SAMPLES: { name: string; label: string; text: () => string }[] = [
+  { name: "analysis.steps", label: "Plain English → Python", text: () => `# Write instructions in plain English. The Python appears on the right.
+Open the downloads folder
+Read the csv file and show the first 5 rows
+Keep rows where tissue is liver
+Sort by reads descending
+Calculate the mean of gc
+Count rows by batch
+Plot a histogram of gc to "gc.png"
+Save the result to "liver.csv"
+Make the coffee
+` },
   { name: "broken.py", label: "Python with mistakes", text: () => `# BioPad finds these mistakes and offers fixes (Problems panel, or click the lightbulb)
 import math
 

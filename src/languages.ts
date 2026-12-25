@@ -23,6 +23,7 @@ import { perl } from "@codemirror/legacy-modes/mode/perl";
 import { swift } from "@codemirror/legacy-modes/mode/swift";
 import { toml } from "@codemirror/legacy-modes/mode/toml";
 import { powerShell } from "@codemirror/legacy-modes/mode/powershell";
+import { stepsHighlighter } from "./nl/highlight";
 
 export type BioFormat = "fasta" | "fastq" | "sam" | "vcf" | "bed" | "gff" | "csv" | "tsv" | "newick" | "msa";
 
@@ -38,6 +39,7 @@ const SL = (m: any) => () => StreamLanguage.define(m);
 
 export const LANGS: Record<string, Lang> = {
   text: L("text", "Plain text"),
+  steps: L("steps", "Plain English → Python", () => stepsHighlighter),
   python: L("python", "Python", () => python(), "python"),
   java: L("java", "Java", () => java(), "java"),
   cpp: L("cpp", "C++", () => cpp(), "cpp"),
@@ -90,7 +92,7 @@ const EXT: Record<string, string> = {
   fa: "fasta", fasta: "fasta", fna: "fasta", ffn: "fasta", faa: "fasta", frn: "fasta", fas: "fasta", seq: "fasta",
   fq: "fastq", fastq: "fastq", sam: "sam", vcf: "vcf", bed: "bed", bedgraph: "bed", narrowpeak: "bed", broadpeak: "bed",
   gff: "gff", gff3: "gff", gtf: "gff", csv: "csv", tsv: "tsv", tab: "tsv", nwk: "newick", newick: "newick", tree: "newick",
-  aln: "msa", clustal: "msa", sto: "msa", phy: "msa",
+  steps: "steps", aln: "msa", clustal: "msa", sto: "msa", phy: "msa",
 };
 
 export function langFromName(name: string): string | null {
