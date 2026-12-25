@@ -57,6 +57,17 @@ static std::vector<std::vector<double>> dummies(const std::vector<std::string>& 
 static Mat join_cols(const std::vector<std::vector<std::vector<double>>>& blocks, size_t n) { Mat X(n); for (size_t i = 0; i < n; ++i) { X[i].push_back(1.0); for (auto& b : blocks) X[i].insert(X[i].end(), b[i].begin(), b[i].end()); } return X; }
 static void ss_row(const std::string& name, double ss, double df, double mse, double dfe) { double F = ss / df / mse; std::cout << std::left << std::setw(22) << name << std::right << std::setw(6) << df << std::setw(14) << ss << std::setw(12) << F << std::setw(14) << f_p_upper(F, df, dfe) << "\n"; }`);
 
+helper("cpp", "wls", R`// weighted least squares: beta and (X'WX)^-1
+static std::pair<std::vector<double>, Mat> wls(const Mat& X, const std::vector<double>& y, const std::vector<double>& w) {
+    size_t n = X.size(), p = X[0].size(); Mat A(p, std::vector<double>(p, 0)); std::vector<double> b(p, 0);
+    for (size_t i = 0; i < n; ++i) for (size_t a = 0; a < p; ++a) { b[a] += w[i] * X[i][a] * y[i]; for (size_t c = 0; c < p; ++c) A[a][c] += w[i] * X[i][a] * X[i][c]; }
+    Mat inv = inverse(A); std::vector<double> beta(p, 0); for (size_t a = 0; a < p; ++a) for (size_t c = 0; c < p; ++c) beta[a] += inv[a][c] * b[c]; return {beta, inv};
+}
+static void complete_rows(const Table& t, const std::string& yname, const std::vector<std::string>& xs, std::vector<double>& y, Mat& X) {
+    auto yv = t.num(yname); std::vector<std::vector<double>> c; for (auto& x : xs) c.push_back(t.num(x));
+    for (size_t i = 0; i < yv.size(); ++i) { std::vector<double> r{1.0}; bool ok = !std::isnan(yv[i]); for (auto& v : c) { ok = ok && !std::isnan(v[i]); r.push_back(v[i]); } if (ok) { y.push_back(yv[i]); X.push_back(r); } }
+}`);
+
 helper("r", "describe_cols", R`describe_cols <- function(d) {
   # n, mean, sd, min, max, skewness and kurtosis (sample-adjusted, like most statistics packages)
   out <- t(sapply(d, function(x) {
@@ -501,8 +512,16 @@ print(smf.ols('{y:f} ~ {xs:f}', data=z).fit().params.drop("Intercept").round(4))
 model <- lm({y:f} ~ {xs:f}, data = d)
 print(summary(model))
 cat("\nstandardized coefficients (beta):\n")
-print(round(coef(lm({y:f} ~ {xs:f}, data = as.data.frame(scale(d))))[-1], 4))` },
-    { slots: { y: "col", xs: "cols" }, pyImports: SM, pyPkgs: SMP }),
+print(round(coef(lm({y:f} ~ {xs:f}, data = as.data.frame(scale(d))))[-1], 4))`,
+      cpp: R`{ std::vector<double> y; Mat X; std::vector<std::string> xs = {xs}; complete_rows({df}, {y}, xs, y, X); size_t n = y.size(), p = xs.size() + 1;
+  auto z = [&](std::vector<double> v) { double m = v_mean(v), s = v_sd(v); for (auto& x : v) x = (x - m) / s; return v; };
+  std::vector<double> yz = z(y); Mat Z = X; for (size_t j = 1; j < p; ++j) { std::vector<double> col; for (auto& r : X) col.push_back(r[j]); col = z(col); for (size_t i = 0; i < n; ++i) Z[i][j] = col[i]; }
+  auto raw = wls(X, y, std::vector<double>(n, 1.0)); auto st = wls(Z, yz, std::vector<double>(n, 1.0));
+  double rss = 0; for (size_t i = 0; i < n; ++i) { double f = 0; for (size_t j = 0; j < p; ++j) f += X[i][j] * raw.first[j]; rss += (y[i] - f) * (y[i] - f); } double s2 = rss / (n - p);
+  std::cout << std::left << std::setw(14) << "term" << std::right << std::setw(12) << "B" << std::setw(12) << "std.error" << std::setw(10) << "beta" << std::setw(10) << "t" << std::setw(12) << "p" << "\n";
+  for (size_t j = 0; j < p; ++j) { double se = std::sqrt(s2 * raw.second[j][j]), t = raw.first[j] / se;
+    std::cout << std::left << std::setw(14) << (j ? xs[j - 1] : "(intercept)") << std::right << std::setw(12) << raw.first[j] << std::setw(12) << se << std::setw(10); if (j) std::cout << st.first[j]; else std::cout << ""; std::cout << std::setw(10) << t << std::setw(12) << t_p_two_sided(t, n - p) << "\n"; } }` },
+    { cppNeeds: ["mat", "tests"], cppHelpers: ["wls"], slots: { y: "col", xs: "cols" }, pyImports: SM, pyPkgs: SMP }),
   P("vif", "Correlation & regression", ["(vif|variance inflation factors?|collinearity (statistics|diagnostics)) (of|for) {xs}"], "VIF of a, b and c",
     { py: R`from statsmodels.stats.outliers_influence import variance_inflation_factor
 X = sm.add_constant({df}[{xs}].dropna())
@@ -537,8 +556,15 @@ print(summary(model))` },
     { slots: { y: "col", xs: "cols" }, pyImports: SM, pyPkgs: SMP, why: "Model selection is available in Python and R." }),
   P("poisson_reg", "Correlation & regression", ["poisson regression of {y} on {xs}", "(count|log-linear) regression of {y} on {xs}"], "Poisson regression of visits on age and dose",
     { py: R`model = smf.glm('{y:f} ~ {xs:f}', data={df}, family=sm.families.Poisson()).fit()
-print(model.summary())`, r: R`print(summary(glm({y:f} ~ {xs:f}, data = {df}, family = poisson)))` },
-    { slots: { y: "col", xs: "cols" }, pyImports: SM, pyPkgs: SMP }),
+print(model.summary())`, r: R`print(summary(glm({y:f} ~ {xs:f}, data = {df}, family = poisson)))`,
+      cpp: R`{ std::vector<double> y; Mat X; std::vector<std::string> xs = {xs}; complete_rows({df}, {y}, xs, y, X); size_t n = y.size(), p = xs.size() + 1;
+  std::vector<double> beta(p, 0); beta[0] = std::log(std::max(1e-8, v_mean(y))); Mat cov;
+  for (int it = 0; it < 50; ++it) { std::vector<double> w(n), zw(n); for (size_t i = 0; i < n; ++i) { double eta = 0; for (size_t j = 0; j < p; ++j) eta += X[i][j] * beta[j]; double mu = std::exp(eta); w[i] = mu; zw[i] = eta + (y[i] - mu) / mu; }
+    auto fit = wls(X, zw, w); double ch = 0; for (size_t j = 0; j < p; ++j) ch += std::fabs(fit.first[j] - beta[j]); beta = fit.first; cov = fit.second; if (ch < 1e-10) break; }
+  double dev = 0; for (size_t i = 0; i < n; ++i) { double eta = 0; for (size_t j = 0; j < p; ++j) eta += X[i][j] * beta[j]; double mu = std::exp(eta); dev += 2 * ((y[i] > 0 ? y[i] * std::log(y[i] / mu) : 0) - (y[i] - mu)); }
+  std::cout << "Poisson regression (log link), n = " << n << ", residual deviance = " << dev << " on " << n - p << " df\n" << std::left << std::setw(14) << "term" << std::right << std::setw(12) << "estimate" << std::setw(12) << "std.error" << std::setw(10) << "z" << std::setw(12) << "p" << std::setw(12) << "rate ratio" << "\n";
+  for (size_t j = 0; j < p; ++j) { double se = std::sqrt(cov[j][j]), zz = beta[j] / se; std::cout << std::left << std::setw(14) << (j ? xs[j - 1] : "(intercept)") << std::right << std::setw(12) << beta[j] << std::setw(12) << se << std::setw(10) << zz << std::setw(12) << 2 * (1 - norm_cdf(std::fabs(zz))) << std::setw(12) << std::exp(beta[j]) << "\n"; } }` },
+    { cppNeeds: ["mat", "tests"], cppHelpers: ["wls"], slots: { y: "col", xs: "cols" }, pyImports: SM, pyPkgs: SMP }),
   P("multinomial", "Correlation & regression", ["multinomial (logistic )?regression of {y} on {xs}"], "Multinomial regression of species on sepal_length and sepal_width",
     { py: R`d = {df}[[{y}] + {xs}].dropna()
 model = smf.mnlogit('{y:f} ~ {xs:f}', data=d.assign(**{{y}: d[{y}].astype("category").cat.codes})).fit()
