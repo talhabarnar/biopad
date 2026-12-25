@@ -82,6 +82,38 @@ static void sym_eigen(Mat a, std::vector<double>& vals, Mat& vecs) {
 }`);
 
 helper("cpp", "randominc", "#include <random>");
+helper("ps", "pdist", R`function Get-LnGamma([double]$x) {
+    $c = 76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5
+    $y = $x; $tmp = $x + 5.5; $tmp -= ($x + 0.5) * [math]::Log($tmp); $ser = 1.000000000190015
+    foreach ($cj in $c) { $y += 1; $ser += $cj / $y }; return -$tmp + [math]::Log(2.5066282746310005 * $ser / $x)
+}
+function Get-GammaQ([double]$a, [double]$x) {
+    # upper regularized incomplete gamma Q(a, x)
+    if ($x -le 0) { return 1.0 }
+    $gln = Get-LnGamma $a
+    if ($x -lt $a + 1) { $ap = $a; $sum = 1 / $a; $del = $sum; for ($n = 1; $n -le 500; $n++) { $ap += 1; $del *= $x / $ap; $sum += $del; if ([math]::Abs($del) -lt [math]::Abs($sum) * 3e-16) { break } }
+        return 1 - $sum * [math]::Exp(-$x + $a * [math]::Log($x) - $gln) }
+    $bb = $x + 1 - $a; $cc = 1 / 1e-300; $dd = 1 / $bb; $h = $dd
+    for ($i = 1; $i -le 500; $i++) { $an = -$i * ($i - $a); $bb += 2; $dd = $an * $dd + $bb; if ([math]::Abs($dd) -lt 1e-300) { $dd = 1e-300 }; $cc = $bb + $an / $cc; if ([math]::Abs($cc) -lt 1e-300) { $cc = 1e-300 }; $dd = 1 / $dd; $del = $dd * $cc; $h *= $del; if ([math]::Abs($del - 1) -lt 3e-16) { break } }
+    return [math]::Exp(-$x + $a * [math]::Log($x) - $gln) * $h
+}
+function Get-BetaCF([double]$a, [double]$b, [double]$x) {
+    $qab = $a + $b; $qap = $a + 1; $qam = $a - 1; $cc = 1.0; $dd = 1 - $qab * $x / $qap; if ([math]::Abs($dd) -lt 1e-300) { $dd = 1e-300 }; $dd = 1 / $dd; $h = $dd
+    for ($m = 1; $m -le 500; $m++) { $m2 = 2 * $m; $aa = $m * ($b - $m) * $x / (($qam + $m2) * ($a + $m2))
+        $dd = 1 + $aa * $dd; if ([math]::Abs($dd) -lt 1e-300) { $dd = 1e-300 }; $cc = 1 + $aa / $cc; if ([math]::Abs($cc) -lt 1e-300) { $cc = 1e-300 }; $dd = 1 / $dd; $h *= $dd * $cc
+        $aa = -($a + $m) * ($qab + $m) * $x / (($a + $m2) * ($qap + $m2))
+        $dd = 1 + $aa * $dd; if ([math]::Abs($dd) -lt 1e-300) { $dd = 1e-300 }; $cc = 1 + $aa / $cc; if ([math]::Abs($cc) -lt 1e-300) { $cc = 1e-300 }; $dd = 1 / $dd; $del = $dd * $cc; $h *= $del; if ([math]::Abs($del - 1) -lt 3e-16) { break } }
+    return $h
+}
+function Get-BetaI([double]$a, [double]$b, [double]$x) {
+    if ($x -le 0) { return 0.0 }; if ($x -ge 1) { return 1.0 }
+    $bt = [math]::Exp((Get-LnGamma ($a + $b)) - (Get-LnGamma $a) - (Get-LnGamma $b) + $a * [math]::Log($x) + $b * [math]::Log(1 - $x))
+    if ($x -lt ($a + 1) / ($a + $b + 2)) { return $bt * (Get-BetaCF $a $b $x) / $a }; return 1 - $bt * (Get-BetaCF $b $a (1 - $x)) / $b
+}
+function Get-ChiSqP([double]$x, [double]$df) { return Get-GammaQ ($df / 2) ($x / 2) }
+function Get-FP([double]$f, [double]$d1, [double]$d2) { if ($f -le 0) { return 1.0 }; return Get-BetaI ($d2 / 2) ($d1 / 2) ($d2 / ($d2 + $d1 * $f)) }
+function Get-TP([double]$t, [double]$df) { return Get-BetaI ($df / 2) 0.5 ($df / ($df + $t * $t)) }`);
+
 helper("r", "describe_cols", R`describe_cols <- function(d) {
   # n, mean, sd, min, max, skewness and kurtosis (sample-adjusted, like most statistics packages)
   out <- t(sapply(d, function(x) {
@@ -341,8 +373,19 @@ cat("Cohen's d =", round((mean(x1) - mean(x2)) / pooled, 4), "\n")`,
   std::cout << "Levene's test for equal variances: F = " << F << "  p = " << f_p_upper(F, 1, n1 + n2 - 2) << "\n";
   double sp = ((n1 - 1) * v1 + (n2 - 1) * v2) / (n1 + n2 - 2), t1 = (m1 - m2) / std::sqrt(sp * (1 / n1 + 1 / n2)), df1 = n1 + n2 - 2;
   double se2 = v1 / n1 + v2 / n2, t2 = (m1 - m2) / std::sqrt(se2), df2 = se2 * se2 / (std::pow(v1 / n1, 2) / (n1 - 1) + std::pow(v2 / n2, 2) / (n2 - 1));
-  std::cout << "equal variances assumed:     t = " << t1 << "  df = " << df1 << "  p = " << t_p_two_sided(t1, df1) << "\n" << "equal variances not assumed: t = " << t2 << "  df = " << df2 << "  p = " << t_p_two_sided(t2, df2) << "\n" << "Cohen's d = " << (m1 - m2) / std::sqrt(sp) << "\n"; }` },
-    { cppNeeds: ["tests"], slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
+  std::cout << "equal variances assumed:     t = " << t1 << "  df = " << df1 << "  p = " << t_p_two_sided(t1, df1) << "\n" << "equal variances not assumed: t = " << t2 << "  df = " << df2 << "  p = " << t_p_two_sided(t2, df2) << "\n" << "Cohen's d = " << (m1 - m2) / std::sqrt(sp) << "\n"; }`,
+      ps: R`$grp = [ordered]@{}; foreach ($row in {df}) { $v = ConvertTo-Number $row.({y}); $k = [string]$row.({g}); if ($null -eq $v -or $k -eq '') { continue }; if (-not $grp.Contains($k)) { $grp[$k] = [System.Collections.Generic.List[double]]::new() }; $grp[$k].Add($v) }
+function Get-Mean($v) { ($v | Measure-Object -Average).Average }
+function Get-Var($v) { $mu = Get-Mean $v; (($v | ForEach-Object { ($_ - $mu) * ($_ - $mu) } | Measure-Object -Sum).Sum) / ($v.Count - 1) }
+$keys = @($grp.Keys | Sort-Object); if ($keys.Count -ne 2) { throw "this test needs exactly 2 groups" }
+$x1 = $grp[$keys[0]]; $x2 = $grp[$keys[1]]; $n1 = $x1.Count; $n2 = $x2.Count; $m1 = Get-Mean $x1; $m2 = Get-Mean $x2; $v1 = Get-Var $x1; $v2 = Get-Var $x2
+foreach ($k in $keys) { Write-Output ("{0}  n = {1}  mean = {2:G6}  sd = {3:G6}" -f $k, $grp[$k].Count, (Get-Mean $grp[$k]), [math]::Sqrt((Get-Var $grp[$k]))) }
+$sp = (($n1 - 1) * $v1 + ($n2 - 1) * $v2) / ($n1 + $n2 - 2); $t1 = ($m1 - $m2) / [math]::Sqrt($sp * (1 / $n1 + 1 / $n2)); $df1 = $n1 + $n2 - 2
+$se2 = $v1 / $n1 + $v2 / $n2; $t2 = ($m1 - $m2) / [math]::Sqrt($se2); $df2 = $se2 * $se2 / ([math]::Pow($v1 / $n1, 2) / ($n1 - 1) + [math]::Pow($v2 / $n2, 2) / ($n2 - 1))
+Write-Output ("equal variances assumed:     t = {0:G6}  df = {1}  p = {2:G6}" -f $t1, $df1, (Get-TP $t1 $df1))
+Write-Output ("equal variances not assumed: t = {0:G6}  df = {1:G6}  p = {2:G6}" -f $t2, $df2, (Get-TP $t2 $df2))
+Write-Output ("Cohen's d = {0:G6}" -f (($m1 - $m2) / [math]::Sqrt($sp)))` },
+    { psHelpers: ["num", "pdist"], cppNeeds: ["tests"], slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
   P("levene", "Comparing groups", ["levene'?s test (of|for) {y} by {g}", "(test )?(equality|homogeneity) of variances? (of|for) {y} by {g}"], "Levene's test of a by group",
     { py: R`res = stats.levene(*[g[{y}].dropna() for _, g in {df}.groupby({g})], center="mean")
 print("Levene's test: F =", round(res.statistic, 4), " p =", round(res.pvalue, 4))`,
@@ -351,8 +394,15 @@ res <- anova(lm(abs(d[[{y}]] - ave(d[[{y}]], f)) ~ f))
 cat("Levene's test: F =", round(res$"F value"[1], 4), " p =", round(res$"Pr(>F)"[1], 4), "\n")`,
       cpp: R`{ auto g = groups_of({df}, {y}, {g}); std::vector<std::vector<double>> dev; double N = 0, grand = 0; for (auto& [n, v] : g) { double m = v_mean(v); std::vector<double> d; for (double x : v) { d.push_back(std::fabs(x - m)); grand += std::fabs(x - m); } N += v.size(); dev.push_back(d); }
   grand /= N; double ssb = 0, ssw = 0; for (auto& d : dev) { double m = v_mean(d); ssb += d.size() * (m - grand) * (m - grand); for (double x : d) ssw += (x - m) * (x - m); } double k = g.size(), F = (ssb / (k - 1)) / (ssw / (N - k));
-  std::cout << "Levene's test: F = " << F << "  p = " << f_p_upper(F, k - 1, N - k) << "\n"; }` },
-    { cppNeeds: ["tests"], slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
+  std::cout << "Levene's test: F = " << F << "  p = " << f_p_upper(F, k - 1, N - k) << "\n"; }`,
+      ps: R`$grp = [ordered]@{}; foreach ($row in {df}) { $v = ConvertTo-Number $row.({y}); $k = [string]$row.({g}); if ($null -eq $v -or $k -eq '') { continue }; if (-not $grp.Contains($k)) { $grp[$k] = [System.Collections.Generic.List[double]]::new() }; $grp[$k].Add($v) }
+function Get-Mean($v) { ($v | Measure-Object -Average).Average }
+function Get-Var($v) { $mu = Get-Mean $v; (($v | ForEach-Object { ($_ - $mu) * ($_ - $mu) } | Measure-Object -Sum).Sum) / ($v.Count - 1) }
+$dev = [ordered]@{}; foreach ($k in $grp.Keys) { $mu = Get-Mean $grp[$k]; $dev[$k] = @($grp[$k] | ForEach-Object { [math]::Abs($_ - $mu) }) }
+$all = @($dev.Values | ForEach-Object { $_ }); $grand = Get-Mean $all; $ssb = 0; $ssw = 0
+foreach ($k in $dev.Keys) { $d = $dev[$k]; $mu = Get-Mean $d; $ssb += $d.Count * ($mu - $grand) * ($mu - $grand); foreach ($x in $d) { $ssw += ($x - $mu) * ($x - $mu) } }
+$kk = $dev.Count; $nn = $all.Count; $f = ($ssb / ($kk - 1)) / ($ssw / ($nn - $kk)); Write-Output ("Levene's test: F = {0:G6}  p = {1:G6}" -f $f, (Get-FP $f ($kk - 1) ($nn - $kk)))` },
+    { psHelpers: ["num", "pdist"], cppNeeds: ["tests"], slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
   P("cohen_d", "Comparing groups", ["cohen'?s d (of|for) {y} by {g}", "effect size (of|for) {y} by {g}"], "Cohen's d of a by group",
     { py: R`(n1, x1), (n2, x2) = [(name, g[{y}].dropna()) for name, g in {df}.groupby({g})][:2]
 pooled = (((len(x1) - 1) * x1.var() + (len(x2) - 1) * x2.var()) / (len(x1) + len(x2) - 2)) ** 0.5
@@ -378,8 +428,16 @@ print(TukeyHSD(model))`,
       cpp: R`{ auto g = groups_of({df}, {y}, {g}); double N = 0, grand = 0; for (auto& [n, v] : g) { N += v.size(); grand += v_sum(v); } grand /= N; double ssb = 0, ssw = 0;
   for (auto& [n, v] : g) { double m = v_mean(v); ssb += v.size() * (m - grand) * (m - grand); for (double x : v) ssw += (x - m) * (x - m); std::cout << n << "  n = " << v.size() << "  mean = " << m << "  sd = " << v_sd(v) << "\n"; }
   double k = g.size(), F = (ssb / (k - 1)) / (ssw / (N - k)); std::cout << "one-way ANOVA: F = " << F << "  df = " << k - 1 << ", " << N - k << "  p = " << f_p_upper(F, k - 1, N - k) << "  eta squared = " << ssb / (ssb + ssw) << "\n";
-  tukey_hsd(g); }` },
-    { cppNeeds: ["tests"], cppHelpers: ["tukey"], slots: { y: "col", g: "col" }, pyImports: SM, pyPkgs: SMP }),
+  tukey_hsd(g); }`,
+      ps: R`$grp = [ordered]@{}; foreach ($row in {df}) { $v = ConvertTo-Number $row.({y}); $k = [string]$row.({g}); if ($null -eq $v -or $k -eq '') { continue }; if (-not $grp.Contains($k)) { $grp[$k] = [System.Collections.Generic.List[double]]::new() }; $grp[$k].Add($v) }
+function Get-Mean($v) { ($v | Measure-Object -Average).Average }
+function Get-Var($v) { $mu = Get-Mean $v; (($v | ForEach-Object { ($_ - $mu) * ($_ - $mu) } | Measure-Object -Sum).Sum) / ($v.Count - 1) }
+$all = @($grp.Values | ForEach-Object { $_ }); $grand = Get-Mean $all; $ssb = 0; $ssw = 0
+foreach ($k in ($grp.Keys | Sort-Object)) { $v = $grp[$k]; $mu = Get-Mean $v; $ssb += $v.Count * ($mu - $grand) * ($mu - $grand); foreach ($x in $v) { $ssw += ($x - $mu) * ($x - $mu) }; Write-Output ("{0}  n = {1}  mean = {2:G6}" -f $k, $v.Count, $mu) }
+$kk = $grp.Count; $nn = $all.Count; $f = ($ssb / ($kk - 1)) / ($ssw / ($nn - $kk))
+Write-Output ("one-way ANOVA: F = {0:G6}  df = {1}, {2}  p = {3:G6}  eta squared = {4:G4}" -f $f, ($kk - 1), ($nn - $kk), (Get-FP $f ($kk - 1) ($nn - $kk)), ($ssb / ($ssb + $ssw)))
+Write-Output '(switch to Python, R or C++ for the Tukey post hoc tests)' ` },
+    { psHelpers: ["num", "pdist"], cppNeeds: ["tests"], cppHelpers: ["tukey"], slots: { y: "col", g: "col" }, pyImports: SM, pyPkgs: SMP }),
   P("tukey", "Comparing groups", ["(tukey|post(-| )?hoc|pairwise) (test|tests|comparisons) (of|for) {y} by {g}", "tukey hsd (of|for) {y} by {g}"], "Tukey test of a by group",
     { py: R`from statsmodels.stats.multicomp import pairwise_tukeyhsd
 d = {df}[[{y}, {g}]].dropna()
@@ -420,8 +478,13 @@ print("Kruskal-Wallis H =", round(res.statistic, 4), " p =", round(res.pvalue, 6
   std::sort(d.begin(), d.end(), [](auto& a, auto& b) { return a.first < b.first; }); double N = d.size(), ties = 0; std::map<std::string, std::pair<double, double>> R;
   for (size_t i = 0; i < d.size();) { size_t j = i; while (j < d.size() && d[j].first == d[i].first) ++j; double t = j - i; ties += t * t * t - t; for (size_t k = i; k < j; ++k) { R[d[k].second].first += (i + 1 + j) / 2.0; R[d[k].second].second += 1; } i = j; }
   double H = 0; for (auto& [k, v] : R) H += v.first * v.first / v.second; H = 12 / (N * (N + 1)) * H - 3 * (N + 1); H /= 1 - ties / (N * N * N - N);
-  std::cout << "Kruskal-Wallis H = " << H << "  df = " << R.size() - 1 << "  p = " << chisq_p_upper(H, R.size() - 1) << "\n"; }` },
-    { cppNeeds: ["tests"], cppHelpers: ["mapinc"], slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
+  std::cout << "Kruskal-Wallis H = " << H << "  df = " << R.size() - 1 << "  p = " << chisq_p_upper(H, R.size() - 1) << "\n"; }`,
+      ps: R`$obs = @(foreach ($row in {df}) { $v = ConvertTo-Number $row.({y}); $k = [string]$row.({g}); if ($null -ne $v -and $k -ne '') { [pscustomobject]@{ v = $v; g = $k } } }) | Sort-Object v
+$nn = $obs.Count; $rs = @{}; $cnt = @{}; $ties = 0; $i = 0
+while ($i -lt $nn) { $j = $i; while ($j -lt $nn -and $obs[$j].v -eq $obs[$i].v) { $j++ }; $tt = $j - $i; $ties += $tt * $tt * $tt - $tt; $rk = ($i + 1 + $j) / 2; for ($q = $i; $q -lt $j; $q++) { $rs[$obs[$q].g] += $rk; $cnt[$obs[$q].g] += 1 }; $i = $j }
+$hh = 0; foreach ($k in $rs.Keys) { $hh += $rs[$k] * $rs[$k] / $cnt[$k] }; $hh = 12 / ($nn * ($nn + 1)) * $hh - 3 * ($nn + 1); $hh /= 1 - $ties / ($nn * $nn * $nn - $nn)
+Write-Output ("Kruskal-Wallis H = {0:G6}  df = {1}  p = {2:G6}" -f $hh, ($rs.Count - 1), (Get-ChiSqP $hh ($rs.Count - 1)))` },
+    { psHelpers: ["num", "pdist"], cppNeeds: ["tests"], cppHelpers: ["mapinc"], slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP }),
   P("friedman", "Comparing groups", ["friedman (test )?(of|on|for) {cols}"], "Friedman test of a, b and c",
     { py: R`d = {df}[{cols}].dropna()
 res = stats.friedmanchisquare(*[d[c] for c in {cols}])
@@ -464,8 +527,11 @@ print(counts)
 res = stats.chisquare(counts)
 print("chi-square =", round(res.statistic, 4), " df =", len(counts) - 1, " p =", round(res.pvalue, 6))`, r: R`counts <- table({df}[[{y}]]); print(counts); print(chisq.test(counts))`,
       cpp: R`{ std::map<std::string, double> c; double n = 0; for (auto& v : {df}.str({y})) if (!v.empty() && v != "NA") { c[v] += 1; n += 1; } double e = n / c.size(), chi = 0;
-  for (auto& [k, o] : c) { std::cout << k << "\t" << o << "\n"; chi += (o - e) * (o - e) / e; } std::cout << "chi-square = " << chi << "  df = " << c.size() - 1 << "  p = " << chisq_p_upper(chi, c.size() - 1) << "\n"; }` },
-    { cppNeeds: ["tests"], cppHelpers: ["mapinc"], slots: { y: "col" }, pyImports: SC, pyPkgs: SCP }),
+  for (auto& [k, o] : c) { std::cout << k << "\t" << o << "\n"; chi += (o - e) * (o - e) / e; } std::cout << "chi-square = " << chi << "  df = " << c.size() - 1 << "  p = " << chisq_p_upper(chi, c.size() - 1) << "\n"; }`,
+      ps: R`$counts = @{}; $nn = 0; foreach ($row in {df}) { $k = [string]$row.({y}); if ($k -ne '') { $counts[$k] += 1; $nn++ } }
+$ee = $nn / $counts.Count; $chi = 0; foreach ($k in ($counts.Keys | Sort-Object)) { Write-Output "$k$([char]9)$($counts[$k])"; $chi += [math]::Pow($counts[$k] - $ee, 2) / $ee }
+Write-Output ("chi-square = {0:G6}  df = {1}  p = {2:G6}" -f $chi, ($counts.Count - 1), (Get-ChiSqP $chi ($counts.Count - 1)))` },
+    { psHelpers: ["num", "pdist"], cppNeeds: ["tests"], cppHelpers: ["mapinc"], slots: { y: "col" }, pyImports: SC, pyPkgs: SCP }),
   P("ks", "Comparing groups", ["kolmogorov(-| )smirnov (test )?(of|for) {y}", "ks test (of|for) {y}"], "Kolmogorov-Smirnov test of gc",
     { py: R`x = {df}[{y}].dropna()
 res = stats.kstest((x - x.mean()) / x.std(), "norm")
