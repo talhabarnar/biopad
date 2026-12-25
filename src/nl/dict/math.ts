@@ -663,7 +663,7 @@ const PS_MORE: Record<string, [string, string[]?]> = {
   norm_quantile: [L("{out} = {m} + {s} * (Get-NormInv ({p} / 100))", W("value:")), ["pdist", "mstat"]],
   t_crit: [L("{out} = Get-TInv (1 - (1 - {c} / 100) / 2) {df}", W("t critical:")), ["pdist", "mstat"]],
   p_t: [L("{out} = Get-TP {t} {df}", W("two-sided p:")), ["pdist"]],
-  p_z: [L("{out} = 2 * (1 - (Get-NormCdf ([math]::Abs({z}))))", W("two-sided p:")), ["pdist"]],
+  p_z: [L("{out} = Get-GammaQ 0.5 ({z} * {z} / 2)", W("two-sided p:")), ["pdist"]],
   p_chi: [L("{out} = Get-ChiSqP {x} {df}", W("p:")), ["pdist"]],
   chi_crit: [L("{out} = Get-ChiSqInv {a} {df}", W("critical value:")), ["pdist", "mstat"]],
   expected: [L("$evX = @({xs}); $evP = @({ps}); {out} = 0; for ($i = 0; $i -lt $evX.Count; $i++) { {out} += $evX[$i] * $evP[$i] }", W("expected value:"))],

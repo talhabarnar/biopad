@@ -11,10 +11,12 @@ import { STATS2 } from "./stats2";
 import { BRIDGE } from "./bridge";
 import { CLEAN } from "./clean";
 import { LABDATA } from "./labdata";
+import { addPowerShell } from "./ps_more";
 import type { Expr } from "../expr";
 
 // procedures on tables come first: their patterns are narrower than the math ones
 export const DICT: Entry[] = [...SYSTEM, ...SEQUENCES, ...GENOMICS, ...OMICS, ...STATS2, ...BRIDGE, ...CLEAN, ...LABDATA, ...STATS, ...MODELLING, ...MATH];
+addPowerShell(DICT);
 export const BY_ID = new Map(DICT.map((e) => [e.id, e]));
 let compiled: Compiled[] | null = null;
 const all = () => (compiled ??= DICT.flatMap(compile));
