@@ -459,6 +459,47 @@ for aa, n in sorted(counts.items(), key=lambda x: -x[1]):
 print(data.frame(amino_acid = names(t), count = as.vector(t), percent = round(100 * as.vector(t) / sum(t), 2)), row.names = FALSE)` },
     { pyImports: ["import collections"] }),
 
+  Q("pfm", ["(position frequency matrix|pfm|position weight matrix|pwm|consensus( sequence)?|sequence logo|motif profile) (of|for) the sequences"], "Position frequency matrix of the sequences",
+    { py: R`import math
+import matplotlib.pyplot as plt
+seqs = [r["seq"].upper() for r in {df}]
+L = min(len(s) for s in seqs)
+if len(set(len(s) for s in seqs)) > 1:
+    print("sequences have different lengths; using the first", L, "positions")
+bases = "ACGT"
+counts = [[sum(s[i] == b for s in seqs) for b in bases] for i in range(L)]
+print("pos   " + "".join(f"{b:>6}" for b in bases) + "  consensus  bits")
+consensus, info = "", []
+for i, row in enumerate(counts):
+    n = sum(row)
+    freqs = [c / n for c in row]
+    ic = 2 + sum(f * math.log2(f) for f in freqs if f > 0)
+    info.append(ic); consensus += bases[row.index(max(row))]
+    print(f"{i + 1:<6}" + "".join(f"{c:>6}" for c in row) + f"  {consensus[-1]:>9}  {ic:.2f}")
+print("consensus:", consensus)
+plt.figure(figsize=(max(5, 0.5 * L), 3))
+bottom = [0.0] * L
+colors = {"A": "tab:green", "C": "tab:blue", "G": "tab:orange", "T": "tab:red"}
+for j, b in enumerate(bases):
+    h = [info[i] * counts[i][j] / sum(counts[i]) for i in range(L)]
+    plt.bar(range(1, L + 1), h, bottom=bottom, color=colors[b], label=b); bottom = [x + y for x, y in zip(bottom, h)]
+plt.ylabel("bits"); plt.xlabel("position"); plt.ylim(0, 2.5); plt.legend(ncol=4, fontsize=7, loc="upper right")
+plt.tight_layout(); plt.savefig("sequence_logo.png", dpi=150); plt.close()
+print("Saved plot to sequence_logo.png")`,
+      r: R`seqs <- toupper({df}$seq); L <- min(nchar(seqs)); if (length(unique(nchar(seqs))) > 1) cat("sequences have different lengths; using the first", L, "positions\n")
+m <- sapply(1:L, function(i) table(factor(substr(seqs, i, i), levels = c("A", "C", "G", "T"))))
+f <- sweep(m, 2, colSums(m), "/"); ic <- 2 + colSums(ifelse(f > 0, f * log2(f), 0)); cons <- paste(rownames(m)[apply(m, 2, which.max)], collapse = "")
+out <- data.frame(pos = 1:L, t(m), consensus = strsplit(cons, "")[[1]], bits = round(ic, 2)); print(out, row.names = FALSE); cat("consensus:", cons, "\n")
+png("sequence_logo.png", width = max(750, 75 * L), height = 450, res = 150)
+barplot(sweep(f, 2, ic, "*"), col = c("forestgreen", "steelblue", "orange", "firebrick"), names.arg = 1:L, ylim = c(0, 2.5), ylab = "bits", xlab = "position", border = NA, legend.text = rownames(m), args.legend = list(x = "topright", ncol = 4, cex = 0.6))
+invisible(dev.off()); cat("Saved plot to sequence_logo.png\n")`,
+      cpp: R`{ size_t L = SIZE_MAX; for (auto& r : {df}) L = std::min(L, r.seq.size()); const std::string bases = "ACGT"; std::string cons;
+  std::cout << "pos       A     C     G     T  consensus  bits\n";
+  for (size_t i = 0; i < L; ++i) { int c[4] = {0, 0, 0, 0}, n = 0; for (auto& r : {df}) { auto k = bases.find((char)std::toupper((unsigned char)r.seq[i])); if (k != std::string::npos) { c[k]++; n++; } }
+    double ic = 2; int best = 0; for (int k = 0; k < 4; ++k) { if (c[k] > c[best]) best = k; if (c[k]) { double f = (double)c[k] / n; ic += f * std::log2(f); } } cons += bases[best];
+    std::cout << std::left << std::setw(6) << i + 1 << std::right; for (int k = 0; k < 4; ++k) std::cout << std::setw(6) << c[k]; std::cout << std::setw(11) << bases[best] << "  " << std::fixed << std::setprecision(2) << ic << std::defaultfloat << "\n"; }
+  std::cout << "consensus: " << cons << "\n"; }` }),
+
   // ============================================================ a sequence typed in the sentence
   ONE("one_revcomp", ["reverse complement of {s}"], "Reverse complement of ATGCGTTA",
     { py: R`print(reverse_complement({s}))`, r: R`cat(reverse_complement({s}), "\n")`, cpp: R`std::cout << reverse_complement({s}) << "\n";`, ps: R`Write-Output (Get-ReverseComplement {s})` },
