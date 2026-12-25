@@ -495,28 +495,28 @@ helper("cpp", "align", R`static void align_and_show(const std::string& a, const 
 }`);
 helper("ps", "align", R`function Show-Alignment([string]$a, [string]$b, [bool]$local = $false, [int]$match = 1, [int]$mismatch = -1, [int]$gap = -2) {
     $n = $a.Length; $m = $b.Length
-    $tab = New-Object 'int[,]' ($n + 1), ($m + 1)
-    if (-not $local) { for ($i = 1; $i -le $n; $i++) { $tab[$i, 0] = $i * $gap }; for ($j = 1; $j -le $m; $j++) { $tab[0, $j] = $j * $gap } }
+    $tab = @(foreach ($r in 0..$n) { ,(New-Object 'int[]' ($m + 1)) })
+    if (-not $local) { for ($i = 1; $i -le $n; $i++) { $tab[$i][0] = $i * $gap }; for ($j = 1; $j -le $m; $j++) { $tab[0][$j] = $j * $gap } }
     $best = 0; $bi = 0; $bj = 0
     for ($i = 1; $i -le $n; $i++) {
         for ($j = 1; $j -le $m; $j++) {
             $sc = $mismatch
             if ($a[$i - 1] -ceq $b[$j - 1]) { $sc = $match }
-            $d = $tab[($i - 1), ($j - 1)] + $sc
-            $v = [math]::Max($d, [math]::Max($tab[($i - 1), $j] + $gap, $tab[$i, ($j - 1)] + $gap))
+            $d = $tab[($i - 1)][($j - 1)] + $sc
+            $v = [math]::Max($d, [math]::Max($tab[($i - 1)][$j] + $gap, $tab[$i][($j - 1)] + $gap))
             if ($local) {
                 $v = [math]::Max($v, 0)
                 if ($v -gt $best) { $best = $v; $bi = $i; $bj = $j }
             }
-            $tab[$i, $j] = $v
+            $tab[$i][$j] = $v
         }
     }
     if ($local) { $i = $bi; $j = $bj } else { $i = $n; $j = $m }
-    $score = $tab[$i, $j]; $x = ''; $y = ''
-    while (($i -gt 0 -or $j -gt 0) -and -not ($local -and $tab[$i, $j] -eq 0)) {
+    $score = $tab[$i][$j]; $x = ''; $y = ''
+    while (($i -gt 0 -or $j -gt 0) -and -not ($local -and $tab[$i][$j] -eq 0)) {
         $sc = $mismatch; if ($i -gt 0 -and $j -gt 0 -and $a[$i - 1] -ceq $b[$j - 1]) { $sc = $match }
-        if ($i -gt 0 -and $j -gt 0 -and $tab[$i, $j] -eq $tab[($i - 1), ($j - 1)] + $sc) { $x = $a[$i - 1] + $x; $y = $b[$j - 1] + $y; $i--; $j-- }
-        elseif ($i -gt 0 -and $tab[$i, $j] -eq $tab[($i - 1), $j] + $gap) { $x = $a[$i - 1] + $x; $y = '-' + $y; $i-- }
+        if ($i -gt 0 -and $j -gt 0 -and $tab[$i][$j] -eq $tab[($i - 1)][($j - 1)] + $sc) { $x = $a[$i - 1] + $x; $y = $b[$j - 1] + $y; $i--; $j-- }
+        elseif ($i -gt 0 -and $tab[$i][$j] -eq $tab[($i - 1)][$j] + $gap) { $x = $a[$i - 1] + $x; $y = '-' + $y; $i-- }
         else { $x = '-' + $x; $y = $b[$j - 1] + $y; $j-- }
     }
     $bars = -join (0..($x.Length - 1) | ForEach-Object { if ($x[$_] -ceq $y[$_]) { '|' } elseif ($x[$_] -eq '-' -or $y[$_] -eq '-') { ' ' } else { '.' } })

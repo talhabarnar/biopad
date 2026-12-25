@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.12.0
+- Sample sizes for two proportions and for a correlation; primer check; PowerShell Hardy-Weinberg; C++ meta-analysis; lab calculations sample; Windows PowerShell 5.1 alignment fix; R packages cached in the test runs.
 - **Meta-analysis** (inverse-variance fixed effect, DerSimonian-Laird random effects, Q, I², forest plot) and **survival at a time point** by group.
 - Translate reads ggplot2 code.
 - **Community composition**: relative abundance bar charts, PCoA on Bray-Curtis, PERMANOVA.

@@ -265,6 +265,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Hamming distance between GATTACA and GACTATA | `hamming distance (between\|of) … and …` | Py · R · C++ · PS |
 | Edit distance between GATTACA and GCATGCA | `(edit\|levenshtein) distance (between\|of) … and …` | Py · R · C++ · PS |
 | Transcribe ATGCGTTA | `transcribe …`<br>`(rna\|mrna) (of\|from) …` | Py · R · C++ · PS |
+| Check the primer AGCTTAGCTAGGCTAGCAGT | `check (the )?primer …`<br>`primer (check\|stats\|statistics\|properties) (of\|for) …` | Py · R · C++ |
 | Complement of ATGCGTTA | `complement of …` | Py · R · C++ · PS |
 | Longest ORF in ATGAAATGCCCTAAGGATGTTTTAG | `(find the )?(open reading frames\|orfs) in …`<br>`longest (orf\|open reading frame) (in\|of) …` | Py · R · C++ |
 | Count the bases in ATGCGTTAGG | `count (the )?(bases\|nucleotides\|letters) (in\|of) …`<br>`(base\|nucleotide) (counts\|composition) of …` | Py · R · C++ · PS |
@@ -313,6 +314,9 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Cluster the samples | `cluster (the )?samples`<br>`(dendrogram\|hierarchical clustering) of (the )?samples`<br>`sample (dendrogram\|tree)` | Py · R |
 | t-SNE plot of a, b and c colored by group | `t-?sne (plot )?of …( colou?red by …)?`<br>`t-?sne (plot )?of … by …` | Py · R |
 | UMAP plot of a, b and c colored by group | `umap (plot )?of …( colou?red by …)?`<br>`umap (plot )?of … by …` | Py · R |
+| Stacked bar chart of the relative abundance of the top 8 | `(stacked )?bar (chart\|plot) of (the )?relative abundances?( of the top …)?`<br>`relative abundance (bar )?(chart\|plot)( of the top …)?`<br>`composition (bar )?(chart\|plot)( of the top …)?` | Py · R |
+| PCoA plot of the samples colored by condition from "design.csv" | `pcoa( plot)?( of the samples)?( colou?red by … from …)?`<br>`principal coordinates( analysis\| plot)?( of the samples)?( colou?red by … from …)?` | Py · R |
+| PERMANOVA of the samples by condition from "design.csv" | `permanova (of the samples )?by … (from\|in) …( with … permutations)?`<br>`(adonis\|permutational anova) (of the samples )?by … (from\|in) …` | Py · R |
 
 ## Genes & multiple testing
 
@@ -372,6 +376,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 |---|---|---|
 | Odds ratios of response on age and dose | `odds ratios (of\|for) … (on\|by\|from) …`<br>`logistic regression odds ratios (of\|for) … (on\|by) …` | Py · R |
 | Diagnostic plots of a on b and c | `(regression )?diagnostic plots (of\|for) … on …`<br>`residual plots (of\|for) … on …`<br>`check the regression of … on …` | Py · R |
+| Meta-analysis of logor with standard errors se labelled by study | `meta(-\| )analysis of … with (standard errors?\|se) …( (labelled\|labeled\|named) by …)?`<br>`(pool\|combine) … with (standard errors?\|se) …( (labelled\|labeled\|named) by …)?` | Py · R · C++ |
 
 ## Describing
 
@@ -402,6 +407,15 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Rename gc to gc_content | `rename (the column )?… (to\|as) …` | Py · R |
 | Merge with "clinical.csv" by sample | `merge (it )?with … (by\|on\|using) …`<br>`join (it )?with … (by\|on\|using) …` | Py · R |
 | Save the data to "cleaned.sav" as a sav file | `save (the result \|the data \|it )?(to\|as) … as a sav file`<br>`save (the result \|the data \|it )?(to\|as) ….sav` | Py · R |
+
+## Survival
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Survival at 12 for time with event status by group | `survival (probability )?at … (for\|of) … (with\|and) (event\|status) …( by …)?`<br>`(probability of )?surviving (past\|to\|beyond) … (for\|of) … (with\|and) (event\|status) …( by …)?` | Py · R |
+| Kaplan-Meier of time with event status | `(kaplan(-\| )meier\|survival curve\|survival analysis) (of\|for) … (with\|and) (event\|status\|death\|censoring) …` | Py · R |
+| Kaplan-Meier of time with event status by group | `(kaplan(-\| )meier\|survival curves?\|survival analysis) (of\|for) … (with\|and) (event\|status\|death\|censoring) … by …`<br>`log(-\| )rank test (of\|for) … (with\|and) (event\|status) … by …` | Py · R |
+| Cox regression of time with event status on age and dose | `cox (regression\|model\|proportional hazards( model)?) (of\|for) … (with\|and) (event\|status) … on …` | Py · R |
 
 ## Any R or Python function
 
@@ -480,20 +494,14 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Hierarchical clustering of a, b and c into 3 clusters | `hierarchical clustering (of\|on\|for) … (into\|with) … (groups\|clusters)` | Py · R |
 | Discriminant analysis of species from sepal_length, sepal_width and petal_length | `(linear )?discriminant analysis (of\|for) … (from\|using\|with\|on) …` | Py · R |
 
-## Survival
-
-| Example | Other ways to say it | Languages |
-|---|---|---|
-| Kaplan-Meier of time with event status | `(kaplan(-\| )meier\|survival curve\|survival analysis) (of\|for) … (with\|and) (event\|status\|death\|censoring) …` | Py · R |
-| Kaplan-Meier of time with event status by group | `(kaplan(-\| )meier\|survival curves?\|survival analysis) (of\|for) … (with\|and) (event\|status\|death\|censoring) … by …`<br>`log(-\| )rank test (of\|for) … (with\|and) (event\|status) … by …` | Py · R |
-| Cox regression of time with event status on age and dose | `cox (regression\|model\|proportional hazards( model)?) (of\|for) … (with\|and) (event\|status) … on …` | Py · R |
-
 ## Planning studies
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
 | Sample size for a t-test with effect size 0.5 and power 0.8 | `sample size for a t(-\| )?test with effect size … and power …( at alpha …)?`<br>`how many (subjects\|samples\|people) (per group )?for (an )?effect size … (and\|with) power …` | Py · R |
 | Power of a t-test with effect size 0.5 and 30 per group | `power of a t(-\| )?test with effect size … and … (per group\|in each group)( at alpha …)?` | Py · R |
+| sample size to compare proportions 0.3 and 0.5 with power 0.8 | `sample size (for\|to) compar(e\|ing) (two )?proportions … and …( with\| and)? power …( at alpha …)?`<br>`how many (subjects \|people \|patients )?per group (for\|to detect) proportions … (vs.?\|and\|versus) …( with\| and)? power …( at alpha …)?` | Py · R · C++ |
+| sample size to detect a correlation of 0.3 with power 0.8 | `sample size (for\|to detect) a correlation of …( with\| and)? power …( at alpha …)?`<br>`how many (subjects \|people \|samples )?(for\|to detect) a correlation of …( with\| and)? power …( at alpha …)?` | Py · R · C++ |
 
 ## Plots
 
@@ -772,5 +780,5 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | rpm for 1000 x g with a radius of 10 cm | `rpm (for\|to get\|from) … ?(x ?g\|g\|rcf) (with\|and) (a )?(rotor )?radius (of )?…( cm)?` | Py · R · C++ · PS |
 | insert mass for 50 ng of a 3000 bp vector and a 1000 bp insert at 3:1 | `insert (mass\|amount) for … ng (of )?(a )?… bp vector (and\|with) (a )?… bp insert( at (a )?…(:\| to )1( ratio)?)?` | Py · R · C++ · PS |
 | BMI of 70 kg and 1.75 m | `(bmi\|body mass index) (of\|for) … kg and … m` | Py · R · C++ · PS |
-| Hardy-Weinberg test with 360 AA, 480 Aa and 160 aa | `hardy(-\| )weinberg (test )?(with\|for) … (AA\|homozygous\|hom ref)(,)? … (Aa\|heterozygous\|het) and … (aa\|homozygous alt\|hom alt)` | Py · R · C++ |
+| Hardy-Weinberg test with 360 AA, 480 Aa and 160 aa | `hardy(-\| )weinberg (test )?(with\|for) … (AA\|homozygous\|hom ref)(,)? … (Aa\|heterozygous\|het) and … (aa\|homozygous alt\|hom alt)` | Py · R · C++ · PS |
 
