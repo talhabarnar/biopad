@@ -1,6 +1,6 @@
 // Plain English -> Python / R / C++. Each sentence becomes one language-neutral step (ops.ts),
 // then a code writer turns the steps into a program. Deterministic: same words, same code.
-import { dictCouldMatch } from "./dict";
+import { dictCouldMatch, DICT } from "./dict";
 import { parseSentence, applyCtx, newPCtx, stripLang, langStatement, Op, Target } from "./ops";
 import { PyGen } from "./gen_py";
 import { RGen } from "./gen_r";
@@ -123,7 +123,7 @@ export const PHRASEBOOK: { title: string; items: string[] }[] = [
     "Do it in Python",
   ] },
 ];
-export const EXAMPLES = PHRASEBOOK.flatMap((g) => g.items);
+export const EXAMPLES = [...PHRASEBOOK.flatMap((g) => g.items), ...DICT.map((e) => e.example)];
 /** which languages a built-in phrase works in (C++ has no plots, computer algebra or built-in data sets) */
 export const handLangs = (example: string) => /\b(plot|chart|histogram|iris|simplify|expand|factor|integral of|json|excel)\b/i.test(example) ? "Py · R" : /\b(correlation|regression|t-test|whitney|anova|chi-square|normally|\[\[|inverse|determinant|eigen|multiply a by b|translate|fastq|vcf)\b/i.test(example) ? "Py · R · C++" : "Py · R · C++ · PS";
 

@@ -173,7 +173,7 @@ cat("Saved plot to bland_altman.png\n")`,
   double bias = 0; for (double v : d) bias += v; bias /= d.size(); double ss = 0; for (double v : d) ss += (v - bias) * (v - bias); double sd = std::sqrt(ss / (d.size() - 1));
   std::cout << std::fixed << std::setprecision(4) << "n = " << d.size() << ", bias (mean difference) = " << bias << ", sd = " << sd << "\n95% limits of agreement: " << bias - 1.96 * sd << " to " << bias + 1.96 * sd << std::defaultfloat << "\n(C++ prints the numbers; switch to Python or R for the plot)\n"; }` },
     { cppNeeds: ["table"], slots: { a: "col", b: "col" }, pyImports: PLT, pyPkgs: ["matplotlib"] }),
-  P("risk_2x2", "2x2 tables", ["(odds ratio|relative risk|risk ratio|risk difference)( and (odds ratio|relative risk|risk ratio))? (of|for) {x} (and|on|with) {y}", "2(x| by )2 table (of|for) {x} (and|by) {y}"], "Odds ratio of treated and response",
+  P("risk_2x2", "2x2 tables", ["(odds ratio|relative risk|risk ratio|risk difference)( and (odds ratio|relative risk|risk ratio))? (of|for|between) {x} (and|on|with) {y}", "2(x| by )2 table (of|for) {x} (and|by) {y}"], "Odds ratio of treated and response",
     { py: R`a, b, c, d = two_by_two({df}, {x}, {y})
 print(f"                 {y:txt}=yes  {y:txt}=no")
 print(f"{x:txt}=yes {a:>12} {b:>10}\n{x:txt}=no  {c:>12} {d:>10}")
