@@ -2,7 +2,7 @@
 
 ## 0.16.0
 - **C++ reshaping**: long and wide format, sums by group, top/bottom rows, duplicate removal, merging with another CSV/TSV file, recoding values, k-means clustering (k-means++ with 25 starts), linear discriminant analysis.
-- **PowerShell statistics** with its own t, F and chi-square distributions: t-test report, one-way ANOVA, Kruskal-Wallis, goodness of fit, Levene.
+- **PowerShell statistics** with its own t, F and chi-square distributions: t-test report, one-way ANOVA, Welch ANOVA, eta squared, Kruskal-Wallis, goodness of fit, Levene, binomial test, McNemar, Cronbach's alpha, correlation matrix with p-values, quantile groups.
 
 ## 0.15.0
 - **More C++**: quantile groups, partial correlation, VIF, full t-test and ANOVA reports, Tukey HSD (its own studentized range distribution, matching R), two-way ANOVA, ANCOVA, standardized regression, Poisson regression (IRLS), principal component analysis (Jacobi eigen decomposition), Ward hierarchical clustering, Kaplan-Meier by group with the log-rank test, Cox regression (Efron ties, matching R exactly), p-value adjustment, hypergeometric test.
