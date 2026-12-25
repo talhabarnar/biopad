@@ -12,6 +12,8 @@ import { isTauri, openFiles, openFolder, readPath, writePath, saveAs, baseName, 
 import { SAMPLES } from "./samples";
 import { linter } from "@codemirror/lint";
 import { StepsPanel } from "./nl/panel";
+import { explain, stepsForTranslation, SrcLang } from "./nl/reverse";
+import { compile, LANG_NAMES } from "./nl/engine";
 
 export const STEPS_TEMPLATE = `# Write what you want in plain English, one instruction per line.
 # The code appears on the right: pick Python, R or C++ there, or write "Do it in R".
@@ -376,6 +378,9 @@ function updateToolbar() {
   const canDeep = ["python", "java", "cpp", "c", "javascript", "go", "rust", "typescript"].includes(lang);
   const tool = tools.find((t) => t.found && toolLang(t.name).includes(lang));
   const d = $("#deep"); d.toggleAttribute("disabled", !canDeep);
+  const canTrans = ["python", "r", "cpp", "powershell"].includes(lang);
+  const tb = $("#btrans"); tb.toggleAttribute("disabled", !canTrans);
+  tb.title = canTrans ? "Explain this code in plain English, or translate it to another language" : "Open a Python, R, C++ or PowerShell file to translate it";
   d.title = !isTauri ? "Deep check: runs the real compiler (desktop app)" : tool ? `Deep check with ${tool.name} ${tool.version}` : canDeep ? "No compiler for this language found on PATH" : "Not available for this file type";
 }
 function toolLang(n: string) { return ({ python: ["python"], javac: ["java"], "g++": ["cpp"], "clang++": ["cpp"], gcc: ["c"], clang: ["c"], node: ["javascript"], go: ["go"], rustc: ["rust"], tsc: ["typescript"] } as Record<string, string[]>)[n] || []; }
@@ -464,6 +469,29 @@ document.addEventListener("keydown", (e) => {
   else if (mod && k === "j") { e.preventDefault(); prefs.problems = !prefs.problems; savePrefs(); layout(); }
 });
 $("#bnew").onclick = () => newUntitled();
+// ---------------------------------------------------------------- code -> English / code -> code
+const transMenu = $("#transmenu");
+$("#btrans").onclick = (e) => { e.stopPropagation(); transMenu.hidden = !transMenu.hidden; };
+document.addEventListener("click", () => (transMenu.hidden = true));
+transMenu.addEventListener("click", (e) => {
+  const to = (e.target as HTMLElement).closest("button")?.getAttribute("data-to"); if (!to || !active) return;
+  transMenu.hidden = true;
+  const src = active.lang === "powershell" ? "powershell" : (active.lang as SrcLang);
+  if (!["python", "r", "cpp", "powershell"].includes(src)) { toast("Translate works on Python, R, C++ and PowerShell files", "err"); return; }
+  const code = view.state.doc.toString(); const base = active.title.replace(/\.[^.]+$/, "");
+  if (to === "english") {
+    const r = explain(code, src);
+    const t = newTab({ title: base + ".english.steps", lang: "steps", text: r.text, untitled: true }); activate(t);
+    toast(`${r.sentences} of ${r.statements} statements have a sentence; the rest are # notes`, "ok"); return;
+  }
+  const want = to as "python" | "r" | "cpp" | "ps";
+  if ((src === "powershell" ? "ps" : src) === want) { toast("That is already the language of this file"); return; }
+  const tr = stepsForTranslation(code, src);
+  const out = compile(tr.steps, want);
+  const ext = out.ext; const t = newTab({ title: base + ext, lang: want === "ps" ? "powershell" : want, text: out.code, untitled: true }); activate(t);
+  const lost = out.blocks.filter((b) => !b.ok && b.op?.t !== "note").length;
+  toast(`Translated ${tr.translated} statements to ${LANG_NAMES[want]}${tr.kept ? `; ${tr.kept} kept as comments` : ""}${lost ? `; ${lost} need another language (TODO)` : ""}`, tr.kept || lost ? "" : "ok");
+});
 $("#bsteps").onclick = () => { const t = newUntitled(STEPS_TEMPLATE, "steps"); t.title = t.title + ".steps"; renderTabs(); };
 $("#wsteps").onclick = () => { hideWelcome(); const t = newUntitled(STEPS_TEMPLATE, "steps"); t.title = t.title + ".steps"; renderTabs(); };
 $("#bopen").onclick = () => openFiles().then(openPicked);

@@ -4,6 +4,8 @@
 const fs = require("fs"), path = require("path"), cp = require("child_process"), os = require("os");
 const [, , engineDir, langArg = "python,r,cpp", ...flags] = process.argv;
 const only = (flags.find((f) => f.startsWith("--only=")) || "").slice(7);
+// the compiled engine is CommonJS; the app's package.json says "module", so mark this folder
+fs.writeFileSync(path.resolve(engineDir, "package.json"), '{"type":"commonjs"}');
 const { compile } = require(path.resolve(engineDir, "engine.js"));
 const { MATH } = require(path.resolve(engineDir, "dict/math.js"));
 const { STATS } = require(path.resolve(engineDir, "dict/stats.js"));

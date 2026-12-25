@@ -24,6 +24,7 @@ export type ECond = { a: Expr; op: ">" | "<" | ">=" | "<=" | "==" | "!="; b: Exp
 
 export type Op =
   | { t: "lang"; lang: Target }
+  | { t: "note"; text: string }
   | { t: "print"; text: string }
   | { t: "argv" }
   | { t: "ask"; name: string; num: boolean; prompt: string }
@@ -209,6 +210,7 @@ export function parseSentence(raw: string, ctx: PCtx): ParseResult {
   const lower = s.toLowerCase();
   const F = new Set(ctx.funcs.keys());
   const L = langStatement(s); if (L) return { op: { t: "lang", lang: L } };
+  const note = /^note:\s*(.*)$/is.exec(raw.trim()); if (note) return { op: { t: "note", text: note[1] } };
   const hasData = ctx.data !== "none";
   const known = (n: string) => ctx.scalars.has(n) || ctx.vectors.has(n) || ctx.matrices.has(n);
 

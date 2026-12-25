@@ -157,6 +157,7 @@ export class RGen implements Backend {
     const L: string[] = []; const v = this.v;
     switch (o.t) {
       case "lang": return { lines: [], note: "Code language: R" };
+      case "note": return { lines: o.text.split("\n").map((l) => "# " + l) };
       case "dict": { const ent = BY_ID.get(o.id)!; const r = render(ent, o.slots, o.out, this.dictEnv()); if (!Array.isArray(r)) return r; if (ent.out === "vector") this.vectors.add(o.out); if (ent.out === "matrix") this.matrices.add(o.out); return { lines: r }; }
       case "print": L.push(`cat(${S(o.text)}, "\\n")`); break;
       case "argv": L.push(`args <- commandArgs(trailingOnly = TRUE)`, `if (length(args) < 1) stop("Usage: Rscript script.R <file>")`, `path <- args[1]`); this.argv = true; break;

@@ -159,3 +159,8 @@ body.dropping #center::after { content: "Drop files to open"; position: absolute
 .nl-search { font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); }
 .nl-book { max-height: 340px; }
 .nl-book-g[hidden], .nl-ph[hidden] { display: none; }
+.tmenu { position: relative; display: inline-block; }
+.tmenu-list { position: absolute; top: 100%; left: 0; z-index: 50; margin-top: 4px; display: flex; flex-direction: column; min-width: 190px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px #0006; }
+.tmenu-list[hidden] { display: none; }
+.tmenu-list button { text-align: left; border: 0; background: transparent; padding: 6px 10px; }
+.tmenu-list button:hover { background: var(--panel2); }

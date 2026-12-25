@@ -20,7 +20,12 @@
     <button id="deep" title="Deep check with the real compiler (F7)">🔍 Deep check</button>
   </div>
   <div class="grp">
-    <button id="bsteps" title="Write instructions in plain English and get Python, R or C++ code">✎ English → Code</button>
+    <button id="bsteps" title="Write instructions in plain English and get Python, R, C++ or PowerShell code">✎ English → Code</button>
+    <span class="tmenu"><button id="btrans" title="Explain this code in plain English, or translate it to another language">⇄ Translate ▾</button>
+      <span class="tmenu-list" id="transmenu" hidden>
+        <button data-to="english">Explain in plain English</button>
+        <button data-to="python">To Python</button><button data-to="r">To R</button><button data-to="cpp">To C++</button><button data-to="ps">To PowerShell</button>
+      </span></span>
   </div>
   <div class="spacer"></div>
   <div class="grp">

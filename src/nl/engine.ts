@@ -135,6 +135,7 @@ export function splitSentences(text: string): { s: string; line: number; from: n
   text.split("\n").forEach((rawLine, ln) => {
     const line = rawLine.replace(/\r$/, "");
     if (/^\s*(#|\/\/)/.test(line)) { off += rawLine.length + 1; return; }
+    if (/^\s*note:/i.test(line)) { const lead = line.search(/\S/); out.push({ s: line.trim(), line: ln, from: off + lead, to: off + lead + line.trim().length }); off += rawLine.length + 1; return; }
     // protect quoted strings and paths while splitting
     const masked = line.replace(/"[^"]*"|'[^']*'|`[^`]*`/g, (m) => "\u0001".repeat(m.length)).replace(/[A-Za-z]:\\[^\s]*|~?\/[^\s]+/g, (m) => "\u0001".repeat(m.length));
     const cuts: number[] = [0];

@@ -112,6 +112,7 @@ export class PsGen implements Backend {
     const no = (why: string): BlockOut => ({ unsupported: why + " Switch the language to Python or R for this sentence." });
     switch (o.t) {
       case "lang": return { lines: [], note: "Code language: PowerShell" };
+      case "note": return { lines: o.text.split("\n").map((l) => "# " + l) };
       case "dict": { const ent = BY_ID.get(o.id)!; const r = render(ent, o.slots, o.out, this.dictEnv()); if (!Array.isArray(r)) return r; if (ent.out === "vector") this.vectors.add(o.out); return { lines: r }; }
       case "print": L.push(`Write-Output ${Q(o.text)}`); break;
       case "argv": L.push(`if ($args.Count -lt 1) { Write-Error 'Usage: script.ps1 <file>'; exit 1 }`, `$path = $args[0]`); this.argv = true; break;
