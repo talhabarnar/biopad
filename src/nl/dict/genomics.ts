@@ -189,7 +189,7 @@ for label, value in [("intervals", len(lengths)), ("total bases", int(lengths.su
       r: R`sp <- row_span({df}); len <- sp$end - sp$start
 cat(paste(c("intervals", "total bases", "mean", "median", "shortest", "longest"), c(length(len), sum(len), round(mean(len), 1), median(len), min(len), max(len))), sep = "\n")`,
       ps: R`$len = @({df} | ForEach-Object { $sp = Get-Span $_; $sp[1] - $sp[0] }); $m = $len | Measure-Object -Sum -Average -Minimum -Maximum
-Write-Output "intervals $($m.Count)"; Write-Output "total bases $($m.Sum)"; Write-Output ("mean {0:N1}" -f $m.Average); Write-Output "shortest $($m.Minimum)"; Write-Output "longest $($m.Maximum)"`,
+Write-Output "intervals $($m.Count)"; Write-Output "total bases $($m.Sum)"; Write-Output ("mean {0:F1}" -f $m.Average); $ls = @($len | Sort-Object); $lc = $ls.Count; Write-Output ("median {0:F1}" -f $(if ($lc % 2) { $ls[($lc - 1) / 2] } else { ($ls[$lc / 2 - 1] + $ls[$lc / 2]) / 2 })); Write-Output "shortest $($m.Minimum)"; Write-Output "longest $($m.Maximum)"`,
       cpp: R`{ auto sp = row_span({df}); std::vector<double> len; for (auto& [a, b] : sp) len.push_back(b - a); std::sort(len.begin(), len.end()); double tot = 0; for (double x : len) tot += x;
   std::cout << "intervals " << len.size() << "\ntotal bases " << (long long)tot << "\nmean " << tot / len.size() << "\nmedian " << (len.size() % 2 ? len[len.size() / 2] : (len[len.size() / 2 - 1] + len[len.size() / 2]) / 2) << "\nshortest " << len.front() << "\nlongest " << len.back() << "\n"; }` },
     { cppHelpers: ["mapinc", "fninc", "gcols"], cppNeeds: ["table"], pyHelpers: ["gcols"], rHelpers: ["gcols"], psHelpers: ["gcols"] }),
@@ -274,7 +274,7 @@ for (k in names(n)) cat(sprintf("%-18s%10d%s\n", k, n[[k]], if (k %in% c("mapped
 $c = [ordered]@{ 'alignments' = $f.Count; 'primary' = $p.Count; 'secondary' = @($f | Where-Object { $_ -band 0x100 }).Count; 'supplementary' = @($f | Where-Object { $_ -band 0x800 }).Count
   'duplicates' = @($f | Where-Object { $_ -band 0x400 }).Count; 'mapped (primary)' = @($p | Where-Object { -not ($_ -band 0x4) }).Count; 'paired' = @($p | Where-Object { $_ -band 0x1 }).Count
   'properly paired' = @($p | Where-Object { $_ -band 0x2 }).Count; 'QC failed' = @($f | Where-Object { $_ -band 0x200 }).Count }
-foreach ($k in $c.Keys) { $pct = if (($k -eq 'mapped (primary)' -or $k -eq 'properly paired') -and $p.Count) { "  ({0:N2}%)" -f (100 * $c[$k] / $p.Count) } else { '' }; Write-Output ("{0,-18}{1,10}{2}" -f $k, $c[$k], $pct) }`,
+foreach ($k in $c.Keys) { $pct = if (($k -eq 'mapped (primary)' -or $k -eq 'properly paired') -and $p.Count) { "  ({0:F2}%)" -f (100 * $c[$k] / $p.Count) } else { '' }; Write-Output ("{0,-18}{1,10}{2}" -f $k, $c[$k], $pct) }`,
       cpp: R`{ auto f = {df}.num("FLAG"); long long total = f.size(), primary = 0, sec = 0, sup = 0, dup = 0, mapped = 0, paired = 0, proper = 0, qc = 0;
   for (double x : f) { int v = (int)x; bool pr = (v & 0x900) == 0; primary += pr; sec += (v & 0x100) > 0; sup += (v & 0x800) > 0; dup += (v & 0x400) > 0; qc += (v & 0x200) > 0; if (pr) { mapped += (v & 0x4) == 0; paired += (v & 0x1) > 0; proper += (v & 0x2) > 0; } }
   auto row = [&](const char* k, long long n, bool pct) { std::cout << std::left << std::setw(18) << k << std::right << std::setw(10) << n; if (pct && primary) std::cout << "  (" << std::fixed << std::setprecision(2) << 100.0 * n / primary << "%)" << std::defaultfloat; std::cout << "\n"; };
@@ -321,7 +321,7 @@ else:
       r: R`flag <- as.integer({df}$FLAG); t <- as.integer({df}$TLEN)[bitwAnd(flag, 2L) > 0 & bitwAnd(flag, 0x900L) == 0 & as.integer({df}$TLEN) > 0]
 if (length(t) == 0) cat("no properly paired reads with an insert size\n") else cat(paste(c("pairs", "mean", "median", "sd", "min", "max"), c(length(t), round(mean(t), 1), median(t), round(sd(t), 1), min(t), max(t))), sep = "\n")`,
       ps: R`$t = @({df} | Where-Object { ([int]$_.FLAG -band 2) -and -not ([int]$_.FLAG -band 0x900) -and [long]$_.TLEN -gt 0 } | ForEach-Object { [long]$_.TLEN })
-if (-not $t.Count) { Write-Output 'no properly paired reads with an insert size' } else { $m = $t | Measure-Object -Average -Minimum -Maximum; Write-Output "pairs $($t.Count)"; Write-Output ("mean {0:N1}" -f $m.Average); Write-Output "min $($m.Minimum)"; Write-Output "max $($m.Maximum)" }` }),
+if (-not $t.Count) { Write-Output 'no properly paired reads with an insert size' } else { $m = $t | Measure-Object -Average -Minimum -Maximum; Write-Output "pairs $($t.Count)"; Write-Output ("mean {0:F1}" -f $m.Average); $ts = @($t | Sort-Object); $tc = $ts.Count; Write-Output ("median {0:F1}" -f $(if ($tc % 2) { $ts[($tc - 1) / 2] } else { ($ts[$tc / 2 - 1] + $ts[$tc / 2]) / 2 })); $tv = 0; foreach ($x in $t) { $tv += ($x - $m.Average) * ($x - $m.Average) }; Write-Output ("sd {0:F1}" -f [math]::Sqrt($tv / [math]::Max(1, $tc - 1))); Write-Output "min $($m.Minimum)"; Write-Output "max $($m.Maximum)" }` }),
   G("coverage", ["(read )?(coverage|depth)( per (chromosome|reference))?", "(coverage|depth) (along|across|on) {c}", "how (well|deeply) (is|are) (the )?(genome|reference) covered"], "Coverage per chromosome",
     { py: R`import matplotlib.pyplot as plt
 start, end = row_span({df})

@@ -269,7 +269,7 @@ print(freq, row.names = FALSE)`,
   for (auto& [v, n] : c) { double pc = 100.0 * n / vals.size(); cum += pc; std::cout << v << "\t" << n << "\t" << std::fixed << std::setprecision(1) << pc << "\t" << cum << std::defaultfloat << "\n"; } }`,
       ps: String.raw`$vals = @({df} | ForEach-Object { $_.({y}) }); $n = $vals.Count; $cum = 0
 Write-Output ("{0,-16}{1,10}{2,10}{3,12}" -f 'value', 'count', 'percent', 'cumulative')
-$vals | Group-Object | Sort-Object Name | ForEach-Object { $cum += $_.Count; Write-Output ("{0,-16}{1,10}{2,10:N1}{3,12:N1}" -f $_.Name, $_.Count, (100 * $_.Count / $n), (100 * $cum / $n)) }` },
+$vals | Group-Object | Sort-Object Name | ForEach-Object { $cum += $_.Count; Write-Output ("{0,-16}{1,10}{2,10:F1}{3,12:F1}" -f $_.Name, $_.Count, (100 * $_.Count / $n), (100 * $cum / $n)) }` },
     { slots: { y: "col" } }),
   P("descriptives", "Describing data", ["descriptive statistics (of|for) {cols}", "descriptives (of|for) {cols}", "describe (the columns )?{cols}"], "Descriptive statistics of reads and gc",
     { py: R`d = {df}[{cols}].apply(pd.to_numeric, errors="coerce")
@@ -278,11 +278,11 @@ print(table.round(4))`,
       r: R`print(describe_cols({df}[{cols}]))`,
       cpp: R`std::cout << std::left << std::setw(14) << "column" << std::right << std::setw(8) << "n" << std::setw(14) << "mean" << std::setw(14) << "sd" << std::setw(12) << "min" << std::setw(12) << "max" << "\n";
 for (auto& c : std::vector<std::string>{cols}) { auto x = clean({df}.num(c)); std::cout << std::left << std::setw(14) << c << std::right << std::setw(8) << x.size() << std::setw(14) << v_mean(x) << std::setw(14) << v_sd(x) << std::setw(12) << v_min(x) << std::setw(12) << v_max(x) << "\n"; }`,
-      ps: String.raw`Write-Output ("{0,-14}{1,8}{2,14}{3,14}{4,12}{5,12}" -f 'column', 'n', 'mean', 'sd', 'min', 'max')
+      ps: String.raw`Write-Output ("{0,-14}{1,8} {2,16} {3,16} {4,14} {5,14}" -f 'column', 'n', 'mean', 'sd', 'min', 'max')
 foreach ($c in {cols}) {
     $x = @({df} | ForEach-Object { ConvertTo-Number $_.$c } | Where-Object { $null -ne $_ }); $m = $x | Measure-Object -Average -Minimum -Maximum
     $sd = [math]::Sqrt((($x | ForEach-Object { ($_ - $m.Average) * ($_ - $m.Average) } | Measure-Object -Sum).Sum) / ($x.Count - 1))
-    Write-Output ("{0,-14}{1,8}{2,14:N4}{3,14:N4}{4,12:N4}{5,12:N4}" -f $c, $x.Count, $m.Average, $sd, $m.Minimum, $m.Maximum)
+    Write-Output ("{0,-14}{1,8} {2,16:F4} {3,16:F4} {4,14:F4} {5,14:F4}" -f $c, $x.Count, $m.Average, $sd, $m.Minimum, $m.Maximum)
 }` },
     { psHelpers: ["num"], slots: { cols: "cols" }, rHelpers: ["describe_cols"], cppNeeds: ["stats"] }),
   P("means_by", "Describing data", ["(means|averages) of {cols} by {g}", "compare (the )?means of {cols} by {g}", "(summari(s|z)e|describe|explore) {cols} by {g}", "aggregate {cols} by {g}"], "Means of reads and gc by tissue",
@@ -298,7 +298,7 @@ foreach ($c in {cols}) {
     {df} | Group-Object { $_.({g}) } | Sort-Object Name | ForEach-Object {
         $x = @($_.Group | ForEach-Object { ConvertTo-Number $_.$c } | Where-Object { $null -ne $_ }); $m = ($x | Measure-Object -Average).Average
         $sd = if ($x.Count -gt 1) { [math]::Sqrt((($x | ForEach-Object { ($_ - $m) * ($_ - $m) } | Measure-Object -Sum).Sum) / ($x.Count - 1)) } else { 0 }
-        Write-Output ("{0,-14} n = {1,5}  mean = {2,12:N4}  sd = {3,12:N4}" -f $_.Name, $x.Count, $m, $sd) }
+        Write-Output ("{0,-14} n = {1,5}  mean = {2,12:F4}  sd = {3,12:F4}" -f $_.Name, $x.Count, $m, $sd) }
 }` },
     { psHelpers: ["num"], slots: { cols: "cols", g: "col" }, cppNeeds: ["tests"], cppHelpers: ["group_stats"] }),
   P("crosstab", "Describing data", ["cross(-| )?tab(ulation|ulate)? (of )?{a} (by|and|with) {b}", "contingency table (of|for) {a} (and|by) {b}"], "Crosstab of tissue by batch",
@@ -322,8 +322,13 @@ if (any(test$expected < 5)) cat("note:", sum(test$expected < 5), "cells have an 
       ps: String.raw`$ra = @({df} | ForEach-Object { [string]$_.({a}) } | Sort-Object -Unique); $cb = @({df} | ForEach-Object { [string]$_.({b}) } | Sort-Object -Unique)
 $t = @{}; foreach ($r in {df}) { $k = "$($r.({a}))|$($r.({b}))"; $t[$k] = 1 + [int]$t[$k] }
 Write-Output (("{0,-12}" -f '') + (($cb | ForEach-Object { "{0,10}" -f $_ }) -join '') + ("{0,10}" -f 'total'))
-foreach ($x in $ra) { $tot = 0; $line = "{0,-12}" -f $x; foreach ($y in $cb) { $v = [int]$t["$x|$y"]; $tot += $v; $line += "{0,10}" -f $v }; Write-Output ($line + ("{0,10}" -f $tot)) }` },
-    { slots: { a: "col", b: "col" }, pyImports: SC, pyPkgs: SCP, cppNeeds: ["tests"] }),
+foreach ($x in $ra) { $tot = 0; $line = "{0,-12}" -f $x; foreach ($y in $cb) { $v = [int]$t["$x|$y"]; $tot += $v; $line += "{0,10}" -f $v }; Write-Output ($line + ("{0,10}" -f $tot)) }
+$ctN = 0; $rowT = @{}; $colT = @{}; foreach ($x in $ra) { foreach ($y in $cb) { $v = [int]$t["$x|$y"]; $ctN += $v; $rowT[$x] += $v; $colT[$y] += $v } }
+$chi = 0; $low = 0; foreach ($x in $ra) { foreach ($y in $cb) { $e = $rowT[$x] * $colT[$y] / $ctN; if ($e -lt 5) { $low++ }; if ($e -gt 0) { $chi += [math]::Pow([int]$t["$x|$y"] - $e, 2) / $e } } }
+$ctDf = ($ra.Count - 1) * ($cb.Count - 1); $cv = [math]::Sqrt($chi / ($ctN * ([math]::Min($ra.Count, $cb.Count) - 1)))
+Write-Output ''; Write-Output ("Pearson chi-square = {0:F4}  df = {1}  p = {2:G6}  Cramer's V = {3:F4}" -f $chi, $ctDf, (Get-ChiSqP $chi $ctDf), $cv)
+if ($low) { Write-Output "note: $low cells have an expected count below 5" }` },
+    { slots: { a: "col", b: "col" }, pyImports: SC, pyPkgs: SCP, cppNeeds: ["tests"], psHelpers: ["pdist"] }),
   P("qq", "Describing data", ["(q-?q|quantile-quantile|normal probability) plot (of|for) {y}"], "Q-Q plot of gc",
     { py: R`plt.figure(figsize=(5, 5))
 stats.probplot({df}[{y}].dropna(), dist="norm", plot=plt)
@@ -558,7 +563,7 @@ print("binomial test: p =", round(res.pvalue, 6), " estimate =", {k} / {n})`, r:
       ps: R`$bk = {k}; $bn = {n}; $bp = {p}
 function Get-BinomPmf($x) { [math]::Exp((Get-LnGamma ($bn + 1)) - (Get-LnGamma ($x + 1)) - (Get-LnGamma ($bn - $x + 1)) + $x * [math]::Log($bp) + ($bn - $x) * [math]::Log(1 - $bp)) }
 $obs = Get-BinomPmf $bk; $pv = 0; for ($x = 0; $x -le $bn; $x++) { $px = Get-BinomPmf $x; if ($px -le $obs * (1 + 1e-7)) { $pv += $px } }
-Write-Output ("binomial test: p = {0:G6}  estimate = {1}" -f [math]::Min(1, $pv), ($bk / $bn))` },
+Write-Output ("binomial test: p = {0:G6}  estimate = {1}" -f [math]::Min(1.0, $pv), ($bk / $bn))` },
     { psHelpers: ["num", "pdist"], cppNeeds: ["dist"], slots: { k: "int", n: "int", p: "num" }, needsTable: false, pyImports: SC, pyPkgs: SCP }),
 
   // ============================================================ Relationships
@@ -586,7 +591,7 @@ function Get-Pearson($xa, $ya) { $px = @(); $py = @(); for ($i = 0; $i -lt $xa.C
     for ($i = 0; $i -lt $px.Count; $i++) { $sxy += ($px[$i] - $mx) * ($py[$i] - $my); $sxx += ($px[$i] - $mx) * ($px[$i] - $mx); $syy += ($py[$i] - $my) * ($py[$i] - $my) }
     return @(($sxy / [math]::Sqrt($sxx * $syy)), $px.Count) }
 Write-Output (("{0,-12}" -f '') + (($cn | ForEach-Object { "{0,10}" -f $_ }) -join ''))
-foreach ($a in $cn) { $line = "{0,-12}" -f $a; foreach ($b in $cn) { $line += "{0,10:N4}" -f (Get-Pearson $vals[$a] $vals[$b])[0] }; Write-Output $line }
+foreach ($a in $cn) { $line = "{0,-12}" -f $a; foreach ($b in $cn) { $line += "{0,10:F4}" -f (Get-Pearson $vals[$a] $vals[$b])[0] }; Write-Output $line }
 Write-Output ''; Write-Output 'p-values:'
 foreach ($a in $cn) { $line = "{0,-12}" -f $a; foreach ($b in $cn) { $res = Get-Pearson $vals[$a] $vals[$b]; $r = [math]::Min(0.9999999999, [math]::Abs($res[0])); $t = $r * [math]::Sqrt(($res[1] - 2) / (1 - $r * $r)); $line += "{0,10:G4}" -f $(if ($a -eq $b) { 0 } else { Get-TP $t ($res[1] - 2) }) }; Write-Output $line }` },
     { psHelpers: ["num", "pdist"], slots: { cols: "cols" }, pyImports: SC, pyPkgs: SCP, cppNeeds: ["corr"] }),
@@ -727,7 +732,7 @@ for (v in {cols}) cat("  alpha if", v, "is removed:", round(cronbach_alpha(items
 function Get-Var2($v) { $mu = ($v | Measure-Object -Average).Average; (($v | ForEach-Object { ($_ - $mu) * ($_ - $mu) } | Measure-Object -Sum).Sum) / ($v.Count - 1) }
 $sv = 0; foreach ($c in $items) { $sv += Get-Var2 @($rowsOk | ForEach-Object { ConvertTo-Number $_.$c }) }
 $tot = @($rowsOk | ForEach-Object { $r = $_; ($items | ForEach-Object { ConvertTo-Number $r.$_ } | Measure-Object -Sum).Sum }); $kk = $items.Count
-Write-Output ("Cronbach's alpha = {0:N4}  ({1} complete rows, {2} items)" -f ($kk / ($kk - 1) * (1 - $sv / (Get-Var2 $tot))), $rowsOk.Count, $kk)` },
+Write-Output ("Cronbach's alpha = {0:F4}  ({1} complete rows, {2} items)" -f ($kk / ($kk - 1) * (1 - $sv / (Get-Var2 $tot))), $rowsOk.Count, $kk)` },
     { psHelpers: ["num", "pdist"], cppNeeds: ["table", "stats"], slots: { cols: "cols" }, pyHelpers: ["cronbach"], rHelpers: ["cronbach"] }),
   P("pca", "Scales & dimensions", ["(principal component analysis|principal components|pca) (of|on|for) {cols}"], "Principal component analysis of a, b and c",
     { py: R`d = {df}[{cols}].dropna()

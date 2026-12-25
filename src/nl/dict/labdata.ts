@@ -68,7 +68,7 @@ $control = ($groups['{c:txt}'] | Measure-Object -Average).Average
 Write-Output ("{0,-14}{1,4}{2,10}{3,9}{4,11}{5,12}" -f 'group', 'n', 'mean_dCt', 'sd_dCt', 'mean_ddCt', 'fold_change')
 foreach ($k in ($groups.Keys | Sort-Object)) { $v = $groups[$k]; $m = ($v | Measure-Object -Average).Average
     $sd = if ($v.Count -gt 1) { [math]::Sqrt((($v | ForEach-Object { ($_ - $m) * ($_ - $m) } | Measure-Object -Sum).Sum) / ($v.Count - 1)) } else { 0 }
-    Write-Output ("{0,-14}{1,4}{2,10:N4}{3,9:N4}{4,11:N4}{5,12:N4}" -f $k, $v.Count, $m, $sd, ($m - $control), [math]::Pow(2, -($m - $control))) }
+    Write-Output ("{0,-14}{1,4}{2,10:F4}{3,9:F4}{4,11:F4}{5,12:F4}" -f $k, $v.Count, $m, $sd, ($m - $control), [math]::Pow(2, -($m - $control))) }
 Write-Output 'fold change = 2^-ddCt against the mean dCt of {c:txt}' ` },
     { psHelpers: ["num"], cppNeeds: ["stats", "table"], cppHelpers: ["mapinc"], slots: { t: "col", r: "col", g: "col", c: "var" } }),
   L("pcr_eff", ["(pcr |amplification )?efficiency (from|of) {ct} (and|against|vs\\.?|by) {q}", "standard curve (of|for) {ct} (on|against|by) {q}"], "PCR efficiency from ct and conc",
@@ -90,8 +90,8 @@ cat(sprintf("efficiency = %.2f%%  (90-110%% is usually acceptable)\n", 100 * (10
 $n = $pts.Count; $mx = ($pts | ForEach-Object { $_[0] } | Measure-Object -Average).Average; $my = ($pts | ForEach-Object { $_[1] } | Measure-Object -Average).Average
 $sxy = 0; $sxx = 0; $syy = 0; foreach ($p in $pts) { $sxy += ($p[0] - $mx) * ($p[1] - $my); $sxx += ($p[0] - $mx) * ($p[0] - $mx); $syy += ($p[1] - $my) * ($p[1] - $my) }
 $slope = $sxy / $sxx
-Write-Output ("slope = {0:N4}, intercept = {1:N4}, R^2 = {2:N4}" -f $slope, ($my - $slope * $mx), ($sxy * $sxy / ($sxx * $syy)))
-Write-Output ("efficiency = {0:N2}%  (90-110% is usually acceptable)" -f (100 * ([math]::Pow(10, -1 / $slope) - 1)))` },
+Write-Output ("slope = {0:F4}, intercept = {1:F4}, R^2 = {2:F4}" -f $slope, ($my - $slope * $mx), ($sxy * $sxy / ($sxx * $syy)))
+Write-Output ("efficiency = {0:F2}%  (90-110% is usually acceptable)" -f (100 * ([math]::Pow(10, -1 / $slope) - 1)))` },
     { psHelpers: ["num"], slots: { ct: "col", q: "col" }, cppNeeds: ["table"] }),
   L("dose_response", ["dose(-| )response (curve|fit) (of|for) {y} (by|on|against|vs\\.?) {x}", "(ic50|ec50|4pl|four(-| )parameter logistic)( fit| curve)? (of|for) {y} (by|on|against|vs\\.?) {x}"], "Dose-response curve of response by dose",
     { py: R`from scipy.optimize import curve_fit
@@ -191,7 +191,7 @@ cat("mean of {c:txt}:", round(ref, 4), "\n"); v <- {df}[["{y:txt}_pct_of_{c:txt}
 print(round(data.frame(mean = tapply(v, g, mean, na.rm = TRUE), sd = tapply(v, g, sd, na.rm = TRUE), n = tapply(v, g, length)), 2))`,
       ps: R`$ref = (@({df} | Where-Object { [string]$_.({g}) -eq '{c:txt}' } | ForEach-Object { ConvertTo-Number $_.({y}) } | Where-Object { $null -ne $_ }) | Measure-Object -Average).Average
 foreach ($row in {df}) { $v = ConvertTo-Number $row.({y}); $row | Add-Member -NotePropertyName '{y:txt}_pct_of_{c:txt}' -NotePropertyValue $(if ($null -ne $v) { 100 * $v / $ref } else { $null }) -Force }
-Write-Output ("mean of {c:txt}: {0:N4}" -f $ref)
-{df} | Group-Object { $_.({g}) } | Sort-Object Name | ForEach-Object { $m = ($_.Group | ForEach-Object { $_.'{y:txt}_pct_of_{c:txt}' } | Where-Object { $null -ne $_ } | Measure-Object -Average); Write-Output ("{0,-12} mean {1,8:N2}  n {2}" -f $_.Name, $m.Average, $m.Count) }` },
+Write-Output ("mean of {c:txt}: {0:F4}" -f $ref)
+{df} | Group-Object { $_.({g}) } | Sort-Object Name | ForEach-Object { $m = ($_.Group | ForEach-Object { $_.'{y:txt}_pct_of_{c:txt}' } | Where-Object { $null -ne $_ } | Measure-Object -Average); Write-Output ("{0,-12} mean {1,8:F2}  n {2}" -f $_.Name, $m.Average, $m.Count) }` },
     { psHelpers: ["num"], slots: { y: "col", g: "col", c: "var" } }),
 ];

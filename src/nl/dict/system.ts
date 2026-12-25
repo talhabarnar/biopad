@@ -109,7 +109,7 @@ print("Wrote", str(src) + ".gz")` }, { slots: { f: "path" }, pyImports: [...PY_O
   S("fs_size", "Files & folders", ["(size|disk usage) of {p}", "how (big|large) is {p}"], "size of \"D:\\data\"",
     { ps: R`$item = Get-Item {p}
 $bytes = if ($item.PSIsContainer) { (Get-ChildItem $item -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum } else { $item.Length }
-Write-Output ("{0}: {1:N2} MB ({2:N0} bytes)" -f $item.FullName, ($bytes / 1MB), $bytes)`,
+Write-Output ("{0}: {1:F2} MB ({2:F0} bytes)" -f $item.FullName, ($bytes / 1MB), $bytes)`,
       py: R`p = ${P("{p}")}
 size = sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if p.is_dir() else p.stat().st_size
 print(p, ":", round(size / 1024 ** 2, 2), "MB (", size, "bytes )")`,
@@ -279,7 +279,7 @@ Write-Output "exit code $LASTEXITCODE; output saved to {f:txt}"`, py: R`with ope
 print("exit code", res.returncode, "; output saved to", {f})` }, { slots: { cmd: "text", f: "path" }, pyImports: [...PY_OS, "import subprocess"] }),
   S("run_time", "Running programs", ["(time|measure) how long {cmd} takes", "how long does {cmd} take"], "time how long \"python align.py\" takes",
     { ps: R`$t = Measure-Command { & $env:ComSpec /c {cmd} | Out-Default }
-Write-Output ("took {0:N2} seconds" -f $t.TotalSeconds)`, py: R`start = time.perf_counter()
+Write-Output ("took {0:F2} seconds" -f $t.TotalSeconds)`, py: R`start = time.perf_counter()
 subprocess.run({cmd}, shell=True)
 print("took", round(time.perf_counter() - start, 2), "seconds")`, r: R`print(system.time(system({cmd})))` }, { slots: { cmd: "text" }, pyImports: ["import subprocess", "import time"] }),
   S("run_each", "Running programs", ["run {cmd} on (each|every) {glob} file( in {d})?( with {k} (jobs|workers|threads) at once| in parallel with {k} (jobs|workers|threads))?"], "run \"gzip -k {}\" on every *.fastq file with 8 jobs at once",
@@ -352,7 +352,7 @@ print({name}, "is running" if hits else "is not running")` }, { slots: { name: "
     print(f"{part.mountpoint:<12} used {u.used / 1024 ** 3:8.1f} GB   free {u.free / 1024 ** 3:8.1f} GB   ({u.percent}% full)")` }, { pyPkgs: ["psutil"], pyImports: ["import psutil"] }),
   S("sys_mem", "System & network", ["(show|how much) (the )?(memory|ram)( usage| is used| is free)?"], "show the memory usage",
     { ps: R`$os = Get-CimInstance Win32_OperatingSystem
-Write-Output ("RAM: {0:N1} GB used of {1:N1} GB ({2:N1} GB free)" -f (($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) / 1MB), ($os.TotalVisibleMemorySize / 1MB), ($os.FreePhysicalMemory / 1MB))`,
+Write-Output ("RAM: {0:F1} GB used of {1:F1} GB ({2:F1} GB free)" -f (($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) / 1MB), ($os.TotalVisibleMemorySize / 1MB), ($os.FreePhysicalMemory / 1MB))`,
       py: R`m = psutil.virtual_memory()
 print(f"RAM: {m.used / 1024 ** 3:.1f} GB used of {m.total / 1024 ** 3:.1f} GB ({m.available / 1024 ** 3:.1f} GB available)")` }, { pyPkgs: ["psutil"], pyImports: ["import psutil"] }),
   S("sys_cpu", "System & network", ["(show|what is) (the )?cpu (usage|load)", "how busy is the cpu"], "show the CPU usage",
@@ -364,7 +364,7 @@ $gpu = (Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Na
 Write-Output "Computer: $env:COMPUTERNAME"
 Write-Output "OS:       $($os.Caption) $($os.Version)"
 Write-Output "CPU:      $($cpu.Name.Trim()) ($($cpu.NumberOfCores) cores, $($cpu.NumberOfLogicalProcessors) threads)"
-Write-Output ("RAM:      {0:N1} GB" -f ($os.TotalVisibleMemorySize / 1MB))
+Write-Output ("RAM:      {0:F1} GB" -f ($os.TotalVisibleMemorySize / 1MB))
 Write-Output "GPU:      $gpu"
 Write-Output "Uptime:   $((Get-Date) - $os.LastBootUpTime)"`,
       py: R`print("Computer:", platform.node())
@@ -378,7 +378,7 @@ if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) { nvidia-smi }`, py: R
 print(res.stdout if res else "nvidia-smi not found (no NVIDIA driver on PATH)")` }, { pyImports: ["import shutil", "import subprocess"] }),
   S("sys_temp", "System & network", ["(show|what is) (the )?(cpu |gpu )?temperature"], "show the GPU temperature",
     { ps: R`if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) { nvidia-smi --query-gpu=name,temperature.gpu,utilization.gpu --format=csv }
-try { Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction Stop | ForEach-Object { Write-Output ("thermal zone: {0:N1} °C" -f ($_.CurrentTemperature / 10 - 273.15)) } }
+try { Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction Stop | ForEach-Object { Write-Output ("thermal zone: {0:F1} °C" -f ($_.CurrentTemperature / 10 - 273.15)) } }
 catch { Write-Output 'Windows does not expose the CPU temperature here without admin rights or a vendor tool.' }`,
       py: R`if shutil.which("nvidia-smi"):
     print(subprocess.run(["nvidia-smi", "--query-gpu=name,temperature.gpu,utilization.gpu", "--format=csv"], capture_output=True, text=True).stdout)

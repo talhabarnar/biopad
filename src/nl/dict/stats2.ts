@@ -62,7 +62,7 @@ $kk = $grp.Count; $sw = 0; $swm = 0; $wts = @{}; $mus = @{}
 foreach ($k in $grp.Keys) { $mus[$k] = Get-Mean $grp[$k]; $wts[$k] = $grp[$k].Count / (Get-Var $grp[$k]); $sw += $wts[$k]; $swm += $wts[$k] * $mus[$k] }
 $mw = $swm / $sw; $aa = 0; $bb = 0; foreach ($k in $grp.Keys) { $aa += $wts[$k] * [math]::Pow($mus[$k] - $mw, 2); $bb += [math]::Pow(1 - $wts[$k] / $sw, 2) / ($grp[$k].Count - 1) }
 $f = ($aa / ($kk - 1)) / (1 + 2 * ($kk - 2) / ($kk * $kk - 1) * $bb); $df2 = ($kk * $kk - 1) / (3 * $bb)
-Write-Output ("Welch's ANOVA: F = {0:N4}, df = {1}, {2:N2}, p = {3:G4}" -f $f, ($kk - 1), $df2, (Get-FP $f ($kk - 1) $df2))` },
+Write-Output ("Welch's ANOVA: F = {0:F4}, df = {1}, {2:F2}, p = {3:G4}" -f $f, ($kk - 1), $df2, (Get-FP $f ($kk - 1) $df2))` },
     { psHelpers: ["num", "pdist"], cppNeeds: ["tests"], slots: { y: "col", g: "col" }, pyPkgs: ["statsmodels"] }),
   P("rm_anova", "Comparing groups", ["repeated(-| )measures anova (of|for|across) {cols}", "within(-| )subjects? anova (of|for) {cols}"], "Repeated measures ANOVA of q1, q2 and q3",
     { py: R`from statsmodels.stats.anova import AnovaRM
@@ -154,7 +154,7 @@ cat(sprintf("observed agreement = %.4f, chance agreement = %.4f, Cohen's kappa =
 $po = @($pairs | Where-Object { "$($_.({a}))" -eq "$($_.({b}))" }).Count / $n
 $ca = @{}; $cb = @{}; foreach ($r in $pairs) { $ca["$($r.({a}))"] = 1 + [int]$ca["$($r.({a}))"]; $cb["$($r.({b}))"] = 1 + [int]$cb["$($r.({b}))"] }
 $pe = 0; foreach ($k in $ca.Keys) { $pe += $ca[$k] * [int]$cb[$k] }; $pe /= $n * $n
-Write-Output ("observed agreement = {0:N4}, chance agreement = {1:N4}, Cohen's kappa = {2:N4}" -f $po, $pe, (($po - $pe) / (1 - $pe)))` },
+Write-Output ("observed agreement = {0:F4}, chance agreement = {1:F4}, Cohen's kappa = {2:F4}" -f $po, $pe, (($po - $pe) / (1 - $pe)))` },
     { cppNeeds: ["table"], slots: { a: "col", b: "col" } }),
   P("bland_altman", "Agreement", ["bland(-| )altman( plot| analysis)? (of|for|between) {a} and {b}", "limits of agreement (of|for|between) {a} and {b}"], "Bland-Altman plot of sepal_length and petal_length",
     { py: R`d = {df}[[{a}, {b}]].dropna()
@@ -221,9 +221,9 @@ Write-Output "a=$t_a b=$t_b c=$t_c d=$t_d  (rows {x:txt} yes/no, columns {y:txt}
 if ([math]::Min([math]::Min($t_a, $t_b), [math]::Min($t_c, $t_d)) -eq 0) { $t_a += 0.5; $t_b += 0.5; $t_c += 0.5; $t_d += 0.5; Write-Output '(0.5 added to every cell because one was empty)' }
 $or = $t_a * $t_d / ($t_b * $t_c); $se = [math]::Sqrt(1 / $t_a + 1 / $t_b + 1 / $t_c + 1 / $t_d); $r1 = $t_a / ($t_a + $t_b); $r0 = $t_c / ($t_c + $t_d); $rr = $r1 / $r0
 $serr = [math]::Sqrt(1 / $t_a - 1 / ($t_a + $t_b) + 1 / $t_c - 1 / ($t_c + $t_d)); $rd = $r1 - $r0; $serd = [math]::Sqrt($r1 * (1 - $r1) / ($t_a + $t_b) + $r0 * (1 - $r0) / ($t_c + $t_d))
-Write-Output ("odds ratio      = {0:N4}  (95% CI {1:N4} to {2:N4})" -f $or, [math]::Exp([math]::Log($or) - 1.96 * $se), [math]::Exp([math]::Log($or) + 1.96 * $se))
-Write-Output ("relative risk   = {0:N4}  (95% CI {1:N4} to {2:N4})" -f $rr, [math]::Exp([math]::Log($rr) - 1.96 * $serr), [math]::Exp([math]::Log($rr) + 1.96 * $serr))
-Write-Output ("risk difference = {0:N4}  (95% CI {1:N4} to {2:N4}); number needed to treat = {3:N1}" -f $rd, ($rd - 1.96 * $serd), ($rd + 1.96 * $serd), [math]::Abs(1 / $rd))` },
+Write-Output ("odds ratio      = {0:F4}  (95% CI {1:F4} to {2:F4})" -f $or, [math]::Exp([math]::Log($or) - 1.96 * $se), [math]::Exp([math]::Log($or) + 1.96 * $se))
+Write-Output ("relative risk   = {0:F4}  (95% CI {1:F4} to {2:F4})" -f $rr, [math]::Exp([math]::Log($rr) - 1.96 * $serr), [math]::Exp([math]::Log($rr) + 1.96 * $serr))
+Write-Output ("risk difference = {0:F4}  (95% CI {1:F4} to {2:F4}); number needed to treat = {3:F1}" -f $rd, ($rd - 1.96 * $serd), ($rd + 1.96 * $serd), [math]::Abs(1 / $rd))` },
     { cppHelpers: ["two_by_two"], cppNeeds: ["table"], slots: { x: "col", y: "col" }, pyHelpers: ["two_by_two"], rHelpers: ["two_by_two"] }),
   P("diag_test", "2x2 tables", ["(sensitivity and specificity|diagnostic accuracy|diagnostic test (statistics|performance)) of {x} (against|for|versus|vs\\.?|compared to) {y}"], "Sensitivity and specificity of before against after",
     { py: R`tp, fp, fn, tn = two_by_two({df}, {x}, {y})
@@ -252,7 +252,7 @@ foreach ($r in {df}) { $p = "$($r.({x}))".ToLower(); $q = "$($r.({y}))".ToLower(
 Write-Output "true positives $t_a, false positives $t_b, false negatives $t_c, true negatives $t_d"
 $sens = $t_a / ($t_a + $t_c); $spec = $t_d / ($t_d + $t_b)
 $v = [ordered]@{ 'sensitivity' = $sens; 'specificity' = $spec; 'positive predictive value' = $t_a / ($t_a + $t_b); 'negative predictive value' = $t_d / ($t_d + $t_c); 'accuracy' = ($t_a + $t_d) / ($t_a + $t_b + $t_c + $t_d); 'positive likelihood ratio' = $sens / (1 - $spec); 'negative likelihood ratio' = (1 - $sens) / $spec }
-foreach ($k in $v.Keys) { Write-Output ("{0,-27}{1:N4}" -f $k, $v[$k]) }` },
+foreach ($k in $v.Keys) { Write-Output ("{0,-27}{1:F4}" -f $k, $v[$k]) }` },
     { cppHelpers: ["two_by_two"], cppNeeds: ["table"], slots: { x: "col", y: "col" }, pyHelpers: ["two_by_two"], rHelpers: ["two_by_two"] }),
   P("odds_ratios", "Models", ["odds ratios (of|for) {y} (on|by|from) {xs}", "logistic regression odds ratios (of|for) {y} (on|by) {xs}"], "Odds ratios of response on age and dose",
     { py: R`import statsmodels.formula.api as smf
@@ -432,7 +432,7 @@ function Get-Var($v) { $mu = Get-Mean $v; (($v | ForEach-Object { ($_ - $mu) * (
 $all = @($grp.Values | ForEach-Object { $_ }); $grand = Get-Mean $all; $ssb = 0; $sst = 0
 foreach ($k in $grp.Keys) { $mu = Get-Mean $grp[$k]; $ssb += $grp[$k].Count * ($mu - $grand) * ($mu - $grand) }; foreach ($x in $all) { $sst += ($x - $grand) * ($x - $grand) }
 $kk = $grp.Count; $nn = $all.Count; $ssw = $sst - $ssb
-Write-Output ("eta squared = {0:N4}, omega squared = {1:N4}" -f ($ssb / $sst), (($ssb - ($kk - 1) * $ssw / ($nn - $kk)) / ($sst + $ssw / ($nn - $kk))))` },
+Write-Output ("eta squared = {0:F4}, omega squared = {1:F4}" -f ($ssb / $sst), (($ssb - ($kk - 1) * $ssw / ($nn - $kk)) / ($sst + $ssw / ($nn - $kk))))` },
     { psHelpers: ["num", "pdist"], cppNeeds: ["tests"], slots: { y: "col", g: "col" } }),
   P("reg_diag", "Models", ["(regression )?diagnostic plots (of|for) {y} on {xs}", "residual plots (of|for) {y} on {xs}", "check the regression of {y} on {xs}"], "Diagnostic plots of a on b and c",
     { py: R`import statsmodels.api as sm

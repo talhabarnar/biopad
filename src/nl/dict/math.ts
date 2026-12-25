@@ -552,7 +552,7 @@ export const MATH: Entry[] = [
       ps: L(`$hwN = {aa} + {ab} + {bb}; $hwQ = ({ab} + 2 * {bb}) / (2 * $hwN); $hwP = 1 - $hwQ`, `$hwE = @(($hwN * $hwP * $hwP), (2 * $hwN * $hwP * $hwQ), ($hwN * $hwQ * $hwQ)); $hwO = @({aa}, {ab}, {bb}); $chi2 = 0`,
         `for ($i = 0; $i -lt 3; $i++) { $chi2 += [math]::Pow($hwO[$i] - $hwE[$i], 2) / $hwE[$i] }`, `$z = [math]::Sqrt($chi2 / 2); $t = 1 / (1 + 0.3275911 * $z)   # chi-square p with 1 df = erfc(sqrt(x/2)), Abramowitz-Stegun 7.1.26`,
         `{out} = $t * (0.254829592 + $t * (-0.284496736 + $t * (1.421413741 + $t * (-1.453152027 + $t * 1.061405429)))) * [math]::Exp(-$z * $z)`,
-        `Write-Output ("allele frequencies p = {0:N4}, q = {1:N4}; chi-square = {2:N4}, p = {3:G4}" -f $hwP, $hwQ, $chi2, {out})`) },
+        `Write-Output ("allele frequencies p = {0:F4}, q = {1:F4}; chi-square = {2:F4}, p = {3:G4}" -f $hwP, $hwQ, $chi2, {out})`) },
     { cppNeeds: ["dist"] }),
   E("n_props", "Planning studies", ["sample size (for|to) compar(e|ing) (two )?proportions {p1} and {p2}( with| and)? power {pw}( at alpha {a})?", "how many (subjects |people |patients )?per group (for|to detect) proportions {p1} (vs\\.?|and|versus) {p2}( with| and)? power {pw}( at alpha {a})?"], "sample size to compare proportions 0.3 and 0.5 with power 0.8",
     { py: L(`from statistics import NormalDist`, `z = NormalDist().inv_cdf`, `pbar = ({p1} + {p2}) / 2`, `n = (z(1 - {a} / 2) * (2 * pbar * (1 - pbar)) ** 0.5 + z({pw}) * ({p1} * (1 - {p1}) + {p2} * (1 - {p2})) ** 0.5) ** 2 / ({p1} - {p2}) ** 2`,
@@ -580,4 +580,100 @@ for (const e of MATH.filter((x) => x.id === "a260")) {
 
 function eqs(s: Record<string, any>): [Expr, Expr][] {
   return [s.e1.s, s.e2.s].map((t: string) => { const [l, r] = t.split(/\s*=\s*/); return [parseExpr(l), r ? parseExpr(r) : { k: "num", v: 0 }] as [Expr, Expr]; });
+}
+
+// ------------------------------------------------------------------ PowerShell for the remaining math sentences
+helper("ps", "mstat", String.raw`function Get-Quantile7([double[]]$v, [double]$p) { $s = @($v | Sort-Object); $h = ($s.Count - 1) * $p; $lo = [math]::Floor($h); $hi = [math]::Ceiling($h); return $s[$lo] + ($h - $lo) * ($s[$hi] - $s[$lo]) }
+function Get-NormInv([double]$p) {
+    # Acklam's rational approximation, then one Newton step
+    $a = -39.69683028665376, 220.9460984245205, -275.9285104469687, 138.3577518672690, -30.66479806614716, 2.506628277459239
+    $b = -54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572
+    $c = -0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783
+    $d = 0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416
+    if ($p -lt 0.02425) { $q = [math]::Sqrt(-2 * [math]::Log($p)); $x = ((((($c[0] * $q + $c[1]) * $q + $c[2]) * $q + $c[3]) * $q + $c[4]) * $q + $c[5]) / (((($d[0] * $q + $d[1]) * $q + $d[2]) * $q + $d[3]) * $q + 1) }
+    elseif ($p -gt 1 - 0.02425) { $q = [math]::Sqrt(-2 * [math]::Log(1 - $p)); $x = -((((($c[0] * $q + $c[1]) * $q + $c[2]) * $q + $c[3]) * $q + $c[4]) * $q + $c[5]) / (((($d[0] * $q + $d[1]) * $q + $d[2]) * $q + $d[3]) * $q + 1) }
+    else { $q = $p - 0.5; $r = $q * $q; $x = ((((($a[0] * $r + $a[1]) * $r + $a[2]) * $r + $a[3]) * $r + $a[4]) * $r + $a[5]) * $q / ((((($b[0] * $r + $b[1]) * $r + $b[2]) * $r + $b[3]) * $r + $b[4]) * $r + 1) }
+    $e = (Get-NormCdf $x) - $p; $u = $e * [math]::Sqrt(2 * [math]::PI) * [math]::Exp($x * $x / 2); return $x - $u / (1 + $x * $u / 2)
+}
+function Get-TInv([double]$p, [double]$df) {
+    # upper quantile: t with P(T > t) = 1 - p, by bisection on the two-sided p-value
+    $lo = 0.0; $hi = 1000.0; $target = 2 * (1 - $p); for ($i = 0; $i -lt 200; $i++) { $mid = ($lo + $hi) / 2; if ((Get-TP $mid $df) -gt $target) { $lo = $mid } else { $hi = $mid } }; return ($lo + $hi) / 2
+}
+function Get-ChiSqInv([double]$alpha, [double]$df) { $lo = 0.0; $hi = 10000.0; for ($i = 0; $i -lt 200; $i++) { $mid = ($lo + $hi) / 2; if ((Get-ChiSqP $mid $df) -gt $alpha) { $lo = $mid } else { $hi = $mid } }; return ($lo + $hi) / 2 }
+function Get-BinomPmf2([double]$k, [double]$n, [double]$p) { $c = 1.0; for ($i = 1; $i -le $k; $i++) { $c = $c * ($n - $k + $i) / $i }; return $c * [math]::Pow($p, $k) * [math]::Pow(1 - $p, $n - $k) }`);
+
+const W = (label: string, expr = "{out}") => `Write-Output (${JSON.stringify(label)} + " " + ${expr})`;
+const WV = (label: string) => `Write-Output (${JSON.stringify(label ? label + " " : "")} + ({out} -join ", "))`;
+const PS_MORE: Record<string, [string, string[]?]> = {
+  remainder: [L("{out} = {a} % {b}", W("remainder:"))],
+  prime_factors: [L("$pfN = [long]({n}); {out} = @(); $pfD = 2", "while ($pfD * $pfD -le $pfN) { while ($pfN % $pfD -eq 0) { {out} += $pfD; $pfN = $pfN / $pfD }; $pfD++ }", "if ($pfN -gt 1) { {out} += $pfN }", WV("prime factors:"))],
+  divisors: [L("{out} = @(1..[long]({n}) | Where-Object { [long]({n}) % $_ -eq 0 })", WV("divisors:"))],
+  digit_sum: [L("{out} = ((([System.Numerics.BigInteger]({n})).ToString().TrimStart('-').ToCharArray()) | ForEach-Object { [int][string]$_ } | Measure-Object -Sum).Sum", W("sum of digits:"))],
+  num_digits: [L("{out} = ([System.Numerics.BigInteger][math]::Floor([math]::Abs({n}))).ToString().Length", W("digits:"))],
+  to_binary: [W("{n:txt} in binary:", "[Convert]::ToString([long]({n}), 2)")],
+  to_hex: [W("{n:txt} in hex:", "[Convert]::ToString([long]({n}), 16).ToUpper()")],
+  from_binary: [L("{out} = [Convert]::ToInt64('{b:txt}', 2)", W("decimal:"))],
+  comb: [L("{out} = 1.0; for ($ci = 1; $ci -le {k}; $ci++) { {out} = {out} * ({n} - {k} + $ci) / $ci }; {out} = [math]::Round({out})", W("combinations:"))],
+  perm: [L("{out} = 1.0; for ($ci = 0; $ci -lt {k}; $ci++) { {out} *= ({n} - $ci) }", W("permutations:"))],
+  perfect_square: [L("$sqN = [long]({n}); $sqR = [long][math]::Floor([math]::Sqrt($sqN))", "Write-Output ('{n:txt} ' + $(if ($sqR * $sqR -eq $sqN) { 'is a perfect square' } else { 'is not a perfect square' }))")],
+  divisible: [`Write-Output ('{a:txt} ' + $(if (({a}) % ({b}) -eq 0) { 'is divisible by' } else { 'is not divisible by' }) + ' {b:txt}')`],
+  gcd2: [L("{out} = Get-Gcd {a} {b}", W("gcd:")), ["gcd"]],
+  lcm2: [L("{out} = Get-Lcm {a} {b}", W("lcm:")), ["gcd"]],
+  nth_prime: [L("$npC = 0; {out} = 1; while ($npC -lt {k}) { {out}++; if (Test-Prime {out}) { $npC++ } }", W("prime number {k}:")), ["isprime"]],
+  first_primes: [L("{out} = @(); $fpX = 1; while ({out}.Count -lt {k}) { $fpX++; if (Test-Prime $fpX) { {out} += $fpX } }", WV("")), ["isprime"]],
+  square_numbers: [L("{out} = @(1..{k} | ForEach-Object { $_ * $_ })", WV(""))],
+  triangular: [L("{out} = @(1..{k} | ForEach-Object { $_ * ($_ + 1) / 2 })", WV(""))],
+  collatz: [L("$czN = [long]({n}); {out} = @($czN)", "while ($czN -ne 1) { if ($czN % 2 -eq 0) { $czN = $czN / 2 } else { $czN = 3 * $czN + 1 }; {out} += $czN }", `Write-Output ("$({out}.Count - 1) steps: " + ({out} -join ", "))`)],
+  list_product: [L("{out} = 1.0; foreach ($x in {xs}) { {out} *= $x }", W("product:"))],
+  list_mode: [L("{out} = ({xs} | Group-Object | Sort-Object @{Expression = 'Count'; Descending = $true}, @{Expression = { [double]$_.Name }} | Select-Object -First 1).Name", W("mode:"))],
+  list_gmean: [L("{out} = [math]::Exp((({xs} | ForEach-Object { [math]::Log($_) }) | Measure-Object -Average).Average)", W("gmean:"))],
+  list_hmean: [L("$hmV = @({xs}); {out} = $hmV.Count / (($hmV | ForEach-Object { 1 / $_ }) | Measure-Object -Sum).Sum", W("hmean:"))],
+  list_sem: [L("$smV = @({xs}); {out} = (Get-StdDev $smV) / [math]::Sqrt($smV.Count)", W("standard error:")), ["stats"]],
+  list_cv: [L("$cvV = @({xs}); {out} = (Get-StdDev $cvV) / ($cvV | Measure-Object -Average).Average * 100", W("coefficient of variation (%):")), ["stats"]],
+  list_iqr: [L("{out} = (Get-Quantile7 {xs} 0.75) - (Get-Quantile7 {xs} 0.25)", W("IQR:")), ["pdist", "mstat"]],
+  percentile: [L("{out} = Get-Quantile7 {xs} ({p} / 100)", W("percentile:")), ["pdist", "mstat"]],
+  quartiles: [L("{out} = @(0, 0.25, 0.5, 0.75, 1 | ForEach-Object { Get-Quantile7 {xs} $_ })", WV("min, Q1, median, Q3, max:")), ["pdist", "mstat"]],
+  cumsum: [L("$csT = 0; {out} = @({xs} | ForEach-Object { $csT += $_; $csT })", WV(""))],
+  sortlist: [L("{out} = @({xs} | Sort-Object)", WV(""))],
+  sortdesc: [L("{out} = @({xs} | Sort-Object -Descending)", WV(""))],
+  reverselist: [L("{out} = @({xs}); [array]::Reverse({out})", WV(""))],
+  zscores: [L("$zsV = @({xs}); $zsM = ($zsV | Measure-Object -Average).Average; $zsS = Get-StdDev $zsV", "{out} = @($zsV | ForEach-Object { ($_ - $zsM) / $zsS })", WV("")), ["stats"]],
+  normalize: [L("$nmV = @({xs}); $nmLo = ($nmV | Measure-Object -Minimum).Minimum; $nmHi = ($nmV | Measure-Object -Maximum).Maximum", "{out} = @($nmV | ForEach-Object { ($_ - $nmLo) / ($nmHi - $nmLo) })", WV(""))],
+  weighted_mean: [L("$wmX = @({xs}); $wmW = @({ws}); $wmS = 0; for ($i = 0; $i -lt $wmX.Count; $i++) { $wmS += $wmX[$i] * $wmW[$i] }", "{out} = $wmS / ($wmW | Measure-Object -Sum).Sum", W("weighted mean:"))],
+  covariance: [L("$cvX = @({xs}); $cvY = @({ys}); $cvMx = ($cvX | Measure-Object -Average).Average; $cvMy = ($cvY | Measure-Object -Average).Average; $cvS = 0", "for ($i = 0; $i -lt $cvX.Count; $i++) { $cvS += ($cvX[$i] - $cvMx) * ($cvY[$i] - $cvMy) }; {out} = $cvS / ($cvX.Count - 1)", W("covariance:"))],
+  conf_int: [L("$ciV = @({xs}); $ciM = ($ciV | Measure-Object -Average).Average; $ciSe = (Get-StdDev $ciV) / [math]::Sqrt($ciV.Count)", "$ciT = Get-TInv (1 - (1 - {c} / 100) / 2) ($ciV.Count - 1); {out} = @(($ciM - $ciT * $ciSe), ($ciM + $ciT * $ciSe))", `Write-Output ("mean $ciM confidence interval: " + ({out} -join ", "))`), ["stats", "pdist", "mstat"]],
+  arith_seq: [L("{out} = @(0..({k} - 1) | ForEach-Object { {a} + $_ * {d} })", WV(""))],
+  geom_seq: [L("{out} = @(0..({k} - 1) | ForEach-Object { {a} * [math]::Pow({q}, $_) })", WV(""))],
+  dot: [L("$dX = @({xs}); $dY = @({ys}); {out} = 0; for ($i = 0; $i -lt $dX.Count; $i++) { {out} += $dX[$i] * $dY[$i] }", W("dot product:"))],
+  cross: [L("$cA = @({xs}); $cB = @({ys}); {out} = @(($cA[1] * $cB[2] - $cA[2] * $cB[1]), ($cA[2] * $cB[0] - $cA[0] * $cB[2]), ($cA[0] * $cB[1] - $cA[1] * $cB[0]))", WV(""))],
+  norm: [L("{out} = [math]::Sqrt((@({xs}) | ForEach-Object { $_ * $_ } | Measure-Object -Sum).Sum)", W("length:"))],
+  angle_vec: [L("$avX = @({xs}); $avY = @({ys}); $avD = 0; for ($i = 0; $i -lt $avX.Count; $i++) { $avD += $avX[$i] * $avY[$i] }", "$avNx = [math]::Sqrt(($avX | ForEach-Object { $_ * $_ } | Measure-Object -Sum).Sum); $avNy = [math]::Sqrt(($avY | ForEach-Object { $_ * $_ } | Measure-Object -Sum).Sum)", "{out} = [math]::Acos($avD / ($avNx * $avNy)) * 180 / [math]::PI", W("angle (degrees):"))],
+  distance: [L("$dsX = @({xs}); $dsY = @({ys}); $dsS = 0; for ($i = 0; $i -lt $dsX.Count; $i++) { $dsS += ($dsX[$i] - $dsY[$i]) * ($dsX[$i] - $dsY[$i]) }; {out} = [math]::Sqrt($dsS)", W("distance:"))],
+  midpoint: [L("$mpX = @({xs}); $mpY = @({ys}); {out} = @(0..($mpX.Count - 1) | ForEach-Object { ($mpX[$_] + $mpY[$_]) / 2 })", WV("midpoint:"))],
+  slope2: [L("$slP = @({xs}); $slQ = @({ys}); $slope = ($slQ[1] - $slP[1]) / ($slQ[0] - $slP[0]); $intercept = $slP[1] - $slope * $slP[0]", `Write-Output ("slope: $slope  line: y = $slope * x + $intercept")`)],
+  heron: [L("$hS = ({a} + {b} + {c}) / 2; {out} = [math]::Sqrt($hS * ($hS - {a}) * ($hS - {b}) * ($hS - {c}))", W("area:"))],
+  hypot: [L("{out} = [math]::Sqrt({a} * {a} + {b} * {b})", W("hypotenuse:"))],
+  binom_pmf: [L("{out} = Get-BinomPmf2 {k} {n} {p}", W("P(X = k):")), ["pdist", "mstat"]],
+  binom_cdf: [L("{out} = 0; for ($bi = 0; $bi -le {k}; $bi++) { {out} += Get-BinomPmf2 $bi {n} {p} }", W("P(X <= k):")), ["pdist", "mstat"]],
+  binom_atleast: [L("{out} = 0; for ($bi = [int]({k}); $bi -le {n}; $bi++) { {out} += Get-BinomPmf2 $bi {n} {p} }", W("P(X >= k):")), ["pdist", "mstat"]],
+  poisson: [L("{out} = [math]::Exp({k} * [math]::Log({l}) - {l} - (Get-LnGamma ({k} + 1)))", W("P(X = k):")), ["pdist"]],
+  norm_below: [L("{out} = Get-NormCdf (({x} - {m}) / {s})", W("P(X < x):")), ["pdist"]],
+  norm_above: [L("{out} = 1 - (Get-NormCdf (({x} - {m}) / {s}))", W("P(X > x):")), ["pdist"]],
+  norm_between: [L("{out} = (Get-NormCdf (({b} - {m}) / {s})) - (Get-NormCdf (({a} - {m}) / {s}))", W("P(a < X < b):")), ["pdist"]],
+  norm_quantile: [L("{out} = {m} + {s} * (Get-NormInv ({p} / 100))", W("value:")), ["pdist", "mstat"]],
+  t_crit: [L("{out} = Get-TInv (1 - (1 - {c} / 100) / 2) {df}", W("t critical:")), ["pdist", "mstat"]],
+  p_t: [L("{out} = Get-TP {t} {df}", W("two-sided p:")), ["pdist"]],
+  p_z: [L("{out} = 2 * (1 - (Get-NormCdf ([math]::Abs({z}))))", W("two-sided p:")), ["pdist"]],
+  p_chi: [L("{out} = Get-ChiSqP {x} {df}", W("p:")), ["pdist"]],
+  chi_crit: [L("{out} = Get-ChiSqInv {a} {df}", W("critical value:")), ["pdist", "mstat"]],
+  expected: [L("$evX = @({xs}); $evP = @({ps}); {out} = 0; for ($i = 0; $i -lt $evX.Count; $i++) { {out} += $evX[$i] * $evP[$i] }", W("expected value:"))],
+  cmod: [L("{out} = [math]::Sqrt({a} * {a} + {b} * {b})", W("modulus:"))],
+  cpolar: [`Write-Output ("r = " + [math]::Sqrt({a} * {a} + {b} * {b}) + "  angle = " + [math]::Atan2({b}, {a}))`],
+  cmul: [L("$cmRe = {a} * {c} - {b} * {d}; $cmIm = {a} * {d} + {b} * {c}", `Write-Output ("$cmRe" + $(if ($cmIm -lt 0) { " - " } else { " + " }) + [math]::Abs($cmIm) + "i")`)],
+  n_props: [L("$npB = ({p1} + {p2}) / 2", "$npN = [math]::Pow((Get-NormInv (1 - {a} / 2)) * [math]::Sqrt(2 * $npB * (1 - $npB)) + (Get-NormInv {pw}) * [math]::Sqrt({p1} * (1 - {p1}) + {p2} * (1 - {p2})), 2) / [math]::Pow({p1} - {p2}, 2)", "{out} = [math]::Ceiling($npN)", `Write-Output ("people per group: " + {out} + " (two-sided, normal approximation)")`), ["pdist", "mstat"]],
+  n_corr: [L("{out} = [math]::Ceiling([math]::Pow(((Get-NormInv (1 - {a} / 2)) + (Get-NormInv {pw})) / (0.5 * [math]::Log((1 + {r}) / (1 - {r}))), 2) + 3)", `Write-Output ("people needed: " + {out} + " (two-sided, Fisher z)")`), ["pdist", "mstat"]],
+};
+for (const e of MATH) {
+  const m = PS_MORE[e.id]; if (!m || e.ps || e.fn?.ps) continue;
+  e.ps = m[0]; if (m[1]) e.psHelpers = [...new Set([...(e.psHelpers || []), ...m[1]])];
 }

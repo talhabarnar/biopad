@@ -104,7 +104,7 @@ print(data.frame(base = names(counts), count = as.vector(counts), percent = roun
       cpp: R`{ long long c[256] = {0}, total = 0; for (auto& r : {df}) for (char ch : r.seq) { c[(unsigned char)std::toupper((unsigned char)ch)]++; total++; }
   for (int b = 0; b < 256; ++b) if (c[b]) std::cout << (char)b << "\t" << c[b] << "\t" << std::fixed << std::setprecision(2) << 100.0 * c[b] / total << "%" << std::defaultfloat << "\n"; }`,
       ps: R`$all = (-join ({df} | ForEach-Object { $_.seq })).ToUpper().ToCharArray()
-$all | Group-Object | Sort-Object Count -Descending | ForEach-Object { Write-Output ("{0}$([char]9){1}$([char]9){2:N2}%" -f $_.Name, $_.Count, (100 * $_.Count / $all.Count)) }` },
+$all | Group-Object | Sort-Object Count -Descending | ForEach-Object { Write-Output ("{0}$([char]9){1}$([char]9){2:F2}%" -f $_.Name, $_.Count, (100 * $_.Count / $all.Count)) }` },
     { pyImports: ["import collections"] }),
   Q("kmers", ["count (the )?k-?mers of (length|size) {k}", "count {k}-?mers", "(most common|top) {k}-?mers"], "Count k-mers of length 4",
     { py: R`kmers = collections.Counter()
@@ -224,7 +224,8 @@ print("trimmed", len({df}), "sequences to at most {k} bases")`,
       r: R`{df}$seq <- substr({df}$seq, 1, {k}); if (!is.null({df}$qual)) {df}$qual <- substr({df}$qual, 1, {k})
 cat("trimmed", nrow({df}), "sequences to at most {k} bases\n")`,
       cpp: R`for (auto& r : {df}) { r.seq = r.seq.substr(0, {k}); if (!r.qual.empty()) r.qual = r.qual.substr(0, {k}); }`,
-      ps: R`foreach ($r in {df}) { $r.seq = $r.seq.Substring(0, [math]::Min({k}, $r.seq.Length)) }` },
+      ps: R`foreach ($r in {df}) { $r.seq = $r.seq.Substring(0, [math]::Min({k}, $r.seq.Length)) }
+Write-Output "trimmed $(@({df}).Count) sequences to at most {k} bases"` },
     { slots: { k: "int" } }),
   Q("mean_qual", ["(mean|average) quality (of|for) (each|every) read", "read qualities"], "Mean quality of each read",
     { py: R`quals = [mean_quality(r["qual"]) for r in {df}]
@@ -272,7 +273,7 @@ for codon, n in sorted(codons.items()):
 t <- table(cod); print(data.frame(codon = names(t), amino_acid = translate_dna(names(t)), count = as.vector(t), per_1000 = round(1000 * as.vector(t) / sum(t), 1)))`,
       ps: R`$counts = @{}; $total = 0
 foreach ($r in {df}) { $s = $r.seq.ToUpper(); for ($i = 0; $i + 2 -lt $s.Length; $i += 3) { $c = $s.Substring($i, 3); $counts[$c] = 1 + [int]$counts[$c]; $total++ } }
-foreach ($c in ($counts.Keys | Sort-Object)) { Write-Output ("{0} {1} {2} {3:N1} per 1000" -f $c, (Get-Protein $c), $counts[$c], (1000 * $counts[$c] / $total)) }` },
+foreach ($c in ($counts.Keys | Sort-Object)) { Write-Output ("{0} {1} {2} {3:F1} per 1000" -f $c, (Get-Protein $c), $counts[$c], (1000 * $counts[$c] / $total)) }` },
     { psHelpers: ["translate"], pyImports: ["import collections"], pyHelpers: ["translate"], rHelpers: ["translate"] }),
 
   Q("qual_per_pos", ["(mean )?quality (per|by|at each) (position|base|cycle)", "per(-| )base quality( plot)?"], "Quality per position",
@@ -505,7 +506,7 @@ invisible(dev.off()); cat("Saved plot to sequence_logo.png\n")`,
     { py: R`print(reverse_complement({s}))`, r: R`cat(reverse_complement({s}), "\n")`, cpp: R`std::cout << reverse_complement({s}) << "\n";`, ps: R`Write-Output (Get-ReverseComplement {s})` },
     { pyHelpers: ["revcomp"], rHelpers: ["revcomp"], cppNeeds: ["revcomp"], psHelpers: ["revcomp"] }),
   ONE("one_gc", ["gc content of {s}"], "GC content of ATGCGTTA",
-    { py: R`print(f"GC content: {100 * gc_content({s}):.2f}%")`, r: R`cat(sprintf("GC content: %.2f%%\n", 100 * gc_content({s})))`, cpp: R`std::cout << "GC content: " << 100 * gc_content({s}) << "%\n";`, ps: R`Write-Output ("GC content: {0:N2}%" -f (100 * (Get-GC {s})))` },
+    { py: R`print(f"GC content: {100 * gc_content({s}):.2f}%")`, r: R`cat(sprintf("GC content: %.2f%%\n", 100 * gc_content({s})))`, cpp: R`std::cout << "GC content: " << 100 * gc_content({s}) << "%\n";`, ps: R`Write-Output ("GC content: {0:F2}%" -f (100 * (Get-GC {s})))` },
     { pyHelpers: ["gc"], rHelpers: ["gc"], cppNeeds: ["gc"], psHelpers: ["gc"] }),
   ONE("one_translate", ["translate {s}", "protein (from|of|encoded by) {s}"], "Translate ATGGCCATTGTAATGGGCCGCTGA",
     { py: R`print(translate({s}))`, r: R`cat(translate_dna({s}), "\n")`, cpp: R`std::cout << translate_dna({s}) << "\n";`,
@@ -523,7 +524,7 @@ cat("Tm ≈", round(tm, 1), "°C (", if (n < 14) "Wallace rule" else "basic GC f
   double tm = n < 14 ? 2 * (n - gc) + 4 * gc : 64.9 + 41 * (gc - 16.4) / n; std::cout << "Tm = " << tm << " C\n"; }`,
       ps: R`$s = {s}; $gc = ($s.ToCharArray() | Where-Object { $_ -eq 'G' -or $_ -eq 'C' }).Count; $n = $s.Length
 $tm = if ($n -lt 14) { 2 * ($n - $gc) + 4 * $gc } else { 64.9 + 41 * ($gc - 16.4) / $n }
-Write-Output ("Tm = {0:N1} °C" -f $tm)` }),
+Write-Output ("Tm = {0:F1} °C" -f $tm)` }),
   ONE("one_mw", ["molecular weight of [the] [dna] [sequence] {s}"], "Molecular weight of ATGCGTTA",
     { py: R`w = {"A": 313.21, "C": 289.18, "G": 329.21, "T": 304.2}
 s = {s}
@@ -656,7 +657,7 @@ helper("ps", "align", R`function Show-Alignment([string]$a, [string]$b, [bool]$l
     $bars = -join (0..($x.Length - 1) | ForEach-Object { if ($x[$_] -ceq $y[$_]) { '|' } elseif ($x[$_] -eq '-' -or $y[$_] -eq '-') { ' ' } else { '.' } })
     for ($k = 0; $k -lt $x.Length; $k += 60) { $l = [math]::Min(60, $x.Length - $k); Write-Output $x.Substring($k, $l); Write-Output $bars.Substring($k, $l); Write-Output $y.Substring($k, $l); Write-Output '' }
     $same = ($bars.ToCharArray() | Where-Object { $_ -eq '|' }).Count
-    Write-Output ("score {0}, identity {1}/{2} ({3:N1}%), gaps {4}" -f $score, $same, $x.Length, (100 * $same / [math]::Max($x.Length, 1)), (($x + $y).ToCharArray() | Where-Object { $_ -eq '-' }).Count)
+    Write-Output ("score {0}, identity {1}/{2} ({3:F1}%), gaps {4}" -f $score, $same, $x.Length, (100 * $same / [math]::Max($x.Length, 1)), (($x + $y).ToCharArray() | Where-Object { $_ -eq '-' }).Count)
 }`);
 helper("python", "lev", R`def edit_distance(a, b):
     prev = list(range(len(b) + 1))

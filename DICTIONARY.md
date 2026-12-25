@@ -508,8 +508,8 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 |---|---|---|
 | Sample size for a t-test with effect size 0.5 and power 0.8 | `sample size for a t(-\| )?test with effect size … and power …( at alpha …)?`<br>`how many (subjects\|samples\|people) (per group )?for (an )?effect size … (and\|with) power …` | Py · R |
 | Power of a t-test with effect size 0.5 and 30 per group | `power of a t(-\| )?test with effect size … and … (per group\|in each group)( at alpha …)?` | Py · R |
-| sample size to compare proportions 0.3 and 0.5 with power 0.8 | `sample size (for\|to) compar(e\|ing) (two )?proportions … and …( with\| and)? power …( at alpha …)?`<br>`how many (subjects \|people \|patients )?per group (for\|to detect) proportions … (vs.?\|and\|versus) …( with\| and)? power …( at alpha …)?` | Py · R · C++ |
-| sample size to detect a correlation of 0.3 with power 0.8 | `sample size (for\|to detect) a correlation of …( with\| and)? power …( at alpha …)?`<br>`how many (subjects \|people \|samples )?(for\|to detect) a correlation of …( with\| and)? power …( at alpha …)?` | Py · R · C++ |
+| sample size to compare proportions 0.3 and 0.5 with power 0.8 | `sample size (for\|to) compar(e\|ing) (two )?proportions … and …( with\| and)? power …( at alpha …)?`<br>`how many (subjects \|people \|patients )?per group (for\|to detect) proportions … (vs.?\|and\|versus) …( with\| and)? power …( at alpha …)?` | Py · R · C++ · PS |
+| sample size to detect a correlation of 0.3 with power 0.8 | `sample size (for\|to detect) a correlation of …( with\| and)? power …( at alpha …)?`<br>`how many (subjects \|people \|samples )?(for\|to detect) a correlation of …( with\| and)? power …( at alpha …)?` | Py · R · C++ · PS |
 
 ## Plots
 
@@ -562,7 +562,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | reciprocal of 8 | `reciprocal of …`<br>`inverse of the number …` | Py · R · C++ · PS |
 | absolute value of -7.5 | `absolute value of …` | Py · R · C++ · PS |
 | integer division of 17 by 5 | `integer division of … by …`<br>`… divided by … rounded down`<br>`whole number part of … divided by …` | Py · R · C++ · PS |
-| remainder of 17 divided by 5 | `remainder (of\|when) … (is )?(divided by\|by) …`<br>`… mod …` | Py · R · C++ |
+| remainder of 17 divided by 5 | `remainder (of\|when) … (is )?(divided by\|by) …`<br>`… mod …` | Py · R · C++ · PS |
 | 4th root of 81 | `…(th\|st\|nd\|rd) root of …` | Py · R · C++ · PS |
 | log base 2 of 1024 | `log(arithm)? base … of …`<br>`log(arithm)? of … (in\|with\|to) base …` | Py · R · C++ · PS |
 | round 3.14159 to 2 decimal places | `round … to … (decimal places\|decimals\|digits\|places)`<br>`… rounded to … (decimal places\|decimals\|digits\|places)` | Py · R · C++ · PS |
@@ -575,70 +575,70 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| prime factors of 360 | `prime factori(s\|z)ation of …`<br>`prime factors of …`<br>`factori(s\|z)e … into primes` | Py · R · C++ |
-| divisors of 36 | `(divisors\|factors) of …`<br>`what divides …` | Py · R · C++ |
-| sum of the digits of 98765 | `sum of (the )?digits (of\|in) …`<br>`digit sum of …` | Py · R · C++ |
-| number of digits in 2 to the power of 100 | `number of digits (of\|in) …`<br>`how many digits (does )?… (has\|have)` | Py · R · C++ |
-| convert 42 to binary | `(convert )?… (to\|in) binary`<br>`binary (of\|for) …` | Py · R · C++ |
-| convert 255 to hex | `(convert )?… (to\|in) hex(adecimal)?`<br>`hex(adecimal)? (of\|for) …` | Py · R · C++ |
-| convert binary 101101 to decimal | `(convert )?binary … to decimal`<br>`decimal value of binary …` | Py · R · C++ |
-| 10 choose 3 | `… choose …`<br>`combinations of … (from\|out of) …`<br>`number of ways to choose … (from\|out of) …`<br>`how many ways (are there )?to (choose\|pick) … (from\|out of) …`<br>`binomial coefficient of … and …` | Py · R · C++ |
-| permutations of 3 from 10 | `permutations of … (from\|out of) …`<br>`… permute …`<br>`number of ways to arrange … (from\|out of) …` | Py · R · C++ |
-| is 144 a perfect square | `is … a perfect square` | Py · R · C++ |
-| is 91 divisible by 7 | `is … divisible by …`<br>`does … divide …` | Py · R · C++ |
-| greatest common divisor of 84 and 36 | `(gcd\|greatest common divisor\|highest common factor\|hcf) of … and …` | Py · R · C++ |
-| least common multiple of 4 and 6 | `(lcm\|least common multiple\|lowest common multiple) of … and …` | Py · R · C++ |
-| 10th prime | `…(th\|st\|nd\|rd) prime [number]` | Py · R · C++ |
-| first 12 primes | `first … primes`<br>`first … prime numbers` | Py · R · C++ |
-| first 10 square numbers | `first … (square\|squared) numbers`<br>`first … squares` | Py · R · C++ |
-| first 10 triangular numbers | `first … triangular numbers` | Py · R · C++ |
-| collatz sequence of 27 | `collatz sequence (of\|for\|from\|starting at) …` | Py · R · C++ |
+| prime factors of 360 | `prime factori(s\|z)ation of …`<br>`prime factors of …`<br>`factori(s\|z)e … into primes` | Py · R · C++ · PS |
+| divisors of 36 | `(divisors\|factors) of …`<br>`what divides …` | Py · R · C++ · PS |
+| sum of the digits of 98765 | `sum of (the )?digits (of\|in) …`<br>`digit sum of …` | Py · R · C++ · PS |
+| number of digits in 2 to the power of 100 | `number of digits (of\|in) …`<br>`how many digits (does )?… (has\|have)` | Py · R · C++ · PS |
+| convert 42 to binary | `(convert )?… (to\|in) binary`<br>`binary (of\|for) …` | Py · R · C++ · PS |
+| convert 255 to hex | `(convert )?… (to\|in) hex(adecimal)?`<br>`hex(adecimal)? (of\|for) …` | Py · R · C++ · PS |
+| convert binary 101101 to decimal | `(convert )?binary … to decimal`<br>`decimal value of binary …` | Py · R · C++ · PS |
+| 10 choose 3 | `… choose …`<br>`combinations of … (from\|out of) …`<br>`number of ways to choose … (from\|out of) …`<br>`how many ways (are there )?to (choose\|pick) … (from\|out of) …`<br>`binomial coefficient of … and …` | Py · R · C++ · PS |
+| permutations of 3 from 10 | `permutations of … (from\|out of) …`<br>`… permute …`<br>`number of ways to arrange … (from\|out of) …` | Py · R · C++ · PS |
+| is 144 a perfect square | `is … a perfect square` | Py · R · C++ · PS |
+| is 91 divisible by 7 | `is … divisible by …`<br>`does … divide …` | Py · R · C++ · PS |
+| greatest common divisor of 84 and 36 | `(gcd\|greatest common divisor\|highest common factor\|hcf) of … and …` | Py · R · C++ · PS |
+| least common multiple of 4 and 6 | `(lcm\|least common multiple\|lowest common multiple) of … and …` | Py · R · C++ · PS |
+| 10th prime | `…(th\|st\|nd\|rd) prime [number]` | Py · R · C++ · PS |
+| first 12 primes | `first … primes`<br>`first … prime numbers` | Py · R · C++ · PS |
+| first 10 square numbers | `first … (square\|squared) numbers`<br>`first … squares` | Py · R · C++ · PS |
+| first 10 triangular numbers | `first … triangular numbers` | Py · R · C++ · PS |
+| collatz sequence of 27 | `collatz sequence (of\|for\|from\|starting at) …` | Py · R · C++ · PS |
 
 ## Lists & summaries
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
 | sum of 4, 8, 15, 16, 23, 42 | `(sum\|total) of …` | Py · R · C++ · PS |
-| product of 2, 3, 4 | `product of …` | Py · R · C++ |
+| product of 2, 3, 4 | `product of …` | Py · R · C++ · PS |
 | mean of 4, 8, 15, 16, 23, 42 | `(mean\|average) of …` | Py · R · C++ · PS |
 | median of 3, 1, 4, 1, 5, 9 | `median of …` | Py · R · C++ · PS |
-| mode of 1, 2, 2, 3, 3, 3 | `mode of …` | Py · R · C++ |
+| mode of 1, 2, 2, 3, 3, 3 | `mode of …` | Py · R · C++ · PS |
 | standard deviation of 2, 4, 4, 4, 5, 5, 7, 9 | `(standard deviation\|sd) of …` | Py · R · C++ · PS |
 | variance of 2, 4, 4, 4, 5, 5, 7, 9 | `variance of …` | Py · R · C++ · PS |
 | largest of 3, 17, 8 | `(maximum\|max\|largest\|biggest) (value )?(of\|in) …` | Py · R · C++ · PS |
 | smallest of 3, 17, 8 | `(minimum\|min\|smallest) (value )?(of\|in) …` | Py · R · C++ · PS |
 | range of 3, 17, 8 | `range of …` | Py · R · C++ · PS |
-| geometric mean of 2, 8, 4 | `geometric mean of …` | Py · R · C++ |
-| harmonic mean of 40, 60 | `harmonic mean of …` | Py · R · C++ |
+| geometric mean of 2, 8, 4 | `geometric mean of …` | Py · R · C++ · PS |
+| harmonic mean of 40, 60 | `harmonic mean of …` | Py · R · C++ · PS |
 | how many numbers in 3, 5, 7, 9 | `(how many numbers (are )?in\|count of\|length of\|number of values in) …` | Py · R · C++ · PS |
-| standard error of 5, 7, 8, 9, 10 | `standard error (of the mean )?of …` | Py · R · C++ |
-| coefficient of variation of 5, 7, 8, 9, 10 | `coefficient of variation of …` | Py · R · C++ |
-| interquartile range of 1, 3, 5, 7, 9, 11 | `(iqr\|interquartile range) of …` | Py · R · C++ |
-| 90th percentile of 2, 4, 6, 8, 10, 12 | `…(th\|st\|nd\|rd) percentile of …` | Py · R · C++ |
-| quartiles of 1, 3, 5, 7, 9, 11, 13 | `quartiles of …`<br>`five number summary of …` | Py · R · C++ |
-| cumulative sum of 1, 2, 3, 4, 5 | `(cumulative sum\|running total) of …` | Py · R · C++ |
-| sort 5, 3, 9, 1 | `sort … [in ascending order\|ascending]`<br>`put … in order` | Py · R · C++ |
-| sort 5, 3, 9, 1 descending | `sort … (descending\|in descending order\|from largest to smallest\|largest first)` | Py · R · C++ |
-| reverse 1, 2, 3, 4 | `reverse (the order of )?…` | Py · R · C++ |
-| z-scores of 2, 4, 4, 4, 5, 5, 7, 9 | `z(-\| )?scores (of\|for) …`<br>`standardi(s\|z)e …` | Py · R · C++ |
-| normalize 10, 20, 15, 30 | `normali(s\|z)e …`<br>`rescale … to (0 to 1\|0-1\|between 0 and 1)`<br>`min(-\| )max scale …` | Py · R · C++ |
-| weighted average of 80, 90, 70 with weights 0.5, 0.3, 0.2 | `weighted (average\|mean) of … with weights …` | Py · R · C++ |
-| covariance of 1, 2, 3, 4 and 2, 4, 5, 9 | `covariance (of\|between) … and …` | Py · R · C++ |
-| 95% confidence interval for the mean of 5.1, 4.9, 5.6, 5.8, 6.0, 5.4 | `…% confidence interval (for\|of) (the mean of )?…`<br>`confidence interval (for\|of) (the mean of )?…` | Py · R |
+| standard error of 5, 7, 8, 9, 10 | `standard error (of the mean )?of …` | Py · R · C++ · PS |
+| coefficient of variation of 5, 7, 8, 9, 10 | `coefficient of variation of …` | Py · R · C++ · PS |
+| interquartile range of 1, 3, 5, 7, 9, 11 | `(iqr\|interquartile range) of …` | Py · R · C++ · PS |
+| 90th percentile of 2, 4, 6, 8, 10, 12 | `…(th\|st\|nd\|rd) percentile of …` | Py · R · C++ · PS |
+| quartiles of 1, 3, 5, 7, 9, 11, 13 | `quartiles of …`<br>`five number summary of …` | Py · R · C++ · PS |
+| cumulative sum of 1, 2, 3, 4, 5 | `(cumulative sum\|running total) of …` | Py · R · C++ · PS |
+| sort 5, 3, 9, 1 | `sort … [in ascending order\|ascending]`<br>`put … in order` | Py · R · C++ · PS |
+| sort 5, 3, 9, 1 descending | `sort … (descending\|in descending order\|from largest to smallest\|largest first)` | Py · R · C++ · PS |
+| reverse 1, 2, 3, 4 | `reverse (the order of )?…` | Py · R · C++ · PS |
+| z-scores of 2, 4, 4, 4, 5, 5, 7, 9 | `z(-\| )?scores (of\|for) …`<br>`standardi(s\|z)e …` | Py · R · C++ · PS |
+| normalize 10, 20, 15, 30 | `normali(s\|z)e …`<br>`rescale … to (0 to 1\|0-1\|between 0 and 1)`<br>`min(-\| )max scale …` | Py · R · C++ · PS |
+| weighted average of 80, 90, 70 with weights 0.5, 0.3, 0.2 | `weighted (average\|mean) of … with weights …` | Py · R · C++ · PS |
+| covariance of 1, 2, 3, 4 and 2, 4, 5, 9 | `covariance (of\|between) … and …` | Py · R · C++ · PS |
+| 95% confidence interval for the mean of 5.1, 4.9, 5.6, 5.8, 6.0, 5.4 | `…% confidence interval (for\|of) (the mean of )?…`<br>`confidence interval (for\|of) (the mean of )?…` | Py · R · PS |
 
 ## Sequences & vectors
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| arithmetic sequence starting at 3 with difference 4 for 10 terms | `arithmetic sequence (starting at\|from\|with first term) … (with\|and) (common )?difference … (for\|with) … terms` | Py · R · C++ |
-| geometric sequence starting at 2 with ratio 3 for 8 terms | `geometric sequence (starting at\|from\|with first term) … (with\|and) (common )?ratio … (for\|with) … terms` | Py · R · C++ |
-| dot product of [1, 2, 3] and [4, 5, 6] | `dot product of … and …`<br>`scalar product of … and …` | Py · R · C++ |
-| cross product of [1, 0, 0] and [0, 1, 0] | `cross product of … and …`<br>`vector product of … and …` | Py · R · C++ |
-| magnitude of the vector [3, 4, 12] | `(norm\|length\|magnitude) of (the )?vector …`<br>`(norm\|magnitude) of …` | Py · R · C++ |
-| angle between [1, 0] and [1, 1] | `angle between (the vectors )?… and …` | Py · R · C++ |
-| distance between (1, 2) and (4, 6) | `distance (between\|from) … (and\|to) …` | Py · R · C++ |
-| midpoint of (1, 2) and (4, 6) | `midpoint (of\|between) … and …` | Py · R · C++ |
-| line through (1, 2) and (3, 8) | `slope (of the line )?(between\|through) … and …`<br>`(equation of the )?line through … and …` | Py · R · C++ |
+| arithmetic sequence starting at 3 with difference 4 for 10 terms | `arithmetic sequence (starting at\|from\|with first term) … (with\|and) (common )?difference … (for\|with) … terms` | Py · R · C++ · PS |
+| geometric sequence starting at 2 with ratio 3 for 8 terms | `geometric sequence (starting at\|from\|with first term) … (with\|and) (common )?ratio … (for\|with) … terms` | Py · R · C++ · PS |
+| dot product of [1, 2, 3] and [4, 5, 6] | `dot product of … and …`<br>`scalar product of … and …` | Py · R · C++ · PS |
+| cross product of [1, 0, 0] and [0, 1, 0] | `cross product of … and …`<br>`vector product of … and …` | Py · R · C++ · PS |
+| magnitude of the vector [3, 4, 12] | `(norm\|length\|magnitude) of (the )?vector …`<br>`(norm\|magnitude) of …` | Py · R · C++ · PS |
+| angle between [1, 0] and [1, 1] | `angle between (the vectors )?… and …` | Py · R · C++ · PS |
+| distance between (1, 2) and (4, 6) | `distance (between\|from) … (and\|to) …` | Py · R · C++ · PS |
+| midpoint of (1, 2) and (4, 6) | `midpoint (of\|between) … and …` | Py · R · C++ · PS |
+| line through (1, 2) and (3, 8) | `slope (of the line )?(between\|through) … and …`<br>`(equation of the )?line through … and …` | Py · R · C++ · PS |
 
 ## Geometry & trigonometry
 
@@ -651,7 +651,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | perimeter of a rectangle 4 by 7 | `perimeter of [a] rectangle (with width … and height …\|… by …)` | Py · R · C++ · PS |
 | area of a square with side 5 | `area of [a] square (with\|of) side …` | Py · R · C++ · PS |
 | area of a triangle with base 6 and height 4 | `area of [a] triangle (with\|of) base … and height …` | Py · R · C++ · PS |
-| area of a triangle with sides 3, 4 and 5 | `area of [a] triangle (with\|of) sides …, …(,\| and) …` | Py · R · C++ |
+| area of a triangle with sides 3, 4 and 5 | `area of [a] triangle (with\|of) sides …, …(,\| and) …` | Py · R · C++ · PS |
 | area of a trapezoid with bases 3 and 5 and height 4 | `area of [a] trapezoid with (sides\|bases) … and … and height …` | Py · R · C++ · PS |
 | volume of a sphere with radius 2 | `volume of [a] sphere (with\|of) radius …` | Py · R · C++ · PS |
 | surface area of a sphere with radius 2 | `surface area of [a] sphere (with\|of) radius …` | Py · R · C++ · PS |
@@ -660,7 +660,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | volume of a cylinder with radius 2 and height 5 | `volume of [a] cylinder (with\|of) radius … and height …` | Py · R · C++ · PS |
 | surface area of a cylinder with radius 2 and height 5 | `surface area of [a] cylinder (with\|of) radius … and height …` | Py · R · C++ · PS |
 | volume of a cone with radius 2 and height 6 | `volume of [a] cone (with\|of) radius … and height …` | Py · R · C++ · PS |
-| hypotenuse of 3 and 4 | `hypotenuse (of\|with legs\|for sides) … and …` | Py · R · C++ |
+| hypotenuse of 3 and 4 | `hypotenuse (of\|with legs\|for sides) … and …` | Py · R · C++ · PS |
 | other side of a right triangle with hypotenuse 13 and side 5 | `(other side\|missing side\|leg) of [a] right triangle with hypotenuse … and (side\|leg) …` | Py · R · C++ · PS |
 | convert 180 degrees to radians | `(convert )?… degrees (to\|in) radians` | Py · R · C++ · PS |
 | convert pi/2 radians to degrees | `(convert )?… radians (to\|in) degrees` | Py · R · C++ · PS |
@@ -721,21 +721,21 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| probability of exactly 3 successes in 10 trials with p = 0.5 | `probability of (exactly )?… successes in … trials with (p\|probability) = …`<br>`binomial probability of … (in\|out of) … (with\|at) (p\|probability) = …` | Py · R · C++ |
-| probability of at most 3 successes in 10 trials with p = 0.5 | `probability of at most … successes in … trials with (p\|probability) = …` | Py · R · C++ |
-| probability of at least 8 successes in 10 trials with p = 0.5 | `probability of at least … successes in … trials with (p\|probability) = …` | Py · R · C++ |
-| poisson probability of 2 with mean 3 | `poisson probability of … (with\|for) (mean\|rate\|lambda) …`<br>`probability of … events (with\|when the) (mean\|rate\|average) (is )?…` | Py · R · C++ |
-| probability below 130 with mean 100 and sd 15 | `(normal )?probability (of a value )?(below\|less than\|under) … (with\|for a normal (distribution )?with) mean … and (sd\|standard deviation) …` | Py · R · C++ |
-| probability above 130 with mean 100 and sd 15 | `(normal )?probability (of a value )?(above\|more than\|greater than\|over) … (with\|for a normal (distribution )?with) mean … and (sd\|standard deviation) …` | Py · R · C++ |
-| probability between 85 and 115 with mean 100 and sd 15 | `(normal )?probability (of a value )?between … and … (with\|for a normal (distribution )?with) mean … and (sd\|standard deviation) …` | Py · R · C++ |
+| probability of exactly 3 successes in 10 trials with p = 0.5 | `probability of (exactly )?… successes in … trials with (p\|probability) = …`<br>`binomial probability of … (in\|out of) … (with\|at) (p\|probability) = …` | Py · R · C++ · PS |
+| probability of at most 3 successes in 10 trials with p = 0.5 | `probability of at most … successes in … trials with (p\|probability) = …` | Py · R · C++ · PS |
+| probability of at least 8 successes in 10 trials with p = 0.5 | `probability of at least … successes in … trials with (p\|probability) = …` | Py · R · C++ · PS |
+| poisson probability of 2 with mean 3 | `poisson probability of … (with\|for) (mean\|rate\|lambda) …`<br>`probability of … events (with\|when the) (mean\|rate\|average) (is )?…` | Py · R · C++ · PS |
+| probability below 130 with mean 100 and sd 15 | `(normal )?probability (of a value )?(below\|less than\|under) … (with\|for a normal (distribution )?with) mean … and (sd\|standard deviation) …` | Py · R · C++ · PS |
+| probability above 130 with mean 100 and sd 15 | `(normal )?probability (of a value )?(above\|more than\|greater than\|over) … (with\|for a normal (distribution )?with) mean … and (sd\|standard deviation) …` | Py · R · C++ · PS |
+| probability between 85 and 115 with mean 100 and sd 15 | `(normal )?probability (of a value )?between … and … (with\|for a normal (distribution )?with) mean … and (sd\|standard deviation) …` | Py · R · C++ · PS |
 | z-score of 130 with mean 100 and sd 15 | `z(-\| )?score (of\|for) … (with\|when the) mean (is )?… and (sd\|standard deviation) (is )?…` | Py · R · C++ · PS |
-| 95th percentile of a normal distribution with mean 100 and sd 15 | `…(th\|st\|nd\|rd) percentile of a normal (distribution )?with mean … and (sd\|standard deviation) …` | Py · R · C++ |
-| t critical value for 95% confidence with 10 degrees of freedom | `t critical value (for\|at) …% (confidence )?(with\|and) … degrees of freedom` | Py · R |
-| p-value for t = 2.3 with 15 degrees of freedom | `p(-\| )?value (of\|for) t = … with … degrees of freedom` | Py · R · C++ |
-| p-value for z = 1.96 | `p(-\| )?value (of\|for) z = …` | Py · R · C++ |
-| p-value for chi-square = 7.8 with 3 degrees of freedom | `p(-\| )?value (of\|for) (chi(-\| )?square\|chi2) = … with … degrees of freedom` | Py · R · C++ |
-| chi-square critical value at alpha 0.05 with 3 degrees of freedom | `chi(-\| )?square critical value (at\|for) (alpha\|significance) … with … degrees of freedom` | Py · R |
-| expected value of 1, 2, 3, 4, 5, 6 with probabilities 0.1, 0.1, 0.1, 0.1, 0.1, 0.5 | `expected value of … with probabilities …` | Py · R · C++ |
+| 95th percentile of a normal distribution with mean 100 and sd 15 | `…(th\|st\|nd\|rd) percentile of a normal (distribution )?with mean … and (sd\|standard deviation) …` | Py · R · C++ · PS |
+| t critical value for 95% confidence with 10 degrees of freedom | `t critical value (for\|at) …% (confidence )?(with\|and) … degrees of freedom` | Py · R · PS |
+| p-value for t = 2.3 with 15 degrees of freedom | `p(-\| )?value (of\|for) t = … with … degrees of freedom` | Py · R · C++ · PS |
+| p-value for z = 1.96 | `p(-\| )?value (of\|for) z = …` | Py · R · C++ · PS |
+| p-value for chi-square = 7.8 with 3 degrees of freedom | `p(-\| )?value (of\|for) (chi(-\| )?square\|chi2) = … with … degrees of freedom` | Py · R · C++ · PS |
+| chi-square critical value at alpha 0.05 with 3 degrees of freedom | `chi(-\| )?square critical value (at\|for) (alpha\|significance) … with … degrees of freedom` | Py · R · PS |
+| expected value of 1, 2, 3, 4, 5, 6 with probabilities 0.1, 0.1, 0.1, 0.1, 0.1, 0.5 | `expected value of … with probabilities …` | Py · R · C++ · PS |
 | posterior probability with prior 0.01, true positive rate 0.9 and false positive rate 0.05 | `posterior probability with prior …,? (hit rate\|true positive rate\|likelihood) …,? and false positive rate …` | Py · R · C++ · PS |
 
 ## Units & money
@@ -764,10 +764,10 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| modulus of 3 + 4i | `(modulus\|absolute value\|magnitude) of … + …i` | Py · R · C++ |
+| modulus of 3 + 4i | `(modulus\|absolute value\|magnitude) of … + …i` | Py · R · C++ · PS |
 | argument of 1 + 1i | `(argument\|angle\|phase) of … + …i` | Py · R · C++ · PS |
-| polar form of 1 + 1i | `polar form of … + …i` | Py · R · C++ |
-| multiply (2 + 3i) by (4 + 5i) | `(multiply\|product of) (… + …i) (and\|by\|times) (… + …i)` | Py · R · C++ |
+| polar form of 1 + 1i | `polar form of … + …i` | Py · R · C++ · PS |
+| multiply (2 + 3i) by (4 + 5i) | `(multiply\|product of) (… + …i) (and\|by\|times) (… + …i)` | Py · R · C++ · PS |
 
 ## Lab calculations
 

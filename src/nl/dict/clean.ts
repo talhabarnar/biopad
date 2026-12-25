@@ -17,7 +17,7 @@ export const CLEAN: Entry[] = [
     { py: R`missing = {df}.isna().sum()
 print(pd.DataFrame({"missing": missing, "percent": (100 * missing / len({df})).round(1)}).to_string())`,
       r: R`m <- colSums(is.na({df}) | (sapply({df}, is.character) & {df} == "")); print(data.frame(missing = m, percent = round(100 * m / nrow({df}), 1)))`,
-      ps: R`foreach ($c in {df}[0].PSObject.Properties.Name) { $n = @({df} | Where-Object { [string]::IsNullOrWhiteSpace([string]$_.$c) -or $_.$c -eq 'NA' }).Count; Write-Output ("{0,-20}{1,8}{2,8:N1}%" -f $c, $n, (100 * $n / {df}.Count)) }`,
+      ps: R`foreach ($c in {df}[0].PSObject.Properties.Name) { $n = @({df} | Where-Object { [string]::IsNullOrWhiteSpace([string]$_.$c) -or $_.$c -eq 'NA' }).Count; Write-Output ("{0,-20}{1,8}{2,8:F1}%" -f $c, $n, (100 * $n / {df}.Count)) }`,
       cpp: R`for (size_t c = 0; c < {df}.cols.size(); ++c) { size_t n = 0; for (auto& r : {df}.rows) n += is_missing(r[c]); std::cout << std::left << std::setw(20) << {df}.cols[c] << std::right << std::setw(8) << n << std::setw(8) << std::fixed << std::setprecision(1) << 100.0 * n / {df}.rows.size() << "%" << std::defaultfloat << "\n"; }` }, { cppHelpers: ["cleanutil"], cppNeeds: ["table"] }),
   C("fill_stat", ["fill (the )?missing values (in|of) {y} with (the |its )?(mean|average)", "replace (the )?missing values (in|of) {y} with (the |its )?(mean|average)", "impute {y} with (the )?(mean|average)"], "Fill the missing values in a with the mean",
     { py: R`n = {df}[{y}].isna().sum()

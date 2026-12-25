@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0
+
+- **PowerShell for 66 more math sentences**: number theory, list summaries, percentiles and quartiles, sequences and vectors, binomial/Poisson/normal probabilities, t and chi-square critical values, confidence intervals, complex numbers and sample-size planning. Each was checked against the Python output.
+- **Crosstabs in PowerShell** now report the chi-square test and Cramer's V; interval and insert-size summaries add the median and SD.
+- Fixed: the PowerShell binomial test printed p = 0 (integer `Min` overload); PowerShell tables no longer use thousands separators that ran columns together.
+
 ## 0.16.0
 - **C++ reshaping**: long and wide format, sums by group, top/bottom rows, duplicate removal, merging with another CSV/TSV file, recoding values, k-means clustering (k-means++ with 25 starts), linear discriminant analysis.
 - **PowerShell statistics** with its own t, F and chi-square distributions: t-test report, one-way ANOVA, Welch ANOVA, eta squared, Kruskal-Wallis, goodness of fit, Levene, binomial test, McNemar, Cronbach's alpha, correlation matrix with p-values, quantile groups.
