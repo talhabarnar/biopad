@@ -49,8 +49,13 @@ d = {df}[[{y}, {g}]].dropna()
 res = anova_oneway(d[{y}], d[{g}], use_var="unequal", welch_correction=True)
 print(f"Welch's ANOVA: F = {res.statistic:.4f}, df = {res.df_num:.0f}, {res.df_denom:.2f}, p = {res.pvalue:.4g}")`,
       r: R`res <- oneway.test({df}[[{y}]] ~ factor({df}[[{g}]]), var.equal = FALSE)
-cat(sprintf("Welch's ANOVA: F = %.4f, df = %.0f, %.2f, p = %.4g\n", res$statistic, res$parameter[1], res$parameter[2], res$p.value))` },
-    { slots: { y: "col", g: "col" }, pyPkgs: ["statsmodels"] }),
+cat(sprintf("Welch's ANOVA: F = %.4f, df = %.0f, %.2f, p = %.4g\n", res$statistic, res$parameter[1], res$parameter[2], res$p.value))`,
+      cpp: R`{ auto g = groups_of({df}, {y}, {g}); double k = g.size(), sw = 0, swm = 0;
+  std::vector<double> w, m; for (auto& [name, v] : g) { double mu = v_mean(v), var = v_var(v); w.push_back(v.size() / var); m.push_back(mu); sw += w.back(); swm += w.back() * mu; }
+  double mw = swm / sw, a = 0, b = 0; for (size_t i = 0; i < g.size(); ++i) { a += w[i] * (m[i] - mw) * (m[i] - mw); double t = 1 - w[i] / sw; b += t * t / (g[i].second.size() - 1); }
+  double F = (a / (k - 1)) / (1 + 2 * (k - 2) / (k * k - 1) * b), df2 = (k * k - 1) / (3 * b);
+  std::cout << "Welch's ANOVA: F = " << std::fixed << std::setprecision(4) << F << ", df = " << std::setprecision(0) << k - 1 << ", " << std::setprecision(2) << df2 << std::defaultfloat << std::setprecision(4) << ", p = " << f_p_upper(F, k - 1, df2) << "\n"; }` },
+    { cppNeeds: ["tests"], slots: { y: "col", g: "col" }, pyPkgs: ["statsmodels"] }),
   P("rm_anova", "Comparing groups", ["repeated(-| )measures anova (of|for|across) {cols}", "within(-| )subjects? anova (of|for) {cols}"], "Repeated measures ANOVA of q1, q2 and q3",
     { py: R`from statsmodels.stats.anova import AnovaRM
 d = {df}[{cols}].dropna().reset_index(drop=True)
@@ -84,8 +89,23 @@ t <- table(d[[{y}]]); C <- sum(t^3 - t) / (12 * (N - 1))
 g <- factor(d[[{g}]]); m <- tapply(r, g, mean); n <- tapply(r, g, length); lv <- sort(levels(g))
 out <- do.call(rbind, combn(lv, 2, function(p) { z <- (m[p[1]] - m[p[2]]) / sqrt((N * (N + 1) / 12 - C) * (1 / n[p[1]] + 1 / n[p[2]]))
   data.frame(comparison = paste(p[1], "-", p[2]), z = unname(z), p = 2 * pnorm(-abs(unname(z)))) }, simplify = FALSE))
-out$"p (Holm)" <- p.adjust(out$p, "holm"); print(out, digits = 4, row.names = FALSE)` },
-    { slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP, pyHelpers: ["holm"] }),
+out$"p (Holm)" <- p.adjust(out$p, "holm"); print(out, digits = 4, row.names = FALSE)`,
+      cpp: R`{ auto x = {df}.num({y}); auto gs = {df}.str({g}); std::vector<std::pair<double, std::string>> d;
+  for (size_t i = 0; i < x.size(); ++i) if (!std::isnan(x[i]) && !gs[i].empty()) d.push_back({x[i], gs[i]});
+  std::sort(d.begin(), d.end(), [](auto& p, auto& q) { return p.first < q.first; }); double N = d.size(), C = 0;
+  std::map<std::string, std::pair<double, double>> rank;   // group -> (rank sum, n)
+  for (size_t i = 0; i < d.size();) { size_t j = i; while (j < d.size() && d[j].first == d[i].first) ++j; double t = j - i, r = (i + 1 + j) / 2.0; C += t * t * t - t; for (size_t k = i; k < j; ++k) { rank[d[k].second].first += r; rank[d[k].second].second += 1; } i = j; }
+  C /= 12 * (N - 1); std::vector<std::string> names; for (auto& kv : rank) names.push_back(kv.first);
+  std::vector<std::tuple<std::string, double, double>> rows;
+  for (size_t a = 0; a < names.size(); ++a) for (size_t b = a + 1; b < names.size(); ++b) { auto& A = rank[names[a]]; auto& B = rank[names[b]];
+    double z = (A.first / A.second - B.first / B.second) / std::sqrt((N * (N + 1) / 12 - C) * (1 / A.second + 1 / B.second)); rows.push_back({names[a] + " - " + names[b], z, 2 * (1 - norm_cdf(std::fabs(z)))}); }
+  std::vector<size_t> order(rows.size()); for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+  std::sort(order.begin(), order.end(), [&](size_t p, size_t q) { return std::get<2>(rows[p]) < std::get<2>(rows[q]); });
+  std::vector<double> adj(rows.size()); double run = 0; for (size_t r = 0; r < order.size(); ++r) { run = std::max(run, std::min(1.0, (order.size() - r) * std::get<2>(rows[order[r]]))); adj[order[r]] = run; }
+  std::cout << std::left << std::setw(22) << "comparison" << std::right << std::setw(10) << "z" << std::setw(10) << "p" << std::setw(12) << "p (Holm)" << "\n" << std::fixed << std::setprecision(4);
+  for (size_t i = 0; i < rows.size(); ++i) std::cout << std::left << std::setw(22) << std::get<0>(rows[i]) << std::right << std::setw(10) << std::get<1>(rows[i]) << std::setw(10) << std::get<2>(rows[i]) << std::setw(12) << adj[i] << "\n";
+  std::cout << std::defaultfloat; }` },
+    { cppNeeds: ["tests"], cppHelpers: ["mapinc"], slots: { y: "col", g: "col" }, pyImports: SC, pyPkgs: SCP, pyHelpers: ["holm"] }),
   P("wilcoxon_paired", "Comparing groups", ["wilcoxon signed(-| )rank(s)? test (of|between|for) {a} and {b}", "wilcoxon test (of|between) {a} and {b} paired", "paired wilcoxon test (of|between) {a} and {b}"], "Wilcoxon signed-rank test between a and b",
     { py: R`d = {df}[[{a}, {b}]].dropna()
 res = stats.wilcoxon(d[{a}], d[{b}], correction=False, method="approx")
@@ -289,19 +309,28 @@ cat(sprintf("{stat:txt} = %.4f, bootstrap 95%% CI %.4f to %.4f (5000 resamples; 
     { py: R`{df}["{y:txt}_ma{k}"] = {df}[{y}].rolling({k}).mean()
 print({df}[[{y}, "{y:txt}_ma{k}"]].head({k} + 3).to_string())`,
       r: R`{df}[["{y:txt}_ma{k}"]] <- as.numeric(stats::filter({df}[[{y}]], rep(1 / {k}, {k}), sides = 1))
-print(head({df}[c({y}, "{y:txt}_ma{k}")], {k} + 3))` },
-    { slots: { k: "int", y: "col" } }),
+print(head({df}[c({y}, "{y:txt}_ma{k}")], {k} + 3))`,
+      cpp: R`{ auto x = {df}.num({y}); {df}.cols.push_back("{y:txt}_ma{k}");
+  for (size_t i = 0; i < x.size(); ++i) { std::ostringstream o; if (i + 1 >= {k}) { double s = 0; bool ok = true; for (size_t j = i + 1 - {k}; j <= i; ++j) { if (std::isnan(x[j])) ok = false; s += x[j]; } if (ok) o << std::setprecision(8) << s / {k}; } {df}.rows[i].push_back(o.str()); }
+  std::cout << "added {y:txt}_ma{k}\n"; }` },
+    { cppNeeds: ["table"], slots: { k: "int", y: "col" } }),
   P("cumsum_col", "Preparing data", ["cumulative (sum|total) of {y}", "running (sum|total) of {y}"], "Cumulative sum of reads",
     { py: R`{df}["{y:txt}_cumsum"] = {df}[{y}].cumsum()
 print({df}[[{y}, "{y:txt}_cumsum"]].tail().to_string())`,
-      r: R`{df}[["{y:txt}_cumsum"]] <- cumsum(ifelse(is.na({df}[[{y}]]), 0, {df}[[{y}]])); print(tail({df}[c({y}, "{y:txt}_cumsum")]))` },
-    { slots: { y: "col" } }),
+      r: R`{df}[["{y:txt}_cumsum"]] <- cumsum(ifelse(is.na({df}[[{y}]]), 0, {df}[[{y}]])); print(tail({df}[c({y}, "{y:txt}_cumsum")]))`,
+      cpp: R`{ auto x = {df}.num({y}); double run = 0; {df}.cols.push_back("{y:txt}_cumsum");
+  for (size_t i = 0; i < x.size(); ++i) { if (!std::isnan(x[i])) run += x[i]; std::ostringstream o; o << std::setprecision(10) << run; {df}.rows[i].push_back(o.str()); }
+  std::cout << "added {y:txt}_cumsum; last value " << run << "\n"; }` },
+    { cppNeeds: ["table"], slots: { y: "col" } }),
   P("minmax", "Preparing data", ["(rescale|normali(s|z)e|scale) {y} to (0|zero)( to |-| and )(1|one)", "min(-| )max (scale|normali(s|z)e) {y}"], "Rescale a to 0 to 1",
     { py: R`x = {df}[{y}]
 {df}["{y:txt}_01"] = (x - x.min()) / (x.max() - x.min())
 print({df}["{y:txt}_01"].describe().round(4).to_string())`,
-      r: R`x <- {df}[[{y}]]; {df}[["{y:txt}_01"]] <- (x - min(x, na.rm = TRUE)) / (max(x, na.rm = TRUE) - min(x, na.rm = TRUE)); print(summary({df}[["{y:txt}_01"]]))` },
-    { slots: { y: "col" } }),
+      r: R`x <- {df}[[{y}]]; {df}[["{y:txt}_01"]] <- (x - min(x, na.rm = TRUE)) / (max(x, na.rm = TRUE) - min(x, na.rm = TRUE)); print(summary({df}[["{y:txt}_01"]]))`,
+      cpp: R`{ auto x = {df}.num({y}); double lo = INFINITY, hi = -INFINITY; for (double v : x) if (!std::isnan(v)) { lo = std::min(lo, v); hi = std::max(hi, v); }
+  {df}.cols.push_back("{y:txt}_01"); for (size_t i = 0; i < x.size(); ++i) { std::ostringstream o; if (!std::isnan(x[i])) o << std::setprecision(8) << (x[i] - lo) / (hi - lo); {df}.rows[i].push_back(o.str()); }
+  std::cout << "added {y:txt}_01 (0 = " << lo << ", 1 = " << hi << ")\n"; }` },
+    { cppNeeds: ["table"], slots: { y: "col" } }),
   P("icc", "Agreement", ["(intraclass correlation|icc) (of|for|between) {cols}"], "Intraclass correlation of q1, q2 and q3",
     { py: R`d = {df}[{cols}].dropna().values.astype(float)
 n, k = d.shape
@@ -365,8 +394,13 @@ print(table.to_string())
 print(f"chi-square = {chi2:.4f}, df = {dof}, p = {p:.4g}, Cramér's V = {v:.4f}")`,
       r: R`tab <- table({df}[[{a}]], {df}[[{b}]]); print(tab); ct <- suppressWarnings(chisq.test(tab, correct = FALSE))
 v <- sqrt(unname(ct$statistic) / (sum(tab) * (min(dim(tab)) - 1)))
-cat(sprintf("chi-square = %.4f, df = %d, p = %.4g, Cramér's V = %.4f\n", ct$statistic, ct$parameter, ct$p.value, v))` },
-    { slots: { a: "col", b: "col" }, pyPkgs: ["scipy"] }),
+cat(sprintf("chi-square = %.4f, df = %d, p = %.4g, Cramér's V = %.4f\n", ct$statistic, ct$parameter, ct$p.value, v))`,
+      cpp: R`{ auto a = {df}.str({a}), b = {df}.str({b}); std::map<std::string, std::map<std::string, double>> t; std::map<std::string, double> ra, cb; double n = 0;
+  for (size_t i = 0; i < a.size(); ++i) { if (a[i].empty() || b[i].empty()) continue; t[a[i]][b[i]] += 1; ra[a[i]] += 1; cb[b[i]] += 1; n += 1; }
+  double chi2 = 0; for (auto& [x, rx] : ra) for (auto& [y, cy] : cb) { double e = rx * cy / n, o = t[x][y]; chi2 += (o - e) * (o - e) / e; }
+  double df = (ra.size() - 1) * (cb.size() - 1), v = std::sqrt(chi2 / (n * (std::min(ra.size(), cb.size()) - 1)));
+  std::cout << std::fixed << std::setprecision(4) << "chi-square = " << chi2 << ", df = " << std::setprecision(0) << df << std::setprecision(4) << std::defaultfloat << ", p = " << chisq_p_upper(chi2, df) << std::fixed << std::setprecision(4) << ", Cramer's V = " << v << std::defaultfloat << "\n"; }` },
+    { cppNeeds: ["tests"], cppHelpers: ["mapinc"], slots: { a: "col", b: "col" }, pyPkgs: ["scipy"] }),
   P("eta_sq", "Comparing groups", ["eta(-| )squared (of|for) {y} by {g}", "effect size (of|for) {y} by {g}"], "Eta squared of yield by fertilizer",
     { py: R`d = {df}[[{y}, {g}]].dropna()
 grand = d[{y}].mean()
