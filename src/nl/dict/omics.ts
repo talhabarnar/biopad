@@ -3,10 +3,10 @@
 import { Entry, helper } from "./core";
 
 const R = String.raw;
-const WHY = "These sentences are written for Python and R; switch the language to one of those.";
-const O = (id: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r">, more: Partial<Entry> = {}): Entry =>
+const WHY = "Python and R have every omics sentence (C++ has the table ones: CPM, log2, normalizing, filtering, diversity, distances, correlations); switch the language in the panel.";
+const O = (id: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r" | "cpp">, more: Partial<Entry> = {}): Entry =>
   ({ id, group: "Omics & ecology tables", patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", needsTable: true, why: WHY,
-     pyHelpers: ["numeric_matrix"], rHelpers: ["numeric_matrix"], pyImports: ["import numpy as np", "import pandas as pd"], pyPkgs: ["numpy", "pandas"], ...code, ...more });
+     pyHelpers: ["numeric_matrix"], rHelpers: ["numeric_matrix"], cppHelpers: ["numeric_matrix"], cppNeeds: ["table"], pyImports: ["import numpy as np", "import pandas as pd"], pyPkgs: ["numpy", "pandas"], ...code, ...more });
 const PLT = ["import matplotlib.pyplot as plt"];
 
 helper("python", "numeric_matrix", R`def numeric_matrix(df):
@@ -22,6 +22,29 @@ helper("r", "numeric_matrix", R`numeric_matrix <- function(df) {
   m
 }`);
 
+helper("cpp", "numeric_matrix", R`struct NumMatrix { std::vector<std::string> rows, cols; std::vector<int> col_index; std::vector<std::vector<double>> v; };   // v[row][col]
+static NumMatrix numeric_matrix(const Table& t) {
+    // the number columns (samples) of a table; the first text column names the rows
+    NumMatrix m; int name_col = -1;
+    for (size_t c = 0; c < t.cols.size(); ++c) {
+        bool numeric = !t.rows.empty();
+        for (auto& r : t.rows) if (!r[c].empty() && r[c] != "NA" && std::isnan(to_num(r[c]))) { numeric = false; break; }
+        if (numeric) { m.cols.push_back(t.cols[c]); m.col_index.push_back((int)c); } else if (name_col < 0) name_col = (int)c;
+    }
+    for (size_t i = 0; i < t.rows.size(); ++i) {
+        m.rows.push_back(name_col >= 0 ? t.rows[i][name_col] : std::to_string(i + 1));
+        std::vector<double> row; for (int c : m.col_index) row.push_back(to_num(t.rows[i][c])); m.v.push_back(row);
+    }
+    return m;
+}
+static void put_back(Table& t, const NumMatrix& m) {
+    for (size_t i = 0; i < m.v.size(); ++i) for (size_t j = 0; j < m.cols.size(); ++j) { std::ostringstream o; o << std::setprecision(8) << m.v[i][j]; t.rows[i][m.col_index[j]] = o.str(); }
+}
+static void show_matrix(const NumMatrix& m, size_t rows = 5) {
+    std::cout << std::left << std::setw(10) << ""; for (auto& c : m.cols) std::cout << std::right << std::setw(12) << c; std::cout << "\n";
+    for (size_t i = 0; i < m.v.size() && i < rows; ++i) { std::cout << std::left << std::setw(10) << m.rows[i]; for (double x : m.v[i]) std::cout << std::right << std::setw(12) << std::setprecision(5) << x; std::cout << "\n"; }
+}`);
+
 export const OMICS: Entry[] = [
   O("cpm", ["(convert|normali(s|z)e) (the )?counts to (cpm|counts per million)", "counts per million", "cpm normali(s|z)(e|ation)"], "Convert the counts to CPM",
     { py: R`m = numeric_matrix({df})
@@ -30,14 +53,19 @@ print("library sizes:", m.sum(axis=0).astype(int).to_dict())
 print({df}.head().to_string())`,
       r: R`m <- numeric_matrix({df}); cat("library sizes:", paste(colnames(m), colSums(m), sep = "=", collapse = " "), "\n")
 {df}[colnames(m)] <- sweep(m, 2, colSums(m), "/") * 1e6
-print(head({df}))` }),
+print(head({df}))`,
+      cpp: R`{ auto m = numeric_matrix({df}); std::cout << "library sizes:";
+  for (size_t j = 0; j < m.cols.size(); ++j) { double tot = 0; for (auto& r : m.v) tot += r[j]; std::cout << " " << m.cols[j] << "=" << (long long)tot; for (auto& r : m.v) r[j] = r[j] / tot * 1e6; }
+  std::cout << "\n"; put_back({df}, m); show_matrix(m); }` }),
   O("log2", ["log2(-| )transform (the )?(counts|values|data|matrix|table)", "take (the )?log2 of (the )?(counts|values|data)"], "Log2 transform the counts",
     { py: R`m = numeric_matrix({df})
 {df}[m.columns] = np.log2(m + 1).values
 print("log2(x + 1) applied to", len(m.columns), "columns")
 print({df}.head().round(3).to_string())`,
       r: R`m <- numeric_matrix({df}); {df}[colnames(m)] <- log2(m + 1)
-cat("log2(x + 1) applied to", ncol(m), "columns\n"); print(head({df}), digits = 4)` }),
+cat("log2(x + 1) applied to", ncol(m), "columns\n"); print(head({df}), digits = 4)`,
+      cpp: R`{ auto m = numeric_matrix({df}); for (auto& r : m.v) for (auto& x : r) x = std::log2(x + 1); put_back({df}, m);
+  std::cout << "log2(x + 1) applied to " << m.cols.size() << " columns\n"; show_matrix(m); }` }),
   O("quantile_norm", ["quantile(-| )normali(s|z)e (the )?(counts|values|data|samples|matrix|table)", "quantile normali(s|z)ation"], "Quantile normalize the values",
     { py: R`m = numeric_matrix({df})
 ranks = m.rank(method="first").astype(int) - 1
@@ -47,7 +75,13 @@ print("every column now has the same distribution; first rows:")
 print({df}.head().round(3).to_string())`,
       r: R`m <- numeric_matrix({df}); r <- apply(m, 2, rank, ties.method = "first"); means <- rowMeans(apply(m, 2, sort))
 {df}[colnames(m)] <- apply(r, 2, function(i) means[i])
-cat("every column now has the same distribution; first rows:\n"); print(head({df}), digits = 4)` }),
+cat("every column now has the same distribution; first rows:\n"); print(head({df}), digits = 4)`,
+      cpp: R`{ auto m = numeric_matrix({df}); size_t n = m.v.size(), k = m.cols.size(); std::vector<double> mean_sorted(n, 0.0);
+  std::vector<std::vector<size_t>> order(k);
+  for (size_t j = 0; j < k; ++j) { std::vector<size_t> o(n); for (size_t i = 0; i < n; ++i) o[i] = i;
+    std::stable_sort(o.begin(), o.end(), [&](size_t a, size_t b) { return m.v[a][j] < m.v[b][j]; }); for (size_t r = 0; r < n; ++r) mean_sorted[r] += m.v[o[r]][j] / k; order[j] = o; }
+  for (size_t j = 0; j < k; ++j) for (size_t r = 0; r < n; ++r) m.v[order[j][r]][j] = mean_sorted[r];
+  put_back({df}, m); std::cout << "every column now has the same distribution; first rows:\n"; show_matrix(m); }` }),
   O("zscore_rows", ["z-?score (each|every|the) (gene|row|feature|taxon)s?", "scale (each|every|the) (gene|row|feature)s?( to z-?scores)?", "standardi(s|z)e (each|every|the) (gene|row|feature)s?"], "Z-score each gene",
     { py: R`m = numeric_matrix({df})
 z = m.sub(m.mean(axis=1), axis=0).div(m.std(axis=1).replace(0, np.nan), axis=0)
@@ -55,14 +89,20 @@ z = m.sub(m.mean(axis=1), axis=0).div(m.std(axis=1).replace(0, np.nan), axis=0)
 print({df}.head().round(3).to_string())`,
       r: R`m <- numeric_matrix({df}); s <- apply(m, 1, sd); s[s == 0] <- NA
 {df}[colnames(m)] <- (m - rowMeans(m)) / s
-print(head({df}), digits = 4)` }),
+print(head({df}), digits = 4)`,
+      cpp: R`{ auto m = numeric_matrix({df}); for (auto& r : m.v) { double mu = 0, ss = 0; for (double x : r) mu += x; mu /= r.size(); for (double x : r) ss += (x - mu) * (x - mu);
+    double sd = std::sqrt(ss / (r.size() - 1)); for (auto& x : r) x = sd > 0 ? (x - mu) / sd : NAN; }
+  put_back({df}, m); show_matrix(m); }` }),
   O("filter_low", ["keep (the )?(genes|rows|features|taxa|peaks) with at least {n} (counts|reads) in (at least )?{k} samples", "(remove|drop) (the )?low(-| )count (genes|rows|features|taxa)"], "Keep the genes with at least 10 counts in 3 samples",
     { py: R`m = numeric_matrix({df})
 keep = ((m >= {n}).sum(axis=1) >= {k}).values
 print(int(keep.sum()), "of", len(m), "rows kept")
 {df} = {df}[keep]`,
       r: R`m <- numeric_matrix({df}); keep <- rowSums(m >= {n}) >= {k}
-cat(sum(keep), "of", nrow(m), "rows kept\n"); {df} <- {df}[keep, ]` },
+cat(sum(keep), "of", nrow(m), "rows kept\n"); {df} <- {df}[keep, ]`,
+      cpp: R`{ auto m = numeric_matrix({df}); std::vector<std::vector<std::string>> kept;
+  for (size_t i = 0; i < m.v.size(); ++i) { int c = 0; for (double x : m.v[i]) c += x >= {n}; if (c >= {k}) kept.push_back({df}.rows[i]); }
+  std::cout << kept.size() << " of " << m.v.size() << " rows kept\n"; {df}.rows = kept; }` },
     { slots: { n: "num", k: "int" }, defaults: { n: "10", k: "2" } }),
   O("top_var", ["keep (the |only the )?{n} most variable (genes|rows|features|taxa)", "top {n} most variable (genes|rows|features)"], "Keep the 50 most variable genes",
     { py: R`m = numeric_matrix({df})
@@ -70,7 +110,12 @@ order = np.argsort(-m.var(axis=1).values)[:{n}]
 {df} = {df}.iloc[np.sort(order)]
 print("kept the", len({df}), "rows with the highest variance")`,
       r: R`m <- numeric_matrix({df}); keep <- sort(order(apply(m, 1, var), decreasing = TRUE)[seq_len(min({n}, nrow(m)))])
-{df} <- {df}[keep, ]; cat("kept the", nrow({df}), "rows with the highest variance\n")` },
+{df} <- {df}[keep, ]; cat("kept the", nrow({df}), "rows with the highest variance\n")`,
+      cpp: R`{ auto m = numeric_matrix({df}); std::vector<std::pair<double, size_t>> var;
+  for (size_t i = 0; i < m.v.size(); ++i) { double mu = 0, ss = 0; for (double x : m.v[i]) mu += x; mu /= m.v[i].size(); for (double x : m.v[i]) ss += (x - mu) * (x - mu); var.push_back({-ss, i}); }
+  std::sort(var.begin(), var.end()); std::vector<size_t> keep; for (size_t r = 0; r < var.size() && r < (size_t){n}; ++r) keep.push_back(var[r].second);
+  std::sort(keep.begin(), keep.end()); std::vector<std::vector<std::string>> rows; for (size_t i : keep) rows.push_back({df}.rows[i]);
+  {df}.rows = rows; std::cout << "kept the " << rows.size() << " rows with the highest variance\n"; }` },
     { slots: { n: "int" } }),
   O("alpha_div", ["alpha diversity( of (each|every|the) samples?)?", "shannon (diversity|index)( of (each|every|the) samples?)?", "(simpson|species) (diversity|richness)( of (each|every|the) samples?)?", "diversity of (each|every|the) samples?"], "Alpha diversity of each sample",
     { py: R`m = numeric_matrix({df})
@@ -82,7 +127,11 @@ out = pd.DataFrame({"richness": richness, "shannon": shannon, "simpson": 1 - (p 
 print(out.round(4).to_string())`,
       r: R`m <- numeric_matrix({df}); p <- sweep(m, 2, colSums(m), "/")
 shannon <- -colSums(ifelse(p > 0, p * log(p), 0)); richness <- colSums(m > 0)
-print(round(data.frame(richness = richness, shannon = shannon, simpson = 1 - colSums(p^2), evenness = shannon / log(ifelse(richness > 1, richness, NA))), 4))` }),
+print(round(data.frame(richness = richness, shannon = shannon, simpson = 1 - colSums(p^2), evenness = shannon / log(ifelse(richness > 1, richness, NA))), 4))`,
+      cpp: R`{ auto m = numeric_matrix({df}); std::cout << std::left << std::setw(10) << "" << std::right << std::setw(10) << "richness" << std::setw(10) << "shannon" << std::setw(10) << "simpson" << std::setw(10) << "evenness" << "\n";
+  for (size_t j = 0; j < m.cols.size(); ++j) { double tot = 0; int rich = 0; for (auto& r : m.v) { tot += r[j]; rich += r[j] > 0; }
+    double h = 0, simp = 0; for (auto& r : m.v) { double p = r[j] / tot; if (p > 0) h -= p * std::log(p); simp += p * p; }
+    std::cout << std::left << std::setw(10) << m.cols[j] << std::right << std::fixed << std::setprecision(4) << std::setw(10) << rich << std::setw(10) << h << std::setw(10) << 1 - simp << std::setw(10) << (rich > 1 ? h / std::log((double)rich) : NAN) << std::defaultfloat << "\n"; } }` }),
   O("bray", ["bray(-| )curtis( distances?| dissimilarit(y|ies))?( between (the )?samples)?", "beta diversity( between (the )?samples)?"], "Bray-Curtis distances between the samples",
     { py: R`m = numeric_matrix({df}).T
 d = pd.DataFrame([[np.abs(m.loc[a] - m.loc[b]).sum() / (m.loc[a] + m.loc[b]).sum() for b in m.index] for a in m.index], index=m.index, columns=m.index)
@@ -90,11 +139,18 @@ print(d.round(4).to_string())`,
       r: R`m <- t(numeric_matrix({df})); n <- nrow(m)
 d <- matrix(0, n, n, dimnames = list(rownames(m), rownames(m)))
 for (i in seq_len(n)) for (j in seq_len(n)) d[i, j] <- sum(abs(m[i, ] - m[j, ])) / sum(m[i, ] + m[j, ])
-print(round(d, 4))` }),
+print(round(d, 4))`,
+      cpp: R`{ auto m = numeric_matrix({df}); size_t k = m.cols.size(); std::cout << std::setw(8) << ""; for (auto& c : m.cols) std::cout << std::setw(9) << c; std::cout << "\n";
+  for (size_t a = 0; a < k; ++a) { std::cout << std::setw(8) << m.cols[a]; for (size_t b = 0; b < k; ++b) { double num = 0, den = 0; for (auto& r : m.v) { num += std::fabs(r[a] - r[b]); den += r[a] + r[b]; }
+      std::cout << std::setw(9) << std::fixed << std::setprecision(4) << num / den << std::defaultfloat; } std::cout << "\n"; } }` }),
   O("sample_corr", ["correlation (between|of|among) (the )?samples", "sample(-| )(to(-| )sample )?correlations?"], "Correlation between the samples",
     { py: R`m = numeric_matrix({df})
 print(m.corr(method="pearson").round(3).to_string())`,
-      r: R`print(round(cor(numeric_matrix({df})), 3))` }),
+      r: R`print(round(cor(numeric_matrix({df})), 3))`,
+      cpp: R`{ auto m = numeric_matrix({df}); size_t k = m.cols.size(), n = m.v.size(); std::cout << std::setw(8) << ""; for (auto& c : m.cols) std::cout << std::setw(8) << c; std::cout << "\n";
+  for (size_t a = 0; a < k; ++a) { std::cout << std::setw(8) << m.cols[a]; for (size_t b = 0; b < k; ++b) { double ma = 0, mb = 0; for (auto& r : m.v) { ma += r[a]; mb += r[b]; } ma /= n; mb /= n;
+      double sab = 0, saa = 0, sbb = 0; for (auto& r : m.v) { sab += (r[a] - ma) * (r[b] - mb); saa += (r[a] - ma) * (r[a] - ma); sbb += (r[b] - mb) * (r[b] - mb); }
+      std::cout << std::setw(8) << std::fixed << std::setprecision(3) << sab / std::sqrt(saa * sbb) << std::defaultfloat; } std::cout << "\n"; } }` }),
   O("sample_tree", ["cluster (the )?samples", "(dendrogram|hierarchical clustering) of (the )?samples", "sample (dendrogram|tree)"], "Cluster the samples",
     { py: R`from scipy.cluster.hierarchy import linkage, dendrogram
 from scipy.spatial.distance import squareform
