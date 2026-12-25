@@ -1,0 +1,122 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "BioPad",
+  "version": "0.1.0",
+  "identifier": "io.github.talhabarnar.biopad",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "BioPad",
+        "width": 1400,
+        "height": 900,
+        "minWidth": 720,
+        "minHeight": 480,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Talha Barnar",
+    "copyright": "MIT License",
+    "category": "DeveloperTool",
+    "shortDescription": "Fast notepad with code checks and bioinformatics views",
+    "longDescription": "BioPad is a fast notepad that finds mistakes in Python, Java, C++ and other code with one-click fixes, and draws FASTA, FASTQ, SAM, VCF, BED, GFF, alignments and tables.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "txt",
+          "log",
+          "md",
+          "csv",
+          "tsv",
+          "json",
+          "xml",
+          "yaml",
+          "yml",
+          "toml",
+          "ini",
+          "cfg"
+        ],
+        "name": "Text",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "py",
+          "java",
+          "c",
+          "h",
+          "cpp",
+          "hpp",
+          "cc",
+          "cs",
+          "js",
+          "ts",
+          "go",
+          "rs",
+          "php",
+          "rb",
+          "sh",
+          "kt",
+          "swift",
+          "lua",
+          "r",
+          "sql",
+          "html",
+          "css"
+        ],
+        "name": "Source code",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "fa",
+          "fasta",
+          "fna",
+          "faa",
+          "ffn",
+          "fq",
+          "fastq",
+          "sam",
+          "vcf",
+          "bed",
+          "gff",
+          "gff3",
+          "gtf",
+          "nwk",
+          "aln"
+        ],
+        "name": "Bioinformatics data",
+        "role": "Editor"
+      }
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    }
+  }
+}

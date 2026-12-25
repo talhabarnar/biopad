@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "BioPad main window",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:event:default", "core:webview:default", "dialog:default", "dialog:allow-open", "dialog:allow-save"]
+}

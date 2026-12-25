@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BioPad</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23111827'/><path d='M10 6c8 4 4 16 12 20M22 6c-8 4-4 16-12 20' stroke='%2353d1f0' stroke-width='2.4' fill='none' stroke-linecap='round'/><path d='M12 11h8M11 16h10M12 21h8' stroke='%23f2b33d' stroke-width='2' stroke-linecap='round'/></svg>">
+</head>
+<body>
+<header id="toolbar">
+  <div class="brand"><svg viewBox="0 0 32 32" width="22" height="22"><path d="M10 6c8 4 4 16 12 20M22 6c-8 4-4 16-12 20" stroke="#53d1f0" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M12 11h8M11 16h10M12 21h8" stroke="#f2b33d" stroke-width="2.2" stroke-linecap="round"/></svg><b>BioPad</b></div>
+  <div class="grp">
+    <button id="bnew" title="New (Ctrl+N)">＋ New</button>
+    <button id="bopen" title="Open files (Ctrl+O)">Open</button>
+    <button id="bfolder" title="Open every file in a folder">Folder</button>
+    <button id="bsave" title="Save (Ctrl+S) · Save as (Ctrl+Shift+S)">Save</button>
+  </div>
+  <div class="grp">
+    <button id="fixall" title="Apply the first fix of every error (Ctrl+Shift+F)">⚡ Fix all</button>
+    <button id="deep" title="Deep check with the real compiler (F7)">🔍 Deep check</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="grp">
+    <button id="bswitch" title="Find a tab (Ctrl+P)">⌕ Tabs</button>
+    <button id="wrap" title="Word wrap">↩ Wrap</button>
+    <button id="toggleprob" title="Problems panel (Ctrl+J)">Problems</button>
+    <button id="toggleside" title="Visual / outline panel (Ctrl+B)">Visual</button>
+    <button id="theme" title="Light / dark theme">☀︎ / ☾</button>
+  </div>
+</header>
+<nav id="tabbar"><div id="tabstrip"><div id="tabinner"></div></div><span id="tabcount"></span></nav>
+<main id="work">
+  <div id="center">
+    <div id="editor"></div>
+    <div id="loading"></div>
+    <div id="welcome">
+      <div class="wbox">
+        <h1>BioPad</h1>
+        <p>A fast notepad that finds mistakes in your code and draws your bioinformatics files.</p>
+        <div class="wbtn"><button id="wnew" class="primary">New file</button><button id="wopen">Open files…</button></div>
+        <h4>Try an example</h4>
+        <div id="samples"></div>
+        <p class="hint">Paste code into a new file and BioPad detects the language. <kbd>Ctrl</kbd>+<kbd>P</kbd> finds any tab, even with thousands open.</p>
+      </div>
+    </div>
+    <div id="probgrip" class="grip h"></div>
+    <section id="problems">
+      <div class="phead"><b>Problems</b><span id="probcount"></span></div>
+      <div id="problist"></div>
+    </section>
+  </div>
+  <div id="sidegrip" class="grip v"></div>
+  <aside id="side"><div class="shead" id="sidetitle">Outline</div><div id="viz"></div></aside>
+</main>
+<footer><div id="status"></div><div class="right"><select id="langsel" title="Language"></select></div></footer>
+<div id="switcher"><div class="swbox"><input id="swinput" placeholder="Type to find a tab…" spellcheck="false"><div id="swlist"></div></div></div>
+<div id="preview"></div>
+<div id="toast"></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
