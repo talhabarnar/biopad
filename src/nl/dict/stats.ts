@@ -142,13 +142,17 @@ cat(nrow({df}), "rows left\n")`,
   std::cout << "added ${name}\\n"; }`; },
     } }),
   P("recode", "Preparing data", ["recode {y} (into|as) {name} (with|using) {map}", "recode {y} (with|using) {map}"], "Recode tissue into organ_system with liver = digestive, brain = nervous",
-    {}, { slots: { y: "col", name: "var", map: "raw" }, fn: {
+    {}, { slots: { y: "col", name: "var", map: "raw" }, cppNeeds: ["table"], cppHelpers: ["mapinc"], fn: {
       python: (s) => { const y = sv(s, "y").n, to = s.name ? sv(s, "name").n : y; const m = mapping(sv(s, "map").s); return `${"{df}"}["${to}"] = {df}["${y}"].replace({${m.map(([a, b]) => `${lit(a)}: ${lit(b)}`).join(", ")}})\nprint({df}["${to}"].value_counts())`; },
       r: (s) => { const y = sv(s, "y").n, to = s.name ? sv(s, "name").n : y; const m = mapping(sv(s, "map").s); const num = m.every(([, b]) => /^-?\d+(\.\d+)?$/.test(b));
         return R`recode_map <- c(${m.map(([a, b]) => `"${a}" = "${b}"`).join(", ")})
 old <- as.character({df}[["${y}"]])
 {df}[["${to}"]] <- ` + (num ? "as.numeric(" : "") + R`ifelse(old %in% names(recode_map), recode_map[old], old)` + (num ? ")" : "") + R`
 print(table({df}[["${to}"]]))`; },
+
+      cpp: (s) => { const y = sv(s, "y").n, to = s.name ? sv(s, "name").n : y; const m = mapping(sv(s, "map").s);
+        return `{ std::map<std::string, std::string> rec = {${m.map(([a, b]) => `{${JSON.stringify(a)}, ${JSON.stringify(b)}}`).join(", ")}}; int c = {df}.idx("${y}");` + (to === y ? "" : ` {df}.cols.push_back("${to}"); for (auto& r : {df}.rows) r.push_back(r[c]); c = (int){df}.cols.size() - 1;`) + `
+  std::map<std::string, int> count; for (auto& r : {df}.rows) { auto it = rec.find(r[c]); if (it != rec.end()) r[c] = it->second; count[r[c]]++; } for (auto& [k, n] : count) std::cout << k << "\\t" << n << "\\n"; }`; },
     } }),
   P("bin", "Preparing data", ["(split|cut|bin|categori(s|z)e|divide) {y} into {k} (equal )?(groups|bins|categories|quantiles)"], "Split age into 4 groups",
     { py: R`{df}["{y:txt}_group"] = pd.qcut({df}[{y}], {k}, labels=False, duplicates="drop") + 1
