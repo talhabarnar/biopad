@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.12.0
+- **Community composition**: relative abundance bar charts, PCoA on Bray-Curtis, PERMANOVA.
+
 ## 0.11.0
 - PowerShell: k-mers, six-frame translation, codon usage; alignment fixed for Windows PowerShell 5.1.
 - **Hardy-Weinberg**: per-variant test from VCF genotypes (with alt allele frequency) and from typed genotype counts.

@@ -205,6 +205,93 @@ cat("Saved plot to ${kind}.png\\n")`;
   }),
 ];
 
+// ---------------------------------------------------------------- community composition (samples = number columns; groups from a design file)
+OMICS.push(
+  O("rel_abundance", ["(stacked )?bar (chart|plot) of (the )?relative abundances?( of the top {n})?", "relative abundance (bar )?(chart|plot)( of the top {n})?", "composition (bar )?(chart|plot)( of the top {n})?"], "Stacked bar chart of the relative abundance of the top 8",
+    { py: R`import matplotlib.pyplot as plt
+m = numeric_matrix({df})
+rel = m / m.sum(axis=0) * 100
+top = rel.mean(axis=1).sort_values(ascending=False).index[:{n}]
+shown = rel.loc[top]
+shown.loc["Other"] = 100 - shown.sum(axis=0)
+print(shown.round(2).to_string())
+ax = shown.T.plot(kind="bar", stacked=True, figsize=(8, 4.5), width=0.85, colormap="tab20")
+ax.set_ylabel("relative abundance (%)"); ax.legend(bbox_to_anchor=(1.02, 1), loc="upper left", fontsize=7)
+plt.tight_layout(); plt.savefig("relative_abundance.png", dpi=150); plt.close()
+print("Saved plot to relative_abundance.png")`,
+      r: R`m <- numeric_matrix({df}); rel <- sweep(m, 2, colSums(m), "/") * 100
+top <- names(sort(rowMeans(rel), decreasing = TRUE))[seq_len(min({n}, nrow(rel)))]; shown <- rel[top, , drop = FALSE]; shown <- rbind(shown, Other = 100 - colSums(shown))
+print(round(shown, 2))
+png("relative_abundance.png", width = 1350, height = 750, res = 150); par(mar = c(5, 4, 1, 9), xpd = TRUE)
+barplot(shown, col = hcl.colors(nrow(shown), "Set 3"), ylab = "relative abundance (%)", las = 2, border = NA)
+legend("topright", inset = c(-0.28, 0), legend = rownames(shown), fill = hcl.colors(nrow(shown), "Set 3"), cex = 0.6, bty = "n"); invisible(dev.off())
+cat("Saved plot to relative_abundance.png\n")` },
+    { slots: { n: "int" }, defaults: { n: "10" }, pyImports: ["import numpy as np", "import pandas as pd", "import matplotlib.pyplot as plt"], pyPkgs: ["numpy", "pandas", "matplotlib"] }),
+  O("pcoa", ["pcoa( plot)?( of the samples)?( colou?red by {g} from {design})?", "principal coordinates( analysis| plot)?( of the samples)?( colou?red by {g} from {design})?"], "PCoA plot of the samples colored by condition from \"design.csv\"",
+    {},
+    { slots: { g: "var", design: "path" }, optional: ["g", "design"], pyImports: ["import numpy as np", "import pandas as pd", "import matplotlib.pyplot as plt"], pyPkgs: ["numpy", "pandas", "matplotlib"],
+      fn: {
+        python: (sl) => R`m = numeric_matrix({df}).T
+X = m.values.astype(float)
+D = np.array([[np.abs(a - b).sum() / (a + b).sum() for b in X] for a in X])       # Bray-Curtis
+n = len(D); J = np.eye(n) - np.ones((n, n)) / n
+B = -0.5 * J @ (D ** 2) @ J
+vals, vecs = np.linalg.eigh(B); order = np.argsort(vals)[::-1]; vals, vecs = vals[order], vecs[:, order]
+pos = vals > 1e-10
+coords = vecs[:, :2] * np.sqrt(vals[:2])
+explained = 100 * vals[:2] / vals[pos].sum()
+print(f"PCoA on Bray-Curtis: axis 1 {explained[0]:.1f}%, axis 2 {explained[1]:.1f}%")
+plt.figure(figsize=(6, 5))
+` + (sl.g ? R`groups = pd.read_csv({design}, index_col=0).loc[m.index, "{g:txt}"].astype(str)
+for name in sorted(groups.unique()):
+    sel = (groups == name).values
+    plt.scatter(coords[sel, 0], coords[sel, 1], label=name)
+plt.legend()
+` : R`plt.scatter(coords[:, 0], coords[:, 1])
+`) + R`for label, (x, y) in zip(m.index, coords):
+    plt.annotate(label, (x, y), fontsize=7)
+plt.xlabel(f"PCoA 1 ({explained[0]:.1f}%)"); plt.ylabel(f"PCoA 2 ({explained[1]:.1f}%)")
+plt.tight_layout(); plt.savefig("pcoa.png", dpi=150); plt.close()
+print("Saved plot to pcoa.png")`,
+        r: (sl) => R`m <- t(numeric_matrix({df})); n <- nrow(m)
+D <- matrix(0, n, n, dimnames = list(rownames(m), rownames(m))); for (i in seq_len(n)) for (j in seq_len(n)) D[i, j] <- sum(abs(m[i, ] - m[j, ])) / sum(m[i, ] + m[j, ])
+pc <- cmdscale(D, k = 2, eig = TRUE); ev <- pc$eig[pc$eig > 1e-10]; explained <- 100 * pc$eig[1:2] / sum(ev)
+cat(sprintf("PCoA on Bray-Curtis: axis 1 %.1f%%, axis 2 %.1f%%\n", explained[1], explained[2]))
+` + (sl.g ? R`grp <- factor(read.csv({design}, row.names = 1)[rownames(m), "{g:txt}"])
+` : R`grp <- factor(rep("all", n))
+`) + R`png("pcoa.png", width = 900, height = 750, res = 150)
+plot(pc$points, col = as.integer(grp), pch = 19, xlab = sprintf("PCoA 1 (%.1f%%)", explained[1]), ylab = sprintf("PCoA 2 (%.1f%%)", explained[2]))
+text(pc$points, labels = rownames(m), pos = 3, cex = 0.6)
+` + (sl.g ? R`legend("topright", legend = levels(grp), col = seq_along(levels(grp)), pch = 19, cex = 0.8)
+` : "") + R`invisible(dev.off()); cat("Saved plot to pcoa.png\n")`,
+      } }),
+  O("permanova", ["permanova (of the samples )?by {g} (from|in) {design}( with {k} permutations)?", "(adonis|permutational anova) (of the samples )?by {g} (from|in) {design}"], "PERMANOVA of the samples by condition from \"design.csv\"",
+    { py: R`m = numeric_matrix({df}).T
+X = m.values.astype(float)
+D = np.array([[np.abs(a - b).sum() / (a + b).sum() for b in X] for a in X])
+groups = pd.read_csv({design}, index_col=0).loc[m.index, "{g:txt}"].astype(str).values
+def pseudo_f(labels):
+    n, levels = len(labels), np.unique(labels)
+    ss_total = (D[np.triu_indices(n, 1)] ** 2).sum() / n
+    ss_within = sum((D[np.ix_(labels == l, labels == l)][np.triu_indices((labels == l).sum(), 1)] ** 2).sum() / (labels == l).sum() for l in levels)
+    a = len(levels)
+    return ((ss_total - ss_within) / (a - 1)) / (ss_within / (n - a)), (ss_total - ss_within) / ss_total
+F, r2 = pseudo_f(groups)
+rng = np.random.default_rng(1)
+perms = [pseudo_f(rng.permutation(groups))[0] for _ in range({k})]
+p = (1 + sum(f >= F for f in perms)) / ({k} + 1)
+print(f"PERMANOVA on Bray-Curtis by {g:txt}: pseudo-F = {F:.4f}, R^2 = {r2:.4f}, p = {p:.4f} ({k} permutations; p varies a little between runs and languages)")`,
+      r: R`m <- t(numeric_matrix({df})); n <- nrow(m)
+D <- matrix(0, n, n); for (i in seq_len(n)) for (j in seq_len(n)) D[i, j] <- sum(abs(m[i, ] - m[j, ])) / sum(m[i, ] + m[j, ])
+groups <- as.character(read.csv({design}, row.names = 1)[rownames(m), "{g:txt}"])
+pseudo_f <- function(lab) { lv <- unique(lab); sst <- sum(D[upper.tri(D)]^2) / n
+  ssw <- sum(sapply(lv, function(l) { s <- D[lab == l, lab == l, drop = FALSE]; sum(s[upper.tri(s)]^2) / sum(lab == l) })); a <- length(lv)
+  c(F = ((sst - ssw) / (a - 1)) / (ssw / (n - a)), R2 = (sst - ssw) / sst) }
+obs <- pseudo_f(groups); set.seed(1); perms <- replicate({k}, pseudo_f(sample(groups))[["F"]]); p <- (1 + sum(perms >= obs[["F"]])) / ({k} + 1)
+cat(sprintf("PERMANOVA on Bray-Curtis by {g:txt}: pseudo-F = %.4f, R^2 = %.4f, p = %.4f (%d permutations; p varies a little between runs and languages)\n", obs[["F"]], obs[["R2"]], p, {k}))` },
+    { slots: { g: "var", design: "path", k: "int" }, defaults: { k: "999" } }),
+);
+
 // ---------------------------------------------------------------- results tables and gene sets
 const D = (id: string, patterns: string[], example: string, code: Pick<Entry, "py" | "r">, more: Partial<Entry> = {}): Entry =>
   ({ id, group: "Genes & multiple testing", patterns, example, out: "none", needsTable: true, why: WHY, pyImports: ["import numpy as np", "import pandas as pd"], pyPkgs: ["numpy", "pandas"], ...code, ...more });
