@@ -68,6 +68,21 @@ Keep the significant genes with padj below 0.05 and log2FoldChange above 1
 Save the result to "significant_genes.csv"
 Enrichment of gene in "pathways.gmt"
 ` },
+  { name: "lab.steps", label: "Lab calculations", text: () => `# Everyday lab calculations in plain English. Try "Do it in C++" or "Do it in PowerShell" at the end.
+how much of a 10 stock to make 50 of 1
+molarity of 5 g in 250 ml with molar mass 58.44
+grams needed for 100 ml of 0.5 M with molar mass 58.44
+pH of a buffer with pKa 4.76, acid 0.1 and base 0.2
+copies in 10 ng of a 3000 bp plasmid
+DNA concentration from A260 of 0.5 with a dilution of 10
+cells per ml from 120 cells counted in 4 squares with a dilution of 2
+rcf at 3000 rpm with a radius of 10 cm
+insert mass for 50 ng of a 3000 bp vector and a 1000 bp insert at 3:1
+Hardy-Weinberg test with 360 AA, 480 Aa and 160 aa
+# With a table of measurements, for example:
+#   Read "qpcr.csv"  then  Delta delta Ct of target_ct normalized to gapdh_ct by group with control as the control
+#   Read "dose.csv"  then  Dose-response curve of response by dose
+` },
   { name: "broken.py", label: "Python with mistakes", text: () => `# BioPad finds these mistakes and offers fixes (Problems panel, or click the lightbulb)
 import math
 
