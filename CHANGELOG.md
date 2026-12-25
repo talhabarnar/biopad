@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.11.0
+- PowerShell: k-mers, six-frame translation, codon usage; alignment fixed for Windows PowerShell 5.1.
 - **Hardy-Weinberg**: per-variant test from VCF genotypes (with alt allele frequency) and from typed genotype counts.
 - **Sequence trees**: alignment-free k-mer distance tree (UPGMA) saved as Newick with a plot.
 - C++ curve fitting (Levenberg-Marquardt) for Michaelis-Menten and dose-response; C++ and PowerShell delta-delta Ct.

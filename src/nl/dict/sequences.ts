@@ -498,15 +498,24 @@ helper("ps", "align", R`function Show-Alignment([string]$a, [string]$b, [bool]$l
     $tab = New-Object 'int[,]' ($n + 1), ($m + 1)
     if (-not $local) { for ($i = 1; $i -le $n; $i++) { $tab[$i, 0] = $i * $gap }; for ($j = 1; $j -le $m; $j++) { $tab[0, $j] = $j * $gap } }
     $best = 0; $bi = 0; $bj = 0
-    for ($i = 1; $i -le $n; $i++) { for ($j = 1; $j -le $m; $j++) {
-        $d = $tab[($i - 1), ($j - 1)] + $(if ($a[$i - 1] -ceq $b[$j - 1]) { $match } else { $mismatch })
-        $v = [math]::Max($d, [math]::Max($tab[($i - 1), $j] + $gap, $tab[$i, ($j - 1)] + $gap))
-        if ($local) { $v = [math]::Max($v, 0); if ($v -gt $best) { $best = $v; $bi = $i; $bj = $j } }
-        $tab[$i, $j] = $v } }
+    for ($i = 1; $i -le $n; $i++) {
+        for ($j = 1; $j -le $m; $j++) {
+            $sc = $mismatch
+            if ($a[$i - 1] -ceq $b[$j - 1]) { $sc = $match }
+            $d = $tab[($i - 1), ($j - 1)] + $sc
+            $v = [math]::Max($d, [math]::Max($tab[($i - 1), $j] + $gap, $tab[$i, ($j - 1)] + $gap))
+            if ($local) {
+                $v = [math]::Max($v, 0)
+                if ($v -gt $best) { $best = $v; $bi = $i; $bj = $j }
+            }
+            $tab[$i, $j] = $v
+        }
+    }
     if ($local) { $i = $bi; $j = $bj } else { $i = $n; $j = $m }
     $score = $tab[$i, $j]; $x = ''; $y = ''
     while (($i -gt 0 -or $j -gt 0) -and -not ($local -and $tab[$i, $j] -eq 0)) {
-        if ($i -gt 0 -and $j -gt 0 -and $tab[$i, $j] -eq $tab[($i - 1), ($j - 1)] + $(if ($a[$i - 1] -ceq $b[$j - 1]) { $match } else { $mismatch })) { $x = $a[$i - 1] + $x; $y = $b[$j - 1] + $y; $i--; $j-- }
+        $sc = $mismatch; if ($i -gt 0 -and $j -gt 0 -and $a[$i - 1] -ceq $b[$j - 1]) { $sc = $match }
+        if ($i -gt 0 -and $j -gt 0 -and $tab[$i, $j] -eq $tab[($i - 1), ($j - 1)] + $sc) { $x = $a[$i - 1] + $x; $y = $b[$j - 1] + $y; $i--; $j-- }
         elseif ($i -gt 0 -and $tab[$i, $j] -eq $tab[($i - 1), $j] + $gap) { $x = $a[$i - 1] + $x; $y = '-' + $y; $i-- }
         else { $x = '-' + $x; $y = $b[$j - 1] + $y; $j-- }
     }

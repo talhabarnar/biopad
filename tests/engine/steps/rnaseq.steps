@@ -1,3 +1,4 @@
+# languages: python, r
 Differential expression of "counts.csv" with groups from "design.csv" column condition
 Read "de_results.csv"
 Volcano plot of log2FoldChange and padj

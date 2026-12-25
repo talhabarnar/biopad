@@ -65,7 +65,11 @@ if (fs.existsSync(path.resolve(engineDir, "reverse.js"))) {
     cases.push({ name: "translate_" + f.replace(/\./g, "_"), text: t.steps, from: src === "powershell" ? "ps" : src });
   }
 }
-for (const f of fs.readdirSync(path.join(here, "steps"))) cases.push({ name: "steps_" + f.replace(/\.steps$/, ""), text: fs.readFileSync(path.join(here, "steps", f), "utf8") });
+for (const f of fs.readdirSync(path.join(here, "steps"))) {
+  const text = fs.readFileSync(path.join(here, "steps", f), "utf8");
+  const only = /^#\s*languages:\s*(.+)/m.exec(text);          // "# languages: python, r" limits a steps file to those languages
+  cases.push({ name: "steps_" + f.replace(/\.steps$/, ""), text, langs: only ? only[1].split(/[\s,]+/).filter(Boolean) : null });
+}
 
 const ext = { python: ".py", r: ".R", cpp: ".cpp", ps: ".ps1" };
 function runOne(lang, file) {
@@ -91,6 +95,7 @@ for (const lang of langArg.split(",")) {
   for (const c of cases) {
     if (only && !only.split(",").some((o) => c.name.startsWith(o))) continue;
     if (c.from === lang) continue;
+    if (c.langs && !c.langs.includes(lang)) continue;
     const r = compile(c.text, lang);
     const last = r.blocks[r.blocks.length - 1];
     if (c.id && (!last.op || last.op.t !== "dict" || last.op.id !== c.id)) { fails++; report.push(`MATCH  ${lang} ${c.name}: "${c.text.split("\n").pop()}" was read as ${last.op ? last.op.t + " " + (last.op.id || "") : "nothing"}`); continue; }
