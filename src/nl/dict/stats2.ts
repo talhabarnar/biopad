@@ -440,4 +440,22 @@ png("regression_diagnostics.png", width = 1350, height = 1050, res = 150); par(m
 cat(sprintf("R-squared %.4f; Shapiro-Wilk on residuals p = %.4g\n", summary(m)$r.squared, shapiro.test(residuals(m))$p.value))
 cat("Saved plot to regression_diagnostics.png\n")` },
     { slots: { y: "col", xs: "cols" }, pyPkgs: ["statsmodels", "scipy", "matplotlib"] }),
+  P("surv_at", "Survival", ["survival (probability )?at {at} (for|of) {t} (with|and) (event|status) {e}( by {g})?", "(probability of )?surviving (past|to|beyond) {at} (for|of) {t} (with|and) (event|status) {e}( by {g})?"], "Survival at 12 for time with event status by group",
+    {},
+    { slots: { at: "num", t: "col", e: "col", g: "col" }, optional: ["g"], pyPkgs: ["lifelines"], rPkgs: ["survival"],
+      fn: {
+        python: (sl) => R`from lifelines import KaplanMeierFitter
+d = {df}.dropna(subset=[{t}, {e}])
+groups = ` + (sl.g ? R`d.groupby({g})` : R`[("all", d)]`) + R`
+for name, part in groups:
+    km = KaplanMeierFitter().fit(part[{t}], part[{e}])
+    s = float(km.survival_function_at_times({at}).iloc[0])
+    lo, hi = km.confidence_interval_.loc[km.confidence_interval_.index <= {at}].iloc[-1]
+    print(f"{name}: n = {len(part)}, survival at {at} = {s:.4f} (95% CI {lo:.4f} to {hi:.4f}), median = {km.median_survival_time_}")`,
+        r: (sl) => R`suppressMessages(library(survival))
+d <- {df}[complete.cases({df}[c({t}, {e})]), ]
+fit <- ` + (sl.g ? R`survfit(Surv(d[[{t}]], d[[{e}]]) ~ d[[{g}]], conf.type = "log-log")` : R`survfit(Surv(d[[{t}]], d[[{e}]]) ~ 1, conf.type = "log-log")`) + R`
+s <- summary(fit, times = {at}, extend = TRUE)
+out <- data.frame(group = if (is.null(s$strata)) "all" else sub("^.*=", "", as.character(s$strata)), survival = round(s$surv, 4), lower = round(s$lower, 4), upper = round(s$upper, 4))
+print(out, row.names = FALSE)` } }),
 ];
