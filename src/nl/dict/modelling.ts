@@ -122,7 +122,7 @@ ${saveR("pca.png", 6.5, 5)}` }, { slots: { cols: "cols", g: "col" }, ...SNS, pyI
     { py: R`d = {df}[[{fc}, {p}]].dropna()
 sig = (d[{p}] < 0.05) & (d[{fc}].abs() > 1)
 plt.figure(figsize=(6, 5))
-plt.scatter(d[{fc}], -np.log10(d[{p}]), s=8, c=np.where(sig, "#d62728", "#999999"))
+plt.scatter(d[{fc}], -np.log10(d[{p}].clip(lower=1e-300)), s=8, c=np.where(sig, "#d62728", "#999999"))
 plt.axhline(-np.log10(0.05), ls="--", lw=0.8); plt.axvline(-1, ls="--", lw=0.8); plt.axvline(1, ls="--", lw=0.8)
 plt.xlabel({fc}); plt.ylabel("-log10 " + {p})
 print(int(sig.sum()), "points with", {p}, "< 0.05 and |", {fc}, "| > 1")
@@ -130,7 +130,7 @@ ${saveP("volcano.png")}`,
       r: R`library(ggplot2)
 d <- na.omit({df}[c({fc}, {p})]); d$significant <- d[[{p}]] < 0.05 & abs(d[[{fc}]]) > 1
 cat(sum(d$significant), "points with", {p}, "< 0.05 and |", {fc}, "| > 1\n")
-p <- ggplot(d, aes(.data[[{fc}]], -log10(.data[[{p}]]), colour = significant)) + geom_point(size = 1) +
+p <- ggplot(d, aes(.data[[{fc}]], -log10(pmax(.data[[{p}]], 1e-300)), colour = significant)) + geom_point(size = 1) +
   scale_colour_manual(values = c("grey60", "#d62728")) + geom_hline(yintercept = -log10(0.05), linetype = 2) +
   geom_vline(xintercept = c(-1, 1), linetype = 2) + labs(y = paste("-log10", {p})) + theme_minimal()
 ${saveR("volcano.png", 6, 5)}` }, { slots: { fc: "col", p: "col" }, ...SNS, pyImports: [...SNS.pyImports, "import numpy as np"], pyPkgs: [...SNS.pyPkgs, "numpy"] }),
