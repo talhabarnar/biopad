@@ -759,8 +759,23 @@ print(fit)
 print(survdiff(Surv({t:f}, {e:f}) ~ {g:f}, data = {df}))
 png("survival.png", width = 1400, height = 1000, res = 200)
 plot(fit, col = seq_along(fit$strata), xlab = "{t:txt}", ylab = "survival"); legend("topright", names(fit$strata), col = seq_along(fit$strata), lty = 1)
-invisible(dev.off()); cat("Saved plot to survival.png\n")` },
-    { slots: { t: "col", e: "col", g: "col" }, pyImports: PLT, pyPkgs: ["lifelines", ...PLTP], rPkgs: ["survival"] }),
+invisible(dev.off()); cat("Saved plot to survival.png\n")`,
+      cpp: R`{ auto t = {df}.num({t}), e = {df}.num({e}); auto g = {df}.str({g}); struct Obs { double t, e; int g; }; std::vector<std::string> lv; std::vector<Obs> d;
+  for (size_t i = 0; i < t.size(); ++i) if (!std::isnan(t[i]) && !std::isnan(e[i]) && !g[i].empty()) lv.push_back(g[i]);
+  std::sort(lv.begin(), lv.end()); lv.erase(std::unique(lv.begin(), lv.end()), lv.end()); size_t K = lv.size();
+  for (size_t i = 0; i < t.size(); ++i) if (!std::isnan(t[i]) && !std::isnan(e[i]) && !g[i].empty()) d.push_back({t[i], e[i], (int)(std::lower_bound(lv.begin(), lv.end(), g[i]) - lv.begin())});
+  std::sort(d.begin(), d.end(), [](auto& a, auto& b) { return a.t < b.t; });
+  std::vector<double> risk(K, 0), O(K, 0), E(K, 0), S(K, 1.0), median(K, NAN); Mat V(K, std::vector<double>(K, 0)); for (auto& o : d) risk[o.g] += 1;
+  for (size_t i = 0; i < d.size();) { size_t j = i; std::vector<double> ev(K, 0), out(K, 0); while (j < d.size() && d[j].t == d[i].t) { ev[d[j].g] += d[j].e; out[d[j].g] += 1; ++j; }
+    double N = 0, D = 0; for (size_t k = 0; k < K; ++k) { N += risk[k]; D += ev[k]; }
+    if (D > 0) { for (size_t k = 0; k < K; ++k) { O[k] += ev[k]; E[k] += D * risk[k] / N; if (risk[k] > 0 && ev[k] > 0) { S[k] *= 1 - ev[k] / risk[k]; if (std::isnan(median[k]) && S[k] <= 0.5) median[k] = d[i].t; } }
+      if (N > 1) for (size_t a = 0; a < K; ++a) for (size_t b = 0; b < K; ++b) V[a][b] += D * (N - D) / (N - 1) * (risk[a] / N) * ((a == b ? 1 : 0) - risk[b] / N); }
+    for (size_t k = 0; k < K; ++k) risk[k] -= out[k]; i = j; }
+  for (size_t k = 0; k < K; ++k) std::cout << lv[k] << ": events " << O[k] << ", expected " << E[k] << ", median survival " << median[k] << "\n";
+  Mat Vr(K - 1, std::vector<double>(K - 1)); for (size_t a = 0; a + 1 < K; ++a) for (size_t b = 0; b + 1 < K; ++b) Vr[a][b] = V[a][b]; Mat Vi = inverse(Vr); double chi = 0;
+  for (size_t a = 0; a + 1 < K; ++a) for (size_t b = 0; b + 1 < K; ++b) chi += (O[a] - E[a]) * Vi[a][b] * (O[b] - E[b]);
+  std::cout << "log-rank chi-square = " << chi << "  df = " << K - 1 << "  p = " << chisq_p_upper(chi, K - 1) << "\n"; }` },
+    { cppNeeds: ["mat", "tests"], slots: { t: "col", e: "col", g: "col" }, pyImports: PLT, pyPkgs: ["lifelines", ...PLTP], rPkgs: ["survival"] }),
   P("cox", "Survival", ["cox (regression|model|proportional hazards( model)?) (of|for) {t} (with|and) (event|status) {e} on {xs}"], "Cox regression of time with event status on age and dose",
     { py: R`from lifelines import CoxPHFitter
 d = {df}[[{t}, {e}] + {xs}].dropna()
