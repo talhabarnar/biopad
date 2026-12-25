@@ -3,7 +3,6 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -11,11 +10,15 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  actions: read
 
 jobs:
   windows:
     name: Windows app
     runs-on: windows-latest
+    env:
+      # Set these in Settings > Secrets and variables > Actions once SignPath approves the project.
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +31,16 @@ jobs:
           workspaces: src-tauri
       - run: npm ci
       - run: npx tauri build
+
+      - name: Version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          "version=$v" >> $env:GITHUB_OUTPUT
+          $exists = git ls-remote --tags origin "refs/tags/v$v"
+          "release=$(if ($exists) { 'false' } else { 'true' })" >> $env:GITHUB_OUTPUT
+
       - name: Collect files
         shell: pwsh
         run: |
@@ -35,15 +48,57 @@ jobs:
           Copy-Item src-tauri/target/release/bundle/nsis/*.exe out/
           Copy-Item src-tauri/target/release/bundle/msi/*.msi out/
           Copy-Item src-tauri/target/release/biopad.exe out/BioPad-portable.exe
-          Get-ChildItem out
+
+      - name: MSIX package for the Microsoft Store
+        shell: pwsh
+        run: |
+          $id = "${{ vars.MSIX_IDENTITY_NAME }}"; if (-not $id) { $id = "BioPad.Dev" }
+          $pub = "${{ vars.MSIX_PUBLISHER }}"; if (-not $pub) { $pub = "CN=BioPadDev" }
+          $name = "${{ vars.MSIX_PUBLISHER_NAME }}"; if (-not $name) { $name = "Talha Barnar" }
+          ./packaging/msix/build-msix.ps1 -IdentityName $id -Publisher $pub -PublisherName $name
+
+      # ---- code signing through SignPath Foundation (runs only when the secret exists)
+      - name: Upload unsigned files for signing
+        if: env.SIGNPATH_API_TOKEN != ''
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: BioPad-unsigned
+          path: out/*
+      - name: Sign with SignPath
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: biopad
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: initial
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: out-signed
+      - name: Use signed files
+        if: env.SIGNPATH_API_TOKEN != ''
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force out
+          Rename-Item out-signed out
+          Get-ChildItem out | ForEach-Object { Get-AuthenticodeSignature $_.FullName | Select-Object Path, Status }
+
       - uses: actions/upload-artifact@v4
         with:
           name: BioPad-windows
-          path: out/*
-      - name: Release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+          path: |
+            out/*
+            dist-msix/*.msix
+
+      # A new release is published automatically when the version in tauri.conf.json changes.
+      - name: Release
+        if: github.ref == 'refs/heads/main' && steps.ver.outputs.release == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: BioPad ${{ steps.ver.outputs.version }}
           files: out/*
           generate_release_notes: true
 

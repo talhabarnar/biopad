@@ -79,7 +79,7 @@ npm run tauri build    # build the installer (src-tauri/target/release/bundle)
 npm run dev            # browser-only version at http://localhost:1420
 ```
 
-Every push to `main` builds the Windows app on GitHub Actions and updates the web demo. Pushing a tag like `v0.1.0` publishes a release.
+Every push to `main` builds the Windows app on GitHub Actions and updates the web demo. Changing the version in `src-tauri/tauri.conf.json` publishes a new release automatically.
 
 ## How it is built
 
@@ -94,6 +94,10 @@ Every push to `main` builds the Windows app on GitHub Actions and updates the we
 - More languages and deeper checks (undefined variables, type hints)
 - BAM/CRAM and indexed VCF (`.tbi`) reading, larger-than-memory files
 - Compare two files (diff view)
+
+## Code signing
+
+Windows releases are being prepared for signing through the [SignPath Foundation](https://signpath.org) open-source program. Until signing is active, Windows SmartScreen may show "Windows protected your PC" for the installer: click **More info → Run anyway**. The files are built by GitHub Actions from this repository. See the [code signing policy](CODE_SIGNING_POLICY.md).
 
 ## License
 

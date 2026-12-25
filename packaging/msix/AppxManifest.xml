@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MSIX package for the Microsoft Store. The Store signs it, so users get no SmartScreen warning.
+     __IDENTITY_NAME__, __PUBLISHER__ and __PUBLISHER_NAME__ come from Partner Center (Product identity page)
+     and are filled in by the build from repository variables. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="__IDENTITY_NAME__" Publisher="__PUBLISHER__" Version="__VERSION__.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>BioPad</DisplayName>
+    <PublisherDisplayName>__PUBLISHER_NAME__</PublisherDisplayName>
+    <Logo>assets\StoreLogo.png</Logo>
+    <Description>Fast notepad that finds mistakes in code with one-click fixes and visualises bioinformatics files.</Description>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+  <Applications>
+    <Application Id="BioPad" Executable="biopad.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="BioPad" Description="Notepad with code checks and bioinformatics views"
+                          BackgroundColor="transparent" Square150x150Logo="assets\Square150x150Logo.png" Square44x44Logo="assets\Square44x44Logo.png" />
+      <Extensions>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="biodata">
+            <uap:DisplayName>Bioinformatics data</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.fasta</uap:FileType><uap:FileType>.fa</uap:FileType><uap:FileType>.fna</uap:FileType><uap:FileType>.faa</uap:FileType>
+              <uap:FileType>.fastq</uap:FileType><uap:FileType>.fq</uap:FileType><uap:FileType>.sam</uap:FileType><uap:FileType>.vcf</uap:FileType>
+              <uap:FileType>.bed</uap:FileType><uap:FileType>.gff</uap:FileType><uap:FileType>.gff3</uap:FileType><uap:FileType>.gtf</uap:FileType><uap:FileType>.nwk</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="sourcecode">
+            <uap:DisplayName>Text and source code</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.txt</uap:FileType><uap:FileType>.log</uap:FileType><uap:FileType>.md</uap:FileType><uap:FileType>.csv</uap:FileType><uap:FileType>.tsv</uap:FileType>
+              <uap:FileType>.json</uap:FileType><uap:FileType>.py</uap:FileType><uap:FileType>.java</uap:FileType><uap:FileType>.c</uap:FileType><uap:FileType>.cpp</uap:FileType>
+              <uap:FileType>.h</uap:FileType><uap:FileType>.js</uap:FileType><uap:FileType>.ts</uap:FileType><uap:FileType>.cs</uap:FileType><uap:FileType>.go</uap:FileType><uap:FileType>.rs</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
