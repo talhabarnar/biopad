@@ -43,7 +43,8 @@ const FASTQ = new Set(["mean_qual", "qual_filter", "trim"]);
 for (const e of SEQUENCES) cases.push({ name: "dict_" + e.id, text: (e.needsSeqs ? (FASTQ.has(e.id) ? 'Read "reads.fastq"\n' : 'Read "seqs.fasta"\n') : "") + e.example, id: e.id });
 const GFILE = { per_strand: "genes.gff3", by_type: "genes.gff3", keep_type: "genes.gff3", gff_attr: "genes.gff3", to_bed: "genes.gff3", interval_len: "regions.bed", merge_iv: "regions.bed", flagstat: "reads.sam", mapped_only: "reads.sam", primary_only: "reads.sam", mapq_min: "reads.sam", mapq_dist: "reads.sam", insert_size: "reads.sam" };
 for (const e of GENOMICS) cases.push({ name: "dict_" + e.id, text: `Read "${GFILE[e.id] || "variants.vcf"}"\n` + e.example, id: e.id });
-for (const e of OMICS) cases.push({ name: "dict_" + e.id, text: (/_plot$/.test(e.id) ? "Load big.csv\n" : 'Read "counts.csv"\n') + e.example, id: e.id });
+const OFILE = { tsne_plot: "big.csv", umap_plot: "big.csv", sig_genes: "de.csv", ma_plot: "de.csv", ora: "de.csv", limma: "" };
+for (const e of OMICS) cases.push({ name: "dict_" + e.id, text: (OFILE[e.id] === "" ? "" : `Read "${OFILE[e.id] || "counts.csv"}"\n`) + (e.id === "ora" ? "Keep the significant genes with padj below 0.05\n" : "") + e.example, id: e.id });
 for (const e of [...MATH, ...STATS, ...STATS2, ...MODELLING]) cases.push({ name: "dict_" + e.id, text: (e.needsTable === false || MATH.includes(e) ? "" : "Load big.csv\n") + (PRE[e.id] || "") + (MATH.includes(e) ? "Let A be [[4, 1], [1, 3]]\nLet B be [[1, 2], [3, 4]]\n" : "") + e.example, id: e.id });
 for (const e of SYSTEM) if (SAFE_SYSTEM.has(e.id)) cases.push({ name: "sys_" + e.id, text: SAFE_SYSTEM.get(e.id), id: e.id });
 // translation: existing code -> sentences -> each other language

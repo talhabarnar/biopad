@@ -148,3 +148,91 @@ cat("Saved plot to ${kind}.png\\n")`;
         fn: { python: (slots) => py(!!slots.g), r: (slots) => r(!!slots.g) } });
   }),
 ];
+
+// ---------------------------------------------------------------- results tables and gene sets
+const D = (id: string, patterns: string[], example: string, code: Pick<Entry, "py" | "r">, more: Partial<Entry> = {}): Entry =>
+  ({ id, group: "Genes & multiple testing", patterns, example, out: "none", needsTable: true, why: WHY, pyImports: ["import numpy as np", "import pandas as pd"], pyPkgs: ["numpy", "pandas"], ...code, ...more });
+helper("python", "gmt", R`def read_gmt(path):
+    """Gene sets from a .gmt file: {set name: set of genes}."""
+    sets = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) > 2:
+                sets[parts[0]] = {g for g in parts[2:] if g}
+    return sets`);
+helper("r", "gmt", R`read_gmt <- function(path) {
+  # gene sets from a .gmt file: named list of gene vectors
+  lines <- strsplit(readLines(path, warn = FALSE), "\t", fixed = TRUE)
+  lines <- lines[lengths(lines) > 2]
+  setNames(lapply(lines, function(x) unique(x[-(1:2)][nzchar(x[-(1:2)])])), vapply(lines, "[", "", 1))
+}`);
+OMICS.push(
+  D("sig_genes", ["keep (the )?significant (genes|rows|features) with {p} (below|under|less than|<) {a} and (absolute )?{fc} (above|over|greater than|>) {b}", "keep (the )?significant (genes|rows|features) with {p} (below|under|less than|<) {a}"], "Keep the significant genes with padj below 0.05 and log2fc above 1",
+    {},
+    { slots: { p: "col", a: "num", fc: "col", b: "num" }, optional: ["fc", "b"],
+      fn: {
+        python: (sl) => sl.fc ? R`n = len({df})
+{df} = {df}[({df}[{p}] < {a}) & ({df}[{fc}].abs() > {b})]
+print(len({df}), "of", n, "rows are significant:", ({df}[{fc}] > 0).sum(), "up,", ({df}[{fc}] < 0).sum(), "down")` : R`n = len({df})
+{df} = {df}[{df}[{p}] < {a}]
+print(len({df}), "of", n, "rows are significant")`,
+        r: (sl) => sl.fc ? R`n <- nrow({df}); {df} <- {df}[!is.na({df}[[{p}]]) & {df}[[{p}]] < {a} & abs({df}[[{fc}]]) > {b}, ]
+cat(nrow({df}), "of", n, "rows are significant:", sum({df}[[{fc}]] > 0), "up,", sum({df}[[{fc}]] < 0), "down\n")` : R`n <- nrow({df}); {df} <- {df}[!is.na({df}[[{p}]]) & {df}[[{p}]] < {a}, ]
+cat(nrow({df}), "of", n, "rows are significant\n")`,
+      } }),
+  D("ma_plot", ["ma plot (of|for|with) {fc} (and|against|over) {mean}"], "MA plot of log2fc and baseMean",
+    { py: R`import matplotlib.pyplot as plt
+d = {df}[[{fc}, {mean}]].dropna()
+plt.figure(figsize=(6.5, 4.5))
+plt.scatter(np.log10(d[{mean}].clip(lower=1e-3)), d[{fc}], s=8, alpha=0.6)
+plt.axhline(0, color="grey")
+plt.xlabel("log10 {mean:txt}"); plt.ylabel("{fc:txt}")
+plt.tight_layout()
+plt.savefig("ma_plot.png", dpi=150)
+plt.close()
+print("Saved plot to ma_plot.png")`,
+      r: R`d <- na.omit({df}[c({fc}, {mean})])
+png("ma_plot.png", width = 975, height = 675, res = 150); plot(log10(pmax(d[[{mean}]], 1e-3)), d[[{fc}]], pch = 19, cex = 0.4, xlab = "log10 {mean:txt}", ylab = "{fc:txt}"); abline(h = 0, col = "grey"); invisible(dev.off())
+cat("Saved plot to ma_plot.png\n")` },
+    { slots: { fc: "col", mean: "col" }, pyPkgs: ["numpy", "pandas", "matplotlib"] }),
+  D("ora", ["(gene set |pathway )?enrichment (of|for) (the genes in )?{genes} (in|against|using) (the gene sets (in|from) )?{gmt}", "over(-| )representation (analysis )?(of|for) {genes} (in|against|using) {gmt}"], "Enrichment of gene in \"sets.gmt\"",
+    { py: R`from scipy import stats
+sets = read_gmt({gmt})
+universe = set().union(*sets.values())
+mine = set({df}[{genes}].dropna().astype(str)) & universe
+N, n = len(universe), len(mine)
+rows = []
+for name, members in sets.items():
+    k = len(members & mine)
+    rows.append((name, len(members), k, stats.hypergeom.sf(k - 1, N, len(members), n)))
+res = pd.DataFrame(rows, columns=["set", "size", "overlap", "p"]).sort_values("p")
+ranked = res["p"].values * len(res) / (np.arange(len(res)) + 1)
+res["FDR"] = np.minimum(1, np.minimum.accumulate(ranked[::-1])[::-1])
+print(n, "of your genes are in the", N, "genes of", len(sets), "sets")
+print(res.head(15).round(6).to_string(index=False))
+res.to_csv("enrichment.csv", index=False)
+print("saved enrichment.csv")`,
+      r: R`sets <- read_gmt({gmt}); universe <- unique(unlist(sets)); mine <- intersect(unique(as.character(na.omit({df}[[{genes}]]))), universe)
+N <- length(universe); n <- length(mine)
+res <- data.frame(set = names(sets), size = lengths(sets), overlap = vapply(sets, function(s) length(intersect(s, mine)), 0L), row.names = NULL)
+res$p <- phyper(res$overlap - 1, res$size, N - res$size, n, lower.tail = FALSE)
+res <- res[order(res$p), ]; res$FDR <- p.adjust(res$p, "BH")
+cat(n, "of your genes are in the", N, "genes of", length(sets), "sets\n"); print(head(res, 15), row.names = FALSE, digits = 4)
+write.csv(res, "enrichment.csv", row.names = FALSE); cat("saved enrichment.csv\n")` },
+    { slots: { genes: "col", gmt: "path" }, pyHelpers: ["gmt"], rHelpers: ["gmt"], pyPkgs: ["numpy", "pandas", "scipy"] }),
+  D("limma", ["limma (differential expression )?(of|for|from) {counts} with (the )?(groups|conditions|samples) (from|in) {design} (column|by|using) {g}"], "Limma of \"counts.csv\" with groups from \"design.csv\" column condition",
+    { r: R`suppressMessages({ library(limma); library(edgeR) })
+counts <- as.matrix(read.csv({counts}, row.names = 1, check.names = FALSE))
+design_table <- read.csv({design}, row.names = 1)[colnames(counts), , drop = FALSE]
+group <- factor(design_table[["{g:txt}"]])
+y <- calcNormFactors(DGEList(counts))
+keep <- filterByExpr(y, group = group); y <- y[keep, , keep.lib.sizes = FALSE]
+mm <- model.matrix(~ group)
+fit <- eBayes(lmFit(voom(y, mm), mm))
+res <- topTable(fit, coef = 2, number = Inf)
+write.csv(res, "limma_results.csv")
+cat(sum(res$adj.P.Val < 0.05), "genes with adjusted p < 0.05 (", levels(group)[2], "vs", levels(group)[1], "); saved limma_results.csv\n")
+print(head(res, 10), digits = 4)` },
+    { slots: { counts: "path", design: "path", g: "var" }, needsTable: false, rPkgs: ["bioc:limma", "bioc:edgeR"], why: "limma-voom is an R (Bioconductor) method; switch the language to R, or use \"Differential expression of …\" (DESeq2) in Python." }),
+);

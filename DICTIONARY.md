@@ -308,6 +308,18 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | t-SNE plot of a, b and c colored by group | `t-?sne (plot )?of …( colou?red by …)?`<br>`t-?sne (plot )?of … by …` | Py · R |
 | UMAP plot of a, b and c colored by group | `umap (plot )?of …( colou?red by …)?`<br>`umap (plot )?of … by …` | Py · R |
 
+## Genes & multiple testing
+
+| Example | Other ways to say it | Languages |
+|---|---|---|
+| Keep the significant genes with padj below 0.05 and log2fc above 1 | `keep (the )?significant (genes\|rows\|features) with … (below\|under\|less than\|<) … and (absolute )?… (above\|over\|greater than\|>) …`<br>`keep (the )?significant (genes\|rows\|features) with … (below\|under\|less than\|<) …` | Py · R |
+| MA plot of log2fc and baseMean | `ma plot (of\|for\|with) … (and\|against\|over) …` | Py · R |
+| Enrichment of gene in "sets.gmt" | `(gene set \|pathway )?enrichment (of\|for) (the genes in )?… (in\|against\|using) (the gene sets (in\|from) )?…`<br>`over(-\| )representation (analysis )?(of\|for) … (in\|against\|using) …` | Py · R |
+| Limma of "counts.csv" with groups from "design.csv" column condition | `limma (differential expression )?(of\|for\|from) … with (the )?(groups\|conditions\|samples) (from\|in) … (column\|by\|using) …` | R |
+| Adjust the p-values in pvalue with fdr | `(adjust\|correct) (the )?p(-\| )?values (in\|of) …( (with\|using) (bonferroni\|holm\|fdr\|bh\|benjamini(-\| )hochberg))?`<br>`multiple testing correction (of\|for) …` | Py · R |
+| Hypergeometric test with 12 genes in common, 150 in the set, 300 in my list and 20000 in total | `hypergeometric test with … (genes )?in common,? … (genes )?in the (set\|pathway),? … (genes )?in (my\|the) list,? (and\|out of) … (genes )?(in total\|total)`<br>`enrichment of … overlapping genes with a set of …, a list of … and … genes in total` | Py · R |
+| Differential expression of "counts.csv" with groups from "design.csv" column condition | `differential expression (of\|for\|from) … with (the )?(groups\|conditions\|samples) (from\|in) … (column\|by\|using) …` | Py · R |
+
 ## Comparing groups
 
 | Example | Other ways to say it | Languages |
@@ -458,14 +470,6 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | ROC curve of a predicting response | `roc curve (of\|for) … (predicting\|for\|against) …`<br>`(auc\|area under the curve) of … (for\|predicting) …` | Py · R |
 | Silhouette score of 3 clusters of a, b and c | `silhouette (score\|width) (of\|for) … clusters (of\|on\|for) …`<br>`how good are … clusters (of\|for) …` | Py · R |
 | Forecast of a for the next 5 steps | `(arima\|forecast) (of\|for) … for (the next )?… (steps\|periods\|points\|values)`<br>`forecast the next … values of …` | Py · R |
-
-## Genes & multiple testing
-
-| Example | Other ways to say it | Languages |
-|---|---|---|
-| Adjust the p-values in pvalue with fdr | `(adjust\|correct) (the )?p(-\| )?values (in\|of) …( (with\|using) (bonferroni\|holm\|fdr\|bh\|benjamini(-\| )hochberg))?`<br>`multiple testing correction (of\|for) …` | Py · R |
-| Hypergeometric test with 12 genes in common, 150 in the set, 300 in my list and 20000 in total | `hypergeometric test with … (genes )?in common,? … (genes )?in the (set\|pathway),? … (genes )?in (my\|the) list,? (and\|out of) … (genes )?(in total\|total)`<br>`enrichment of … overlapping genes with a set of …, a list of … and … genes in total` | Py · R |
-| Differential expression of "counts.csv" with groups from "design.csv" column condition | `differential expression (of\|for\|from) … with (the )?(groups\|conditions\|samples) (from\|in) … (column\|by\|using) …` | Py · R |
 
 ## Reshaping tables
 
