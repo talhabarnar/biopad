@@ -1,9 +1,10 @@
 // Plots, machine learning, forecasting, multiple testing, enrichment, differential expression and reshaping.
 // Python: pandas, seaborn/matplotlib, scikit-learn, statsmodels, pydeseq2.  R: ggplot2, randomForest, glmnet, pROC,
 // cluster, tidyr and the Bioconductor package DESeq2 (installed automatically when missing).
-import { Entry } from "./core";
+import { Entry, helper } from "./core";
 
 const R = String.raw;
+helper("cpp", "printrows", R`static void print_rows(const Table& t, size_t n) { for (auto& c : t.cols) std::cout << c << "\t"; std::cout << "\n"; for (size_t i = 0; i < t.rows.size() && i < n; ++i) { for (auto& v : t.rows[i]) std::cout << v << "\t"; std::cout << "\n"; } }`);
 const M = (id: string, group: string, patterns: string | string[], example: string, code: Pick<Entry, "py" | "r"> & Partial<Pick<Entry, "cpp">>, more: Partial<Entry> = {}): Entry => ({
   id, group, patterns: Array.isArray(patterns) ? patterns : [patterns], example, out: "none", needsTable: true,
   why: "This is available in Python and R. Switch the language in the panel.", ...code, ...more,
@@ -271,20 +272,38 @@ print(head(as.data.frame(res), 10))` },
     { py: R`{df} = {df}.melt(id_vars={ids}, var_name="variable", value_name="value")
 print(len({df}), "rows in long format"); print({df}.head())`,
       r: R`{df} <- tidyr::pivot_longer({df}, -tidyselect::all_of({ids}), names_to = "variable", values_to = "value", values_transform = as.character)
-{df} <- as.data.frame({df}); cat(nrow({df}), "rows in long format\n"); print(head({df}))` }, { slots: { ids: "cols" }, rPkgs: ["tidyr"] }),
+{df} <- as.data.frame({df}); cat(nrow({df}), "rows in long format\n"); print(head({df}))`,
+      cpp: R`{ std::vector<std::string> ids = {ids}; std::vector<int> ix; for (auto& c : ids) ix.push_back({df}.idx(c)); Table out; out.cols = ids; out.cols.push_back("variable"); out.cols.push_back("value");
+  for (size_t c = 0; c < {df}.cols.size(); ++c) { if (std::find(ix.begin(), ix.end(), (int)c) != ix.end()) continue; for (auto& r : {df}.rows) { std::vector<std::string> nr; for (int i : ix) nr.push_back(r[i]); nr.push_back({df}.cols[c]); nr.push_back(r[c]); out.rows.push_back(nr); } }
+  {df} = out; std::cout << {df}.rows.size() << " rows, " << {df}.cols.size() << " columns\n"; }` }, { cppNeeds: ["table"], cppHelpers: ["mapinc", "setinc", "printrows"], slots: { ids: "cols" }, rPkgs: ["tidyr"] }),
   M("wide", "Reshaping tables", ["(make|convert|reshape|turn) (it |the table )?(in)?to wide format with {key} as columns and {val} as values", "pivot {val} by {key}"], "Convert to wide format with variable as columns and value as values",
     { py: R`ids = [c for c in {df}.columns if c not in ({key}, {val})]
 {df} = {df}.pivot_table(index=ids, columns={key}, values={val}, aggfunc="first").reset_index()
 {df}.columns.name = None
 print(len({df}), "rows,", len({df}.columns), "columns"); print({df}.head())`,
       r: R`{df} <- as.data.frame(tidyr::pivot_wider({df}, names_from = tidyselect::all_of({key}), values_from = tidyselect::all_of({val})))
-cat(nrow({df}), "rows,", ncol({df}), "columns\n"); print(head({df}))` }, { slots: { key: "col", val: "col" }, rPkgs: ["tidyr"] }),
+cat(nrow({df}), "rows,", ncol({df}), "columns\n"); print(head({df}))`,
+      cpp: R`{ int k = {df}.idx({key}), v = {df}.idx({val}); std::vector<int> ids; for (size_t c = 0; c < {df}.cols.size(); ++c) if ((int)c != k && (int)c != v) ids.push_back((int)c);
+  std::vector<std::string> keys; for (auto& r : {df}.rows) keys.push_back(r[k]); std::sort(keys.begin(), keys.end()); keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+  std::map<std::vector<std::string>, std::map<std::string, std::string>> cells; std::vector<std::vector<std::string>> order;
+  for (auto& r : {df}.rows) { std::vector<std::string> id; for (int i : ids) id.push_back(r[i]); if (!cells.count(id)) order.push_back(id); auto& m = cells[id]; if (!m.count(r[k])) m[r[k]] = r[v]; }
+  Table out; for (int i : ids) out.cols.push_back({df}.cols[i]); for (auto& key : keys) out.cols.push_back(key);
+  for (auto& id : order) { auto row = id; for (auto& key : keys) row.push_back(cells[id].count(key) ? cells[id][key] : ""); out.rows.push_back(row); }
+  {df} = out; std::cout << {df}.rows.size() << " rows, " << {df}.cols.size() << " columns\n"; }` }, { cppNeeds: ["table"], cppHelpers: ["mapinc", "setinc", "printrows"], slots: { key: "col", val: "col" }, rPkgs: ["tidyr"] }),
   M("sum_by", "Reshaping tables", ["(sum|total|totals) of {cols} (by|per|for each) {g}"], "Sum of reads by tissue",
-    { py: R`print({df}.groupby({g})[{cols}].sum())`, r: R`print(aggregate({df}[{cols}], list({g:txt} = {df}[[{g}]]), sum, na.rm = TRUE))` }, { slots: { cols: "cols", g: "col" } }),
+    { py: R`print({df}.groupby({g})[{cols}].sum())`, r: R`print(aggregate({df}[{cols}], list({g:txt} = {df}[[{g}]]), sum, na.rm = TRUE))`,
+      cpp: R`{ auto g = {df}.str({g}); std::vector<std::string> cs = {cols}; std::map<std::string, std::vector<double>> tot;
+  for (size_t j = 0; j < cs.size(); ++j) { auto x = {df}.num(cs[j]); for (size_t i = 0; i < x.size(); ++i) { auto& t = tot[g[i]]; t.resize(cs.size(), 0); if (!std::isnan(x[i])) t[j] += x[i]; } }
+  std::cout << std::left << std::setw(16) << "{g:txt}" << std::right; for (auto& c : cs) std::cout << std::setw(16) << c; std::cout << "\n";
+  for (auto& [k, t] : tot) { std::cout << std::left << std::setw(16) << k << std::right; for (double v : t) std::cout << std::setw(16) << std::setprecision(10) << v; std::cout << "\n"; } }` }, { cppNeeds: ["table"], cppHelpers: ["mapinc", "setinc", "printrows"], slots: { cols: "cols", g: "col" } }),
   M("topn", "Reshaping tables", ["top {k} rows by {y}", "(the )?{k} (rows|samples|genes) with the (highest|largest|biggest) {y}"], "Top 10 rows by reads",
-    { py: R`print({df}.nlargest({k}, {y}))`, r: R`print(head({df}[order(-{df}[[{y}]]), ], {k}))` }, { slots: { k: "int", y: "col" } }),
+    { py: R`print({df}.nlargest({k}, {y}))`, r: R`print(head({df}[order(-{df}[[{y}]]), ], {k}))`,
+      cpp: R`{ auto x = {df}.num({y}); std::vector<size_t> o; for (size_t i = 0; i < x.size(); ++i) if (!std::isnan(x[i])) o.push_back(i); std::stable_sort(o.begin(), o.end(), [&](size_t a, size_t b) { return x[a] > x[b]; });
+  std::vector<std::vector<std::string>> rows; for (size_t i = 0; i < o.size() && i < (size_t){k}; ++i) rows.push_back({df}.rows[o[i]]); {df}.rows = rows; print_rows({df}, {k}); }` }, { cppNeeds: ["table"], cppHelpers: ["mapinc", "setinc", "printrows"], slots: { k: "int", y: "col" } }),
   M("bottomn", "Reshaping tables", ["bottom {k} rows by {y}", "(the )?{k} (rows|samples|genes) with the (lowest|smallest) {y}"], "Bottom 5 rows by reads",
-    { py: R`print({df}.nsmallest({k}, {y}))`, r: R`print(head({df}[order({df}[[{y}]]), ], {k}))` }, { slots: { k: "int", y: "col" } }),
+    { py: R`print({df}.nsmallest({k}, {y}))`, r: R`print(head({df}[order({df}[[{y}]]), ], {k}))`,
+      cpp: R`{ auto x = {df}.num({y}); std::vector<size_t> o; for (size_t i = 0; i < x.size(); ++i) if (!std::isnan(x[i])) o.push_back(i); std::stable_sort(o.begin(), o.end(), [&](size_t a, size_t b) { return x[a] < x[b]; });
+  std::vector<std::vector<std::string>> rows; for (size_t i = 0; i < o.size() && i < (size_t){k}; ++i) rows.push_back({df}.rows[o[i]]); {df}.rows = rows; print_rows({df}, {k}); }` }, { cppNeeds: ["table"], cppHelpers: ["mapinc", "setinc", "printrows"], slots: { k: "int", y: "col" } }),
   M("sample_rows", "Reshaping tables", ["(take a )?random sample of {k} rows", "(pick|choose) {k} random rows"], "Random sample of 10 rows",
     { py: R`{df} = {df}.sample(n=min({k}, len({df})), random_state=1)
 print({df})`, r: R`set.seed(1); {df} <- {df}[sample(nrow({df}), min({k}, nrow({df}))), ]
@@ -292,11 +311,13 @@ print({df})` }, { slots: { k: "int" } }),
   M("dedup", "Reshaping tables", ["(remove|drop|delete) duplicate (rows|records|entries)"], "Remove duplicate rows",
     { py: R`n = len({df}); {df} = {df}.drop_duplicates()
 print(n - len({df}), "duplicate rows removed")`, r: R`n <- nrow({df}); {df} <- unique({df})
-cat(n - nrow({df}), "duplicate rows removed\n")` }),
+cat(n - nrow({df}), "duplicate rows removed\n")`,
+      cpp: R`{ std::set<std::vector<std::string>> seen; std::vector<std::vector<std::string>> rows; for (auto& r : {df}.rows) if (seen.insert(r).second) rows.push_back(r); std::cout << {df}.rows.size() - rows.size() << " duplicate rows removed, " << rows.size() << " left\n"; {df}.rows = rows; }` }, { cppNeeds: ["table"], cppHelpers: ["mapinc", "setinc", "printrows"] }),
   M("dedup_by", "Reshaping tables", ["(remove|drop|delete) duplicates (by|of|in) {y}", "keep one row (per|for each) {y}"], "Remove duplicates by sample",
     { py: R`n = len({df}); {df} = {df}.drop_duplicates(subset=[{y}])
 print(n - len({df}), "rows removed; one row per", {y})`, r: R`n <- nrow({df}); {df} <- {df}[!duplicated({df}[[{y}]]), ]
-cat(n - nrow({df}), "rows removed; one row per", {y}, "\n")` }, { slots: { y: "col" } }),
+cat(n - nrow({df}), "rows removed; one row per", {y}, "\n")`,
+      cpp: R`{ int c = {df}.idx({y}); std::set<std::string> seen; std::vector<std::vector<std::string>> rows; for (auto& r : {df}.rows) if (seen.insert(r[c]).second) rows.push_back(r); std::cout << {df}.rows.size() - rows.size() << " rows removed, " << rows.size() << " left\n"; {df}.rows = rows; }` }, { cppNeeds: ["table"], cppHelpers: ["mapinc", "setinc", "printrows"], slots: { y: "col" } }),
 ];
 
 function meth(s: Record<string, any>): { py: string; r: string; name: string } {
