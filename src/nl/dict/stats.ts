@@ -782,8 +782,25 @@ d = {df}[[{t}, {e}] + {xs}].dropna()
 cph = CoxPHFitter().fit(d, duration_col={t}, event_col={e})
 cph.print_summary(decimals=4)`,
       r: R`library(survival)
-print(summary(coxph(Surv({t:f}, {e:f}) ~ {xs:f}, data = {df})))` },
-    { slots: { t: "col", e: "col", xs: "cols" }, pyPkgs: ["lifelines"], rPkgs: ["survival"] }),
+print(summary(coxph(Surv({t:f}, {e:f}) ~ {xs:f}, data = {df})))`,
+      cpp: R`{ auto tv = {df}.num({t}), ev = {df}.num({e}); std::vector<std::string> xs = {xs}; std::vector<std::vector<double>> xc; for (auto& x : xs) xc.push_back({df}.num(x));
+  std::vector<double> T, E; Mat X; for (size_t i = 0; i < tv.size(); ++i) { std::vector<double> r; bool ok = !std::isnan(tv[i]) && !std::isnan(ev[i]); for (auto& c : xc) { ok = ok && !std::isnan(c[i]); r.push_back(c[i]); } if (ok) { T.push_back(tv[i]); E.push_back(ev[i]); X.push_back(r); } }
+  size_t n = T.size(), p = xs.size(); std::vector<size_t> o(n); for (size_t i = 0; i < n; ++i) o[i] = i; std::sort(o.begin(), o.end(), [&](size_t a, size_t b) { return T[a] > T[b]; });   // descending time: risk sets grow
+  std::vector<double> beta(p, 0); Mat info;
+  for (int it = 0; it < 50; ++it) {
+    std::vector<double> g(p, 0); Mat H(p, std::vector<double>(p, 0)); double s0 = 0; std::vector<double> s1(p, 0); Mat s2(p, std::vector<double>(p, 0));
+    for (size_t a = 0; a < n;) { size_t b = a; while (b < n && T[o[b]] == T[o[a]]) ++b;   // tied times o[a..b)
+      double d0 = 0; std::vector<double> d1(p, 0); Mat d2(p, std::vector<double>(p, 0)); double dcount = 0;
+      for (size_t q = a; q < b; ++q) { size_t i = o[q]; double xb = 0; for (size_t j = 0; j < p; ++j) xb += X[i][j] * beta[j]; double r = std::exp(xb);
+        s0 += r; for (size_t j = 0; j < p; ++j) { s1[j] += r * X[i][j]; for (size_t k = 0; k < p; ++k) s2[j][k] += r * X[i][j] * X[i][k]; }
+        if (E[i] > 0) { dcount += 1; d0 += r; for (size_t j = 0; j < p; ++j) { d1[j] += r * X[i][j]; g[j] += X[i][j]; for (size_t k = 0; k < p; ++k) d2[j][k] += r * X[i][j] * X[i][k]; } } }
+      for (int l = 0; l < (int)dcount; ++l) { double f = l / dcount, phi = s0 - f * d0; std::vector<double> m(p); for (size_t j = 0; j < p; ++j) { m[j] = (s1[j] - f * d1[j]) / phi; g[j] -= m[j]; }
+        for (size_t j = 0; j < p; ++j) for (size_t k = 0; k < p; ++k) H[j][k] += (s2[j][k] - f * d2[j][k]) / phi - m[j] * m[k]; }
+      a = b; }
+    info = inverse(H); double ch = 0; for (size_t j = 0; j < p; ++j) { double step = 0; for (size_t k = 0; k < p; ++k) step += info[j][k] * g[k]; beta[j] += step; ch += std::fabs(step); } if (ch < 1e-9) break; }
+  std::cout << "Cox regression (Efron ties), n = " << n << "\n" << std::left << std::setw(14) << "term" << std::right << std::setw(12) << "coef" << std::setw(12) << "HR" << std::setw(12) << "se" << std::setw(10) << "z" << std::setw(12) << "p" << "\n";
+  for (size_t j = 0; j < p; ++j) { double se = std::sqrt(info[j][j]), z = beta[j] / se; std::cout << std::left << std::setw(14) << xs[j] << std::right << std::setw(12) << beta[j] << std::setw(12) << std::exp(beta[j]) << std::setw(12) << se << std::setw(10) << z << std::setw(12) << 2 * (1 - norm_cdf(std::fabs(z))) << "\n"; } }` },
+    { cppNeeds: ["mat", "tests"], slots: { t: "col", e: "col", xs: "cols" }, pyPkgs: ["lifelines"], rPkgs: ["survival"] }),
 
   // ============================================================ Planning studies
   P("power_n", "Planning studies", ["sample size for a t(-| )?test with effect size {d} and power {pw}( at alpha {a})?", "how many (subjects|samples|people) (per group )?for (an )?effect size {d} (and|with) power {pw}"], "Sample size for a t-test with effect size 0.5 and power 0.8",
