@@ -392,6 +392,28 @@ $unknown = @({df} | Where-Object { $null -eq (ConvertTo-Number $_.({x})) -and $n
 foreach ($r in $unknown) { $pr = ((ConvertTo-Number $r.({y})) - $icpt) / $slope; $r | Add-Member -NotePropertyName '{x:txt}_predicted' -NotePropertyValue $pr -Force; if ($pr -lt $lo -or $pr -gt $hi) { $outside++ } }
 $unknown | Format-Table -AutoSize | Out-String -Width 200 | Write-Output
 if ($outside) { Write-Output "$outside unknowns fall outside the standards' range $lo to $hi" }`],
+  kmeans: [R`$cn = {cols}; $rowsArr = @({df}); $idx = @(); $pts = New-Object System.Collections.Generic.List[object]; $raw = New-Object System.Collections.Generic.List[object]
+for ($i = 0; $i -lt $rowsArr.Count; $i++) { $v = @($cn | ForEach-Object { ConvertTo-Number $rowsArr[$i].$_ }); if (@($v | Where-Object { $null -eq $_ }).Count -eq 0) { $idx += $i; $pts.Add([double[]]$v); $raw.Add([double[]]$v) } }
+$n = $pts.Count; $d = $cn.Count; $kk = {k}
+for ($j = 0; $j -lt $d; $j++) { $col = [double[]]@($pts | ForEach-Object { $_[$j] }); $mv = ($col | Measure-Object -Average).Average; $ss = 0.0; foreach ($x in $col) { $ss += ($x - $mv) * ($x - $mv) }; $sd = [math]::Sqrt($ss / ($n - 1)); $zp = New-Object System.Collections.Generic.List[object]; foreach ($pt in $pts) { $c2 = [double[]]$pt.Clone(); $c2[$j] = ($pt[$j] - $mv) / $sd; $zp.Add($c2) }; $pts = $zp }
+function Get-D2($p1, $p2) { $s2 = 0.0; for ($j = 0; $j -lt $p1.Count; $j++) { $s2 += ($p1[$j] - $p2[$j]) * ($p1[$j] - $p2[$j]) }; return $s2 }
+$rng = New-Object System.Random 1; $best = [double]::PositiveInfinity; $bestLab = $null
+for ($start = 0; $start -lt 25; $start++) {
+  # k-means++ starting centres, then Lloyd iterations; keep the tightest solution
+  $cen = New-Object System.Collections.Generic.List[object]; $cen.Add($pts[$rng.Next($n)])
+  while ($cen.Count -lt $kk) { $w = New-Object double[] $n; $tot = 0.0; for ($i = 0; $i -lt $n; $i++) { $m = [double]::PositiveInfinity; foreach ($ce in $cen) { $m = [math]::Min($m, (Get-D2 $pts[$i] $ce)) }; $w[$i] = $m; $tot += $m }
+    $u = $rng.NextDouble() * $tot; $acc = 0.0; $pick = $n - 1; for ($i = 0; $i -lt $n; $i++) { $acc += $w[$i]; if ($acc -ge $u) { $pick = $i; break } }; $cen.Add($pts[$pick]) }
+  $lab = New-Object int[] $n; for ($i = 0; $i -lt $n; $i++) { $lab[$i] = -1 }
+  for ($it = 0; $it -lt 300; $it++) { $moved = $false
+    for ($i = 0; $i -lt $n; $i++) { $b = 0; $bd = Get-D2 $pts[$i] $cen[0]; for ($q = 1; $q -lt $kk; $q++) { $dq = Get-D2 $pts[$i] $cen[$q]; if ($dq -lt $bd) { $bd = $dq; $b = $q } }; if ($b -ne $lab[$i]) { $lab[$i] = $b; $moved = $true } }
+    for ($q = 0; $q -lt $kk; $q++) { $mvec = New-Object double[] $d; $cnt = 0; for ($i = 0; $i -lt $n; $i++) { if ($lab[$i] -eq $q) { for ($j = 0; $j -lt $d; $j++) { $mvec[$j] += $pts[$i][$j] }; $cnt++ } }; if ($cnt) { for ($j = 0; $j -lt $d; $j++) { $mvec[$j] /= $cnt }; $cen[$q] = $mvec } }
+    if (-not $moved) { break } }
+  $wss = 0.0; for ($i = 0; $i -lt $n; $i++) { $wss += Get-D2 $pts[$i] $cen[$lab[$i]] }; if ($wss -lt $best - 1e-9) { $best = $wss; $bestLab = $lab.Clone() } }
+$number = @{}; foreach ($l in $bestLab) { if (-not $number.ContainsKey($l)) { $number[$l] = $number.Count + 1 } }
+foreach ($r in $rowsArr) { $r | Add-Member -NotePropertyName cluster -NotePropertyValue $null -Force }
+$sizes = @{}; $sums = @{}; for ($i = 0; $i -lt $n; $i++) { $cl = $number[$bestLab[$i]]; $rowsArr[$idx[$i]].cluster = $cl; $sizes[$cl] += 1; if (-not $sums.ContainsKey($cl)) { $sums[$cl] = New-Object double[] $d }; for ($j = 0; $j -lt $d; $j++) { $sums[$cl][$j] += $raw[$i][$j] } }
+foreach ($cl in ($sizes.Keys | Sort-Object)) { Write-Output ("cluster $($cl): $($sizes[$cl]) rows, means " + ((0..($d - 1) | ForEach-Object { "$($cn[$_])=" + [math]::Round($sums[$cl][$_] / $sizes[$cl], 4) }) -join ' ')) }
+Write-Output ("within-cluster sum of squares (z-scores): {0:F4}" -f $best)`],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0
