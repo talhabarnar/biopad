@@ -305,6 +305,42 @@ Write-Output ("{0,-22}{1,6}{2,14:F4}" -f 'residuals', $dfe, $full); Write-Output
   to_date: [R`$ok = 0; foreach ($r in {df}) { $d = ConvertTo-Date $r.({y}); $r.({y}) = $d; if ($null -ne $d) { $ok++ } }
 $ds = @({df} | ForEach-Object { $_.({y}) } | Where-Object { $null -ne $_ } | Sort-Object)
 Write-Output ("$ok dates read, from " + $ds[0].ToString('yyyy-MM-dd') + " to " + $ds[-1].ToString('yyyy-MM-dd'))`, ["dates"]],
+  cpm: [R`$nc = Get-NumericColumns {df}; $lib = [ordered]@{}; foreach ($c in $nc) { $lib[$c] = ({df} | ForEach-Object { ConvertTo-Number $_.$c } | Measure-Object -Sum).Sum }
+foreach ($r in {df}) { foreach ($c in $nc) { $v = ConvertTo-Number $r.$c; $r.$c = $(if ($null -eq $v) { $null } else { $v / $lib[$c] * 1e6 }) } }
+Write-Output ("library sizes: " + (($lib.Keys | ForEach-Object { "$_ = $([long]$lib[$_])" }) -join ', '))
+Show-Head {df}`, ["nummat"]],
+  log2: [R`$nc = Get-NumericColumns {df}
+foreach ($r in {df}) { foreach ($c in $nc) { $v = ConvertTo-Number $r.$c; $r.$c = $(if ($null -eq $v) { $null } else { [math]::Log($v + 1, 2) }) } }
+Write-Output "log2(x + 1) applied to $($nc.Count) columns"
+Show-Head {df}`, ["nummat"]],
+  zscore_rows: [R`$nc = Get-NumericColumns {df}
+foreach ($r in {df}) { $v = @($nc | ForEach-Object { ConvertTo-Number $r.$_ } | Where-Object { $null -ne $_ }); $m = ($v | Measure-Object -Average).Average; $ss = 0.0; foreach ($x in $v) { $ss += ($x - $m) * ($x - $m) }; $sd = [math]::Sqrt($ss / ($v.Count - 1))
+  foreach ($c in $nc) { $x = ConvertTo-Number $r.$c; $r.$c = $(if ($null -eq $x -or $sd -eq 0) { $null } else { ($x - $m) / $sd }) } }
+Show-Head {df}`, ["nummat"]],
+  filter_low: [R`$nc = Get-NumericColumns {df}; $n = @({df}).Count
+{df} = @({df} | Where-Object { $r = $_; @($nc | Where-Object { $v = ConvertTo-Number $r.$_; $null -ne $v -and $v -ge {n} }).Count -ge {k} })
+Write-Output "$({df}.Count) of $n rows kept"`, ["nummat"]],
+  top_var: [R`$nc = Get-NumericColumns {df}; $rowsArr = @({df})
+$vars = @(for ($i = 0; $i -lt $rowsArr.Count; $i++) { $v = @($nc | ForEach-Object { ConvertTo-Number $rowsArr[$i].$_ } | Where-Object { $null -ne $_ }); $m = ($v | Measure-Object -Average).Average; $ss = 0.0; foreach ($x in $v) { $ss += ($x - $m) * ($x - $m) }; $ss / ($v.Count - 1) })
+$keep = @(0..($rowsArr.Count - 1) | Sort-Object @{ Expression = { $vars[$_] }; Descending = $true }, @{ Expression = { $_ } } | Select-Object -First {n} | Sort-Object)
+{df} = @($keep | ForEach-Object { $rowsArr[$_] }); Write-Output "kept the $({df}.Count) rows with the highest variance"`, ["nummat"]],
+  alpha_div: [R`$nc = Get-NumericColumns {df}
+Write-Output ("{0,-12}{1,10}{2,10}{3,10}{4,10}" -f '', 'richness', 'shannon', 'simpson', 'evenness')
+foreach ($c in $nc) { $v = @({df} | ForEach-Object { ConvertTo-Number $_.$c } | Where-Object { $null -ne $_ }); $tot = ($v | Measure-Object -Sum).Sum; $sh = 0.0; $si = 0.0; $rich = 0
+  foreach ($x in $v) { $p = $x / $tot; if ($p -gt 0) { $sh -= $p * [math]::Log($p); $rich++ }; $si += $p * $p }
+  Write-Output ("{0,-12}{1,10}{2,10:F4}{3,10:F4}{4,10}" -f $c, $rich, $sh, (1 - $si), $(if ($rich -gt 1) { ($sh / [math]::Log($rich)).ToString('F4') } else { 'NaN' })) }`, ["nummat"]],
+  bray: [R`$nc = Get-NumericColumns {df}; $col = @{}; foreach ($c in $nc) { $col[$c] = [double[]]@({df} | ForEach-Object { $v = ConvertTo-Number $_.$c; if ($null -eq $v) { 0.0 } else { $v } }) }
+Write-Output (("{0,-12}" -f '') + (($nc | ForEach-Object { "{0,10}" -f $_ }) -join ''))
+foreach ($a1 in $nc) { $line = "{0,-12}" -f $a1; foreach ($b1 in $nc) { $num = 0.0; $den = 0.0; for ($i = 0; $i -lt $col[$a1].Count; $i++) { $num += [math]::Abs($col[$a1][$i] - $col[$b1][$i]); $den += $col[$a1][$i] + $col[$b1][$i] }; $line += "{0,10:F4}" -f ($num / $den) }; Write-Output $line }`, ["nummat"]],
+  sample_corr: [R`$nc = Get-NumericColumns {df}
+Write-Output (("{0,-12}" -f '') + (($nc | ForEach-Object { "{0,10}" -f $_ }) -join ''))
+foreach ($a1 in $nc) { $line = "{0,-12}" -f $a1; foreach ($b1 in $nc) { $pv = Get-PairedValues {df} $a1 $b1; $line += "{0,10:F3}" -f (Get-PearsonR $pv[0] $pv[1]) }; Write-Output $line }`, ["nummat", "pdist", "psstat"]],
+  quantile_norm: [R`$nc = Get-NumericColumns {df}; $rowsArr = @({df}); $n = $rowsArr.Count; $sorted = @{}; $order = @{}
+foreach ($c in $nc) { $v = [double[]]@($rowsArr | ForEach-Object { ConvertTo-Number $_.$c }); $order[$c] = @(0..($n - 1) | Sort-Object @{ Expression = { $v[$_] } }, @{ Expression = { $_ } }); $sorted[$c] = @($order[$c] | ForEach-Object { $v[$_] }) }
+$mean = @(for ($i = 0; $i -lt $n; $i++) { $s2 = 0.0; foreach ($c in $nc) { $s2 += $sorted[$c][$i] }; $s2 / $nc.Count })
+foreach ($c in $nc) { for ($i = 0; $i -lt $n; $i++) { $rowsArr[$order[$c][$i]].$c = $mean[$i] } }
+Write-Output "every column now has the same distribution; first rows:"
+Show-Head {df}`, ["nummat"]],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0
@@ -396,6 +432,15 @@ static double parse_date(const std::string& s0) {
 static void civil_from_days(double z0, int& y, int& m, int& d) { long z = (long)z0 + 719468; long era = (z >= 0 ? z : z - 146096) / 146097; unsigned doe = (unsigned)(z - era * 146097), yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
     y = (int)(yoe + era * 400); unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153; d = doy - (153 * mp + 2) / 5 + 1; m = mp < 10 ? mp + 3 : mp - 9; y += m <= 2; }
 static std::string date_text(double z) { int y, m, d; civil_from_days(z, y, m, d); char buf[16]; std::snprintf(buf, sizeof buf, "%04d-%02d-%02d", y, m, d); return buf; }`);
+helper("ps", "nummat", R`function Get-NumericColumns($rows) {
+    # columns whose filled cells are all numbers (the samples of a count table)
+    $names = @($rows[0].PSObject.Properties.Name)
+    return @($names | Where-Object { $c = $_; $filled = @($rows | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_.$c) -and [string]$_.$c -ne 'NA' }); $filled.Count -gt 0 -and @($filled | Where-Object { $null -eq (ConvertTo-Number $_.$c) }).Count -eq 0 })
+}
+function Get-RowLabel($row, $numCols) { $t = @($row.PSObject.Properties | Where-Object { $numCols -notcontains $_.Name }); if ($t.Count) { return [string]$t[0].Value }; return '' }
+function Show-Head($rows, [int]$n = 5, [int]$digits = 3) {
+    $rows | Select-Object -First $n | ForEach-Object { $o = [ordered]@{}; foreach ($p in $_.PSObject.Properties) { $o[$p.Name] = $(if ($p.Value -is [double]) { $p.Value.ToString('F' + $digits) } else { $p.Value }) }; [pscustomobject]$o } | Format-Table -AutoSize | Out-String -Width 250 | Write-Output
+}`);
 helper("ps", "orfps", R`function Get-LongestOrf([string]$seq) {
     # longest ATG...stop open reading frame on either strand: @(strand, protein)
     $best = @('+', '')
