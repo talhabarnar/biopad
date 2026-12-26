@@ -302,6 +302,9 @@ $dfg = $dg[0].Count; $dfe = $n - 2 - $dfg; $mse = $full / $dfe
 Write-Output ("{0,-22}{1,6}{2,14}{3,12}{4,14}" -f 'term', 'df', 'sum sq', 'F', 'p')
 Show-SsRow '{c:txt}' ($noC - $full) 1 $mse $dfe; Show-SsRow '{g:txt}' ($noG - $full) $dfg $mse $dfe
 Write-Output ("{0,-22}{1,6}{2,14:F4}" -f 'residuals', $dfe, $full); Write-Output "(each term adjusted for the other)"`, ["pdist", "curvefit", "psstat", "glmps"]],
+  to_date: [R`$ok = 0; foreach ($r in {df}) { $d = ConvertTo-Date $r.({y}); $r.({y}) = $d; if ($null -ne $d) { $ok++ } }
+$ds = @({df} | ForEach-Object { $_.({y}) } | Where-Object { $null -ne $_ } | Sort-Object)
+Write-Output ("$ok dates read, from " + $ds[0].ToString('yyyy-MM-dd') + " to " + $ds[-1].ToString('yyyy-MM-dd'))`, ["dates"]],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0
@@ -375,6 +378,24 @@ function Invoke-CurveFit([scriptblock]$model, [double[]]$xs, [double[]]$ys, [dou
     for ($j = 0; $j -lt $k; $j++) { $e = New-Object double[] $k; $e[$j] = 1; $se[$j] = [math]::Sqrt($s2 * (Invoke-Solve $ng[0] $e)[$j]) }
     return @(,$par) + @(,$se)
 }`);
+helper("ps", "dates", R`function ConvertTo-Date($v) {
+    # text -> [datetime] (ISO, day.month.year, day/month/year, then month/day/year), or $null
+    if ($v -is [datetime]) { return $v }; $t = ([string]$v).Trim(); if (-not $t) { return $null }
+    $d = [datetime]::MinValue
+    foreach ($f in 'yyyy-MM-dd', 'yyyy-MM-dd HH:mm:ss', 'yyyy-MM-ddTHH:mm:ss', 'dd.MM.yyyy', 'dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy/MM/dd') { if ([datetime]::TryParseExact($t, $f, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::None, [ref]$d)) { return $d } }
+    return $null
+}`);
+helper("cpp", "dates", R`// days since 1970-01-01 for a date written as YYYY-MM-DD, DD.MM.YYYY or DD/MM/YYYY (then MM/DD/YYYY); NAN if it isn't one
+static double days_from_civil(int y, int m, int d) { y -= m <= 2; int era = (y >= 0 ? y : y - 399) / 400; unsigned yoe = (unsigned)(y - era * 400), doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1, doe = yoe * 365 + yoe / 4 - yoe / 100 + doy; return era * 146097.0 + doe - 719468; }
+static double parse_date(const std::string& s0) {
+    std::string s = s0.substr(0, s0.find_first_of(" T")); int a = 0, b = 0, c = 0; char s1 = 0, s2 = 0;
+    if (std::sscanf(s.c_str(), "%d%c%d%c%d", &a, &s1, &b, &s2, &c) != 5 || s1 != s2) return NAN;
+    int y, m, d; if (a > 31) { y = a; m = b; d = c; } else if (s1 == '/' && b > 12) { m = a; d = b; y = c; } else { d = a; m = b; y = c; }
+    if (m < 1 || m > 12 || d < 1 || d > 31) return NAN; return days_from_civil(y, m, d);
+}
+static void civil_from_days(double z0, int& y, int& m, int& d) { long z = (long)z0 + 719468; long era = (z >= 0 ? z : z - 146096) / 146097; unsigned doe = (unsigned)(z - era * 146097), yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    y = (int)(yoe + era * 400); unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153; d = doy - (153 * mp + 2) / 5 + 1; m = mp < 10 ? mp + 3 : mp - 9; y += m <= 2; }
+static std::string date_text(double z) { int y, m, d; civil_from_days(z, y, m, d); char buf[16]; std::snprintf(buf, sizeof buf, "%04d-%02d-%02d", y, m, d); return buf; }`);
 helper("ps", "orfps", R`function Get-LongestOrf([string]$seq) {
     # longest ATG...stop open reading frame on either strand: @(strand, protein)
     $best = @('+', '')
@@ -492,10 +513,35 @@ const CPP: Record<string, [string, string[], string[]]> = {
   double bases = 0; for (auto& [c, s, e] : m) bases += e - s;
   std::cout << iv.size() << " intervals merged into " << m.size() << " covering " << (long long)bases << " bases\n";
   {df}.cols = {"chrom", "start", "end"}; {df}.rows.clear(); for (auto& [c, s, e] : m) {df}.rows.push_back({c, std::to_string((long long)s), std::to_string((long long)e)}); }`, ["table"], ["mapinc", "fninc", "tupleinc", "gcols"]],
+  to_date: [R`{ int ci = {df}.idx({y}); double lo = INFINITY, hi = -INFINITY; size_t ok = 0;
+  for (auto& r : {df}.rows) { double z = parse_date(r[ci]); if (std::isnan(z)) r[ci] = ""; else { r[ci] = date_text(z); ++ok; lo = std::min(lo, z); hi = std::max(hi, z); } }
+  std::cout << ok << " dates read, from " << date_text(lo) << " to " << date_text(hi) << "\n"; }`, ["table"], ["cstdioinc", "dates"]],
 };
 
 
+const dateOp = (sl: Record<string, any>) => { const w = sl.__sentence?.k === "text" ? String(sl.__sentence.s).toLowerCase() : ""; return /on or after|\bfrom\b/.test(w) ? ">=" : /on or before|\buntil\b/.test(w) ? "<=" : /\bbefore\b/.test(w) ? "<" : ">"; };
+const datePart = (sl: Record<string, any>) => { const w = sl.__sentence?.k === "text" ? String(sl.__sentence.s).toLowerCase() : ""; return /month/.test(w) ? "month" : /week/.test(w) ? "weekday" : "year"; };
+const PS_OP: Record<string, string> = { ">": "-gt", ">=": "-ge", "<": "-lt", "<=": "-le" };
+const FN: Record<string, { ps: (sl: Record<string, any>) => string; cpp: (sl: Record<string, any>) => string; psHelpers: string[]; cppHelpers: string[] }> = {
+  date_filter: {
+    ps: (sl) => `$n = @({df}).Count; $lim = ConvertTo-Date '{d:txt}'\n{df} = @({df} | Where-Object { $d = ConvertTo-Date $_.({y}); $null -ne $d -and $d ${PS_OP[dateOp(sl)]} $lim })\nWrite-Output "$({df}.Count) of $n rows kept"`,
+    cpp: (sl) => `{ int ci = {df}.idx({y}); double lim = parse_date("{d:txt}"); size_t n = {df}.rows.size(); std::vector<std::vector<std::string>> keep;\n  for (auto& r : {df}.rows) { double z = parse_date(r[ci]); if (!std::isnan(z) && z ${dateOp(sl)} lim) keep.push_back(r); }\n  {df}.rows = keep; std::cout << keep.size() << " of " << n << " rows kept\\n"; }`,
+    psHelpers: ["dates"], cppHelpers: ["cstdioinc", "dates"] },
+  date_part: {
+    ps: (sl) => { const p = datePart(sl); const expr = p === "month" ? "$d.Month" : p === "weekday" ? "$d.DayOfWeek.ToString()" : "$d.Year";
+      return `foreach ($r in {df}) { $d = ConvertTo-Date $r.({y}); $r | Add-Member -NotePropertyName '{y:txt}_${p}' -NotePropertyValue $(if ($null -eq $d) { $null } else { ${expr} }) -Force }\n{df} | Where-Object { $null -ne $_.'{y:txt}_${p}' } | Group-Object -Property '{y:txt}_${p}' | Sort-Object { ${p === "weekday" ? "$_.Name" : "[int]$_.Name"} } | ForEach-Object { Write-Output ("{0,-12}{1,6}" -f $_.Name, $_.Count) }`; },
+    cpp: (sl) => { const p = datePart(sl); const names = `static const char* wd[] = {"Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"};`;
+      const val = p === "month" ? "std::to_string(m)" : p === "weekday" ? "std::string(wd[((long)z % 7 + 7) % 7])" : "std::to_string(y)";
+      return `{ ${names} int ci = {df}.idx({y}); {df}.cols.push_back("{y:txt}_${p}"); std::map<${p === "weekday" ? "std::string" : "int"}, int> tally;\n  for (auto& r : {df}.rows) { double z = parse_date(r[ci]); if (std::isnan(z)) { r.push_back(""); continue; } int y, m, d; civil_from_days(z, y, m, d); (void)d; std::string v = ${val}; r.push_back(v); tally[${p === "weekday" ? "v" : "std::stoi(v)"}]++; }\n  for (auto& [k, c] : tally) std::cout << k << "\\t" << c << "\\n"; }`; },
+    psHelpers: ["dates"], cppHelpers: ["cstdioinc", "dates", "mapinc"] },
+};
+
 export function addPowerShell(dict: Entry[]) {
+  for (const e of dict) {
+    const f = FN[e.id]; if (!f) continue;
+    e.fn = { ...(e.fn || {}) }; if (!e.fn.ps) { e.fn.ps = f.ps; e.psHelpers = [...new Set([...(e.psHelpers || []), "num", ...f.psHelpers])]; }
+    if (!e.fn.cpp) { e.fn.cpp = f.cpp; e.cppNeeds = [...new Set([...(e.cppNeeds || []), "table"])]; e.cppHelpers = [...new Set([...(e.cppHelpers || []), ...f.cppHelpers])]; }
+  }
   for (const e of dict) {
     const c = CPP[e.id]; if (!c || e.cpp || e.fn?.cpp) continue;
     e.cpp = c[0]; e.cppNeeds = [...new Set([...(e.cppNeeds || []), ...c[1]])]; e.cppHelpers = [...new Set([...(e.cppHelpers || []), ...c[2]])]; delete e.why;
