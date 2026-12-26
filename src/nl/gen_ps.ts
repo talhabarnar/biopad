@@ -4,7 +4,7 @@ import { Expr, emit, derive, pretty } from "./expr";
 import { Backend, BlockOut, inlineFuncs } from "./gen_common";
 import { BY_ID } from "./dict";
 import { render, HELPERS, Env, SlotVal } from "./dict/core";
-import { psStatOp } from "./ps_stats";
+import { psStatOp, psMatrixOp } from "./ps_stats";
 
 const Q = (s: string) => "'" + s.replace(/'/g, "''") + "'";       // a literal PowerShell string
 const CMP: Record<string, string> = { ">": "-gt", "<": "-lt", ">=": "-ge", "<=": "-le", "==": "-eq", "!=": "-ne" };
@@ -85,6 +85,7 @@ type DK = "none" | "rows" | "seqs" | "lines" | "files" | "json";
 export class PsGen implements Backend {
   lang = "ps" as const; ext = ".ps1"; comment = "#"; packages = new Set<string>();
   helpers = new Set<string>(); extra = new Map<string, string>();
+  matrices = new Set<string>();
   data: DK = "none"; v = ""; unit = ""; folder: string | null = null; argv = false; counts = false;
   funcs = new Map<string, { params: string[]; body: Expr }>(); vectors = new Set<string>();
   constructor(_ops: Op[]) { /* nothing to plan ahead */ }
@@ -200,7 +201,7 @@ export class PsGen implements Backend {
         if (o.values) L.push(`$${o.name} = @(${o.values.join(", ")})`);
         else { const [a, b, st] = o.range!; L.push(`$${o.name} = @(for ($i = ${this.e(a)}; $i -le ${this.e(b)} + 1e-9; $i += ${st ? this.e(st) : "1"}) { $i })`); }
         L.push(`Write-Output "${o.name} = $($${o.name} -join ', ')"`); this.vectors.add(o.name); break;
-      case "matrix": return no("Matrices aren't available in PowerShell here.");
+      case "matrix": { this.matrices.add(o.name); this.extra.set("curvefit", HELPERS.ps.curvefit); this.extra.set("matps", HELPERS.ps.matps); L.push(...psMatrixOp(o)!); break; }
       case "update": {
         const r = this.e(o.expr);
         if (this.vectors.has(o.name)) L.push(`$${o.name} = @($${o.name} | ForEach-Object { ${o.op === "^" ? `[math]::Pow($_, ${r})` : `$_ ${o.op} ${r}`} })`, `Write-Output "${o.name} = $($${o.name} -join ', ')"`);
@@ -235,7 +236,7 @@ export class PsGen implements Backend {
       }
       case "limit": { this.helpers.add("calc"); const to = o.to.k === "var" && o.to.n === "oo" ? "[double]::PositiveInfinity" : this.e(o.to); L.push(`Write-Output "limit = $(Get-Limit { param($${o.v}) ${this.e(inlineFuncs(o.expr, this.funcs, true))} } (${to}))"`); break; }
       case "algebra": return no("PowerShell has no computer algebra.");
-      case "matop": return no("Matrices aren't available in PowerShell here.");
+      case "matop": { this.extra.set("curvefit", HELPERS.ps.curvefit); this.extra.set("matps", HELPERS.ps.matps); L.push(...psMatrixOp(o)!); break; }
       case "primes": this.helpers.add("primes"); L.push(`$primes = Get-Primes ${o.upto}`, `Write-Output "$($primes.Count) primes up to ${o.upto}: $($primes -join ' ')"`); break;
       case "fib": this.helpers.add("fib"); L.push(`Write-Output ((Get-Fibonacci ${o.n}) -join ' ')`); break;
       case "isprime": this.helpers.add("isprime"); L.push(`$n = ${this.e(o.n)}`, `if (Test-Prime $n) { Write-Output "$n is prime" } else { Write-Output "$n is not prime" }`); break;

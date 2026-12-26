@@ -734,3 +734,31 @@ for (const e of MATH) {
   add("extrema", (s) => { const d = dOf(ex(s, "f"), "x"), d2 = dOf(d, "x");
     return L(`foreach ($p in (Find-Roots ${sb(d, "x")})) { $k = & ${sb(d2, "x")} $p; $fv = & ${sb(ex(s, "f"), "x")} $p`, `  Write-Output ("x = $p  f(x) = $fv  " + $(if ($k -gt 0) { 'minimum' } elseif ($k -lt 0) { 'maximum' } else { 'flat point' })) }`); }, ["calc"]);
 }
+
+// ------------------------------------------------------------------ PowerShell for the matrix sentences
+{
+  const byId = (id: string) => MATH.find((e) => e.id === id)!;
+  const set = (id: string, code: string) => { const e = byId(id); e.ps = code; e.psHelpers = [...new Set([...(e.psHelpers || []), "curvefit", "matps"])]; };
+  set("identity", L("{out} = New-Matrix {k} {k}; for ($mi = 0; $mi -lt {k}; $mi++) { {out}[$mi][$mi] = 1 }", "Show-Matrix {out}"));
+  set("zeros", L("{out} = New-Matrix {k} {m}", "Show-Matrix {out}"));
+  set("trace", L("{out} = 0.0; for ($mi = 0; $mi -lt {A}.Count; $mi++) { {out} += {A}[$mi][$mi] }", `Write-Output "trace: $({out})"`));
+  set("matpow", L("{out} = Copy-Matrix {A}; for ($mi = 1; $mi -lt {k}; $mi++) { {out} = Get-MatMul {out} {A} }", "Show-Matrix {out}"));
+  set("matadd", L("{out} = Copy-Matrix {A}; for ($mi = 0; $mi -lt {out}.Count; $mi++) { for ($mj = 0; $mj -lt {out}[$mi].Count; $mj++) { {out}[$mi][$mj] += {B}[$mi][$mj] } }", "Show-Matrix {out}"));
+  set("matsub", L("{out} = Copy-Matrix {A}; for ($mi = 0; $mi -lt {out}.Count; $mi++) { for ($mj = 0; $mj -lt {out}[$mi].Count; $mj++) { {out}[$mi][$mj] -= {B}[$mi][$mj] } }", "Show-Matrix {out}"));
+  set("matscale", L("{out} = Copy-Matrix {A}; foreach ($row in {out}) { for ($mj = 0; $mj -lt $row.Count; $mj++) { $row[$mj] *= {k} } }", "Show-Matrix {out}"));
+  set("fnorm", L("{out} = 0.0; foreach ($row in {A}) { foreach ($x in $row) { {out} += $x * $x } }; {out} = [math]::Sqrt({out})", `Write-Output "norm: $({out})"`));
+  set("outer", L("$oa = {xs}; $ob = {ys}; {out} = New-Matrix $oa.Count $ob.Count", "for ($mi = 0; $mi -lt $oa.Count; $mi++) { for ($mj = 0; $mj -lt $ob.Count; $mj++) { {out}[$mi][$mj] = $oa[$mi] * $ob[$mj] } }", "Show-Matrix {out}"));
+  set("cholesky", L("$n = {A}.Count; $low = New-Matrix $n $n",
+    "for ($mi = 0; $mi -lt $n; $mi++) { for ($mj = 0; $mj -le $mi; $mj++) { $s = {A}[$mi][$mj]; for ($mk = 0; $mk -lt $mj; $mk++) { $s -= $low[$mi][$mk] * $low[$mj][$mk] }; $low[$mi][$mj] = $(if ($mi -eq $mj) { [math]::Sqrt($s) } else { $s / $low[$mj][$mj] }) } }",
+    "Show-Matrix $low"));
+  set("qr", L("$qr = Get-QR {A}", "Write-Output 'Q ='", "Show-Matrix $qr[0]", "Write-Output 'R ='", "Show-Matrix $qr[1]"));
+  set("svd", L("# singular values = square roots of the eigenvalues of A'A", "$ev = Get-Eigenvalues (Get-MatMul (Get-Transpose {A}) {A})", `Write-Output ("singular values: " + (($ev | ForEach-Object { [math]::Sqrt([math]::Max(0.0, $_)) }) -join ', '))`));
+  set("cond", L("$ev = @(Get-Eigenvalues (Get-MatMul (Get-Transpose {A}) {A}) | ForEach-Object { [math]::Sqrt([math]::Max(0.0, $_)) })", "{out} = $ev[0] / $ev[-1]", `Write-Output "condition number: $({out})"`));
+  set("pinv", L("# (A'A)^-1 A' (A with independent columns)", "{out} = Get-MatMul (Get-Inverse (Get-MatMul (Get-Transpose {A}) {A})) (Get-Transpose {A})", "Show-Matrix {out}"));
+  set("lu", L("$n = {A}.Count; $up = Copy-Matrix {A}; $low = New-Matrix $n $n; $perm = @(0..($n - 1))",
+    "for ($c = 0; $c -lt $n; $c++) { $p = $c; for ($r = $c + 1; $r -lt $n; $r++) { if ([math]::Abs($up[$r][$c]) -gt [math]::Abs($up[$p][$c])) { $p = $r } }",
+    "  if ($p -ne $c) { $t = $up[$p]; $up[$p] = $up[$c]; $up[$c] = $t; $t = $low[$p]; $low[$p] = $low[$c]; $low[$c] = $t; $t = $perm[$p]; $perm[$p] = $perm[$c]; $perm[$c] = $t }",
+    "  for ($r = $c + 1; $r -lt $n; $r++) { $f = $up[$r][$c] / $up[$c][$c]; $low[$r][$c] = $f; for ($mk = $c; $mk -lt $n; $mk++) { $up[$r][$mk] -= $f * $up[$c][$mk] } } }",
+    "for ($mi = 0; $mi -lt $n; $mi++) { $low[$mi][$mi] = 1 }",
+    "Write-Output ('row order (P): ' + ($perm -join ', ')); Write-Output 'L ='; Show-Matrix $low; Write-Output 'U ='; Show-Matrix $up"));
+}

@@ -182,3 +182,55 @@ export function psStatOp(o: Op, tbl: string | null, vec: (c: string) => string):
   return null;
 }
 const psp = (c: string) => (/^[A-Za-z_]\w*$/.test(c) ? c : Q(c));
+
+// ---------------------------------------------------------------- matrices (jagged arrays of doubles)
+helper("ps", "matps", R`function New-Matrix([int]$r, [int]$c) { return ,@(for ($i = 0; $i -lt $r; $i++) { ,(New-Object double[] $c) }) }
+function Copy-Matrix($M) { return ,@(foreach ($row in $M) { ,([double[]]$row.Clone()) }) }
+function Show-Matrix($M) { foreach ($row in $M) { Write-Output ('[' + (($row | ForEach-Object { '{0,10:G6}' -f $_ }) -join ' ') + ' ]') } }
+function Get-MatMul($L1, $L2) { $n = $L1.Count; $mc = $L2[0].Count; $k = $L2.Count; $out = New-Matrix $n $mc
+    for ($i = 0; $i -lt $n; $i++) { for ($j = 0; $j -lt $mc; $j++) { $s = 0.0; for ($l = 0; $l -lt $k; $l++) { $s += $L1[$i][$l] * $L2[$l][$j] }; $out[$i][$j] = $s } }; return ,$out }
+function Get-Transpose($M) { $out = New-Matrix $M[0].Count $M.Count; for ($i = 0; $i -lt $M.Count; $i++) { for ($j = 0; $j -lt $M[0].Count; $j++) { $out[$j][$i] = $M[$i][$j] } }; return ,$out }
+function Get-Det($M) { $a = Copy-Matrix $M; $n = $a.Count; $det = 1.0
+    for ($c = 0; $c -lt $n; $c++) { $p = $c; for ($r = $c + 1; $r -lt $n; $r++) { if ([math]::Abs($a[$r][$c]) -gt [math]::Abs($a[$p][$c])) { $p = $r } }
+        if ([math]::Abs($a[$p][$c]) -lt 1e-300) { return 0.0 }; if ($p -ne $c) { $t = $a[$p]; $a[$p] = $a[$c]; $a[$c] = $t; $det = -$det }; $det *= $a[$c][$c]
+        for ($r = $c + 1; $r -lt $n; $r++) { $f = $a[$r][$c] / $a[$c][$c]; for ($k = $c; $k -lt $n; $k++) { $a[$r][$k] -= $f * $a[$c][$k] } } }
+    return $det }
+function Get-Inverse($M) { $n = $M.Count; $out = New-Matrix $n $n
+    for ($j = 0; $j -lt $n; $j++) { $e = New-Object double[] $n; $e[$j] = 1; $col = Invoke-Solve $M $e; for ($i = 0; $i -lt $n; $i++) { $out[$i][$j] = $col[$i] } }; return ,$out }
+function Get-Rank($M) { $a = Copy-Matrix $M; $rows = $a.Count; $cols = $a[0].Count; $rk = 0
+    for ($c = 0; $c -lt $cols -and $rk -lt $rows; $c++) { $p = $rk; for ($r = $rk; $r -lt $rows; $r++) { if ([math]::Abs($a[$r][$c]) -gt [math]::Abs($a[$p][$c])) { $p = $r } }
+        if ([math]::Abs($a[$p][$c]) -lt 1e-10) { continue }; $t = $a[$p]; $a[$p] = $a[$rk]; $a[$rk] = $t
+        for ($r = $rk + 1; $r -lt $rows; $r++) { $f = $a[$r][$c] / $a[$rk][$c]; for ($k = $c; $k -lt $cols; $k++) { $a[$r][$k] -= $f * $a[$rk][$k] } }; $rk++ }
+    return $rk }
+function Get-QR($M) {
+    # Gram-Schmidt: returns @(Q, R)
+    $n = $M.Count; $mc = $M[0].Count; $qm = New-Matrix $n $mc; $rm = New-Matrix $mc $mc
+    for ($j = 0; $j -lt $mc; $j++) { $v = New-Object double[] $n; for ($i = 0; $i -lt $n; $i++) { $v[$i] = $M[$i][$j] }
+        for ($k = 0; $k -lt $j; $k++) { $d = 0.0; for ($i = 0; $i -lt $n; $i++) { $d += $qm[$i][$k] * $M[$i][$j] }; $rm[$k][$j] = $d; for ($i = 0; $i -lt $n; $i++) { $v[$i] -= $d * $qm[$i][$k] } }
+        $nn = 0.0; foreach ($x in $v) { $nn += $x * $x }; $nn = [math]::Sqrt($nn); $rm[$j][$j] = $nn; for ($i = 0; $i -lt $n; $i++) { $qm[$i][$j] = $(if ($nn -gt 1e-300) { $v[$i] / $nn } else { 0.0 }) } }
+    return @(,$qm) + @(,$rm) }
+function Get-Eigenvalues($M) {
+    # unshifted QR iterations; fine for small matrices with real eigenvalues
+    $a = Copy-Matrix $M; for ($it = 0; $it -lt 500; $it++) { $qr = Get-QR $a; $a = Get-MatMul $qr[1] $qr[0] }
+    return @(0..($a.Count - 1) | ForEach-Object { $a[$_][$_] } | Sort-Object -Descending) }`);
+
+/** PowerShell for "A = [[1, 2], [3, 4]]" and the matrix operations; null when not handled. */
+export function psMatrixOp(o: Op): string[] | null {
+  if (o.t === "matrix") {
+    const rows = o.rows.map((r) => `,([double[]]@(${r.join(", ")}))`).join("; ");
+    return [`$${o.name} = @(${rows})`, `Write-Output '${o.name} ='`, `Show-Matrix $${o.name}`];
+  }
+  if (o.t === "matop") {
+    const a = `$${o.a}`, b = o.b ? `$${o.b}` : "";
+    switch (o.op) {
+      case "det": return [`Write-Output ("determinant: " + (Get-Det ${a}))`];
+      case "rank": return [`Write-Output ("rank: " + (Get-Rank ${a}))`];
+      case "eigen": return [`Write-Output ("eigenvalues: " + ((Get-Eigenvalues ${a}) -join ', '))`];
+      case "solve": return [`Write-Output ("solution: " + ((Invoke-Solve ${a} ([double[]]@(${b}))) -join ', '))`];
+      case "inverse": return [`Write-Output 'inverse:'`, `Show-Matrix (Get-Inverse ${a})`];
+      case "transpose": return [`Write-Output 'transpose:'`, `Show-Matrix (Get-Transpose ${a})`];
+      case "mul": return [`Write-Output '${o.a} x ${o.b} ='`, `Show-Matrix (Get-MatMul ${a} ${b})`];
+    }
+  }
+  return null;
+}
