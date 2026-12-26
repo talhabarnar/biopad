@@ -179,8 +179,51 @@ $tau = $s / [math]::Sqrt(($n0 - $tiesX[0]) * ($n0 - $tiesY[0])); $mm = $n * ($n 
 $var = ($mm * (2 * $n + 5) - $tiesX[2] - $tiesY[2]) / 18 + (2 * $tiesX[0] * $tiesY[0]) / $mm + $tiesX[1] * $tiesY[1] / (9 * $mm * ($n - 2)); $z = $s / [math]::Sqrt($var)
 $sl = @($slopes | Sort-Object); $c = $sl.Count; $sen = if ($c % 2) { $sl[($c - 1) / 2] } else { ($sl[$c / 2 - 1] + $sl[$c / 2]) / 2 }
 Write-Output ("Kendall tau = {0:F4}, p = {1:G4} (n = {2}); Sen's slope = {3:G5} per unit of {x:txt}" -f $tau, (Get-GammaQ 0.5 ($z * $z / 2)), $n, $sen)`, ["pdist"]],
+  orf: [R`foreach ($r in {df}) { $o = Get-LongestOrf $r.seq; $p = $o[1]; Write-Output ("$($r.id) $($o[0]) length $($p.Length) aa: " + $p.Substring(0, [math]::Min(60, $p.Length)) + $(if ($p.Length -gt 60) { '...' } else { '' })) }`, ["translate", "revcomp", "orfps"]],
+  one_orfs: [R`$o = Get-LongestOrf {s}; Write-Output ("longest ORF: $($o[0]) strand, length $($o[1].Length) aa: " + $(if ($o[1]) { $o[1] } else { '(none)' }))`, ["translate", "revcomp", "orfps"]],
+  dup_seqs: [R`$groups = [ordered]@{}; foreach ($r in {df}) { $k = $r.seq.ToUpper(); if (-not $groups.Contains($k)) { $groups[$k] = New-Object System.Collections.Generic.List[string] }; $groups[$k].Add($r.id) }
+$dups = @($groups.Values | Where-Object { $_.Count -gt 1 }); Write-Output "$($dups.Count) groups of identical sequences"
+$dups | Select-Object -First 50 | ForEach-Object { Write-Output ("   " + ($_ -join ', ')) }`],
+  length_hist: [R`$len = @({df} | ForEach-Object { $_.seq.Length }); $sl = @($len | Sort-Object); $m = $len | Measure-Object -Minimum -Maximum
+Write-Output "lengths: min $($m.Minimum)  median $($sl[[math]::Floor($sl.Count / 2)])  max $($m.Maximum)"
+Write-Output "(switch to Python or R for the histogram)"`],
+  gc_hist: [R`$gc = @({df} | ForEach-Object { 100 * (Get-GC $_.seq) }); $m = $gc | Measure-Object -Average -Minimum -Maximum
+Write-Output ("GC %: mean {0:F2}, min {1:F2}, max {2:F2}" -f $m.Average, $m.Minimum, $m.Maximum)
+Write-Output "(switch to Python or R for the histogram)"`, ["gc"]],
+  aa_comp: [R`$counts = [ordered]@{}; $total = 0; foreach ($r in {df}) { foreach ($ch in $r.seq.ToUpper().TrimEnd('*').ToCharArray()) { $k = [string]$ch; if ($counts.Contains($k)) { $counts[$k] += 1 } else { $counts[$k] = 1 }; $total++ } }
+$keys = @($counts.Keys); @(0..($keys.Count - 1)) | Sort-Object @{ Expression = { $counts[$keys[$_]] }; Descending = $true }, @{ Expression = { $_ } } | ForEach-Object { $k = $keys[$_]; Write-Output ("{0} {1,8} {2,6:F2}%" -f $k, $counts[$k], (100 * $counts[$k] / $total)) }`],
+  codon_usage: [R`$codons = @{}; $total = 0; foreach ($r in {df}) { $sq = $r.seq.ToUpper(); for ($i = 0; $i + 2 -lt $sq.Length; $i += 3) { $codons[$sq.Substring($i, 3)] += 1; $total++ } }
+$codons.Keys | Sort-Object -CaseSensitive | ForEach-Object { Write-Output ("{0} {1} {2} {3:F1} per 1000" -f $_, (Get-Protein $_), $codons[$_], (1000 * $codons[$_] / $total)) }`, ["translate"]],
+  protein_stats: [R`$mass = @{ A = 71.0788; R = 156.1875; N = 114.1038; D = 115.0886; C = 103.1388; E = 129.1155; Q = 128.1307; G = 57.0519; H = 137.1411; I = 113.1594; L = 113.1594; K = 128.1741; M = 131.1926; F = 147.1766; P = 97.1167; S = 87.0782; T = 101.1051; W = 186.2132; Y = 163.1760; V = 99.1326 }
+$kd = @{ A = 1.8; R = -4.5; N = -3.5; D = -3.5; C = 2.5; E = -3.5; Q = -3.5; G = -0.4; H = -3.2; I = 4.5; L = 3.8; K = -3.9; M = 1.9; F = 2.8; P = -1.6; S = -0.8; T = -0.7; W = -0.9; Y = -1.3; V = 4.2 }
+$pka = @{ Nterm = 7.5; Cterm = 3.55; K = 10.0; R = 12.0; H = 5.98; D = 4.05; E = 4.45; C = 9.0; Y = 10.0 }   # ExPASy / Bjellqvist values
+function Get-Charge([string]$sq, [double]$ph) { $cnt = @{}; foreach ($ch in $sq.ToCharArray()) { $cnt[[string]$ch] += 1 }
+  $pos = 1 / (1 + [math]::Pow(10, $ph - $pka.Nterm)); foreach ($a in 'K', 'R', 'H') { $pos += [int]$cnt[$a] / (1 + [math]::Pow(10, $ph - $pka[$a])) }
+  $neg = 1 / (1 + [math]::Pow(10, $pka.Cterm - $ph)); foreach ($a in 'D', 'E', 'C', 'Y') { $neg += [int]$cnt[$a] / (1 + [math]::Pow(10, $pka[$a] - $ph)) }
+  return $pos - $neg }
+Write-Output ("{0,-16}{1,8}{2,12}{3,8}{4,8}" -f 'id', 'length', 'MW (Da)', 'pI', 'GRAVY')
+foreach ($r in {df}) { $p = -join @($r.seq.ToUpper().TrimEnd('*').ToCharArray() | Where-Object { $mass.ContainsKey([string]$_) })
+  $mw = 18.015; $gr = 0.0; foreach ($ch in $p.ToCharArray()) { $mw += $mass[[string]$ch]; $gr += $kd[[string]$ch] }
+  $lo = 0.0; $hi = 14.0; for ($i = 0; $i -lt 60; $i++) { $mid = ($lo + $hi) / 2; if ((Get-Charge $p $mid) -gt 0) { $lo = $mid } else { $hi = $mid } }
+  Write-Output ("{0,-16}{1,8}{2,12:F1}{3,8:F2}{4,8:F3}" -f $r.id, $p.Length, $mw, (($lo + $hi) / 2), ($gr / $p.Length)) }`],
+  primer_check: [R`$p = {s}; $n = $p.Length; $gc = @($p.ToCharArray() | Where-Object { $_ -eq 'G' -or $_ -eq 'C' }).Count
+$tm = if ($n -lt 14) { 2 * ($n - $gc) + 4 * $gc } else { 64.9 + 41 * ($gc - 16.4) / $n }; $rc = Get-ReverseComplement $p
+$longest = 0; for ($shift = -$n + 1; $shift -lt $n; $shift++) { $run = 0; for ($i = 0; $i -lt $n; $i++) { $j = $i + $shift; if ($j -ge 0 -and $j -lt $n -and $p[$i] -eq $rc[$j]) { $run++; $longest = [math]::Max($longest, $run) } else { $run = 0 } } }
+$runs = ([regex]::Matches($p, '(.)\1*') | ForEach-Object { $_.Length } | Measure-Object -Maximum).Maximum
+$tail = $p.Substring([math]::Max(0, $n - 5)); $clamp = @($tail.ToCharArray() | Where-Object { $_ -eq 'G' -or $_ -eq 'C' }).Count; $gcp = 100 * $gc / $n
+$checks = @(@('length', $n, ($n -ge 18 -and $n -le 25), '18-25'), @('GC %', [math]::Round($gcp, 1), ($gcp -ge 40 -and $gcp -le 60), '40-60'), @('Tm (C)', [math]::Round($tm, 1), ($tm -ge 52 -and $tm -le 65), '52-65'),
+  @('GC clamp (G/C in last 5)', $clamp, ($clamp -ge 1 -and $clamp -le 3), '1-3'), @('longest single-base run', $runs, ($runs -le 4), '4 or less'), @('self-complementary stretch', $longest, ($longest -le 4), '4 or less'))
+foreach ($c in $checks) { Write-Output ("{0,-28}{1,8}   {2} ({3})" -f $c[0], $c[1], $(if ($c[2]) { 'ok' } else { 'check' }), $c[3]) }`, ["revcomp"]],
 };
 
+helper("ps", "orfps", R`function Get-LongestOrf([string]$seq) {
+    # longest ATG...stop open reading frame on either strand: @(strand, protein)
+    $best = @('+', '')
+    foreach ($st in @(@('+', $seq.ToUpper()), @('-', (Get-ReverseComplement $seq.ToUpper())))) {
+        for ($frame = 0; $frame -lt 3; $frame++) { if ($st[1].Length -le $frame) { continue }
+            foreach ($piece in (Get-Protein $st[1].Substring($frame)).Split('*')) { $m = $piece.IndexOf('M'); if ($m -ge 0 -and $piece.Length - $m -gt $best[1].Length) { $best = @($st[0], $piece.Substring($m)) } } } }
+    return ,$best
+}`);
 helper("cpp", "cstdioinc", "#include <cstdio>");
 helper("ps", "ksexact", R`function Get-KsCdf([int]$n, [double]$d) {
     # P(D_n < d), two-sided one-sample Kolmogorov statistic (Marsaglia, Tsang & Wang 2003)
