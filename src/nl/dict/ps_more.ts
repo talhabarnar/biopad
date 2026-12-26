@@ -214,6 +214,23 @@ $tail = $p.Substring([math]::Max(0, $n - 5)); $clamp = @($tail.ToCharArray() | W
 $checks = @(@('length', $n, ($n -ge 18 -and $n -le 25), '18-25'), @('GC %', [math]::Round($gcp, 1), ($gcp -ge 40 -and $gcp -le 60), '40-60'), @('Tm (C)', [math]::Round($tm, 1), ($tm -ge 52 -and $tm -le 65), '52-65'),
   @('GC clamp (G/C in last 5)', $clamp, ($clamp -ge 1 -and $clamp -le 3), '1-3'), @('longest single-base run', $runs, ($runs -le 4), '4 or less'), @('self-complementary stretch', $longest, ($longest -le 4), '4 or less'))
 foreach ($c in $checks) { Write-Output ("{0,-28}{1,8}   {2} ({3})" -f $c[0], $c[1], $(if ($c[2]) { 'ok' } else { 'check' }), $c[3]) }`, ["revcomp"]],
+  mm_fit: [R`$pts = @({df} | ForEach-Object { $a1 = ConvertTo-Number $_.({s}); $b1 = ConvertTo-Number $_.({v}); if ($null -ne $a1 -and $null -ne $b1) { ,@($a1, $b1) } })
+$sv = [double[]]@($pts | ForEach-Object { $_[0] }); $vv = [double[]]@($pts | ForEach-Object { $_[1] }); $ss = @($sv | Sort-Object)
+$fit = Invoke-CurveFit { param($x, $p) $p[0] * $x / ($p[1] + $x) } $sv $vv @((($vv | Measure-Object -Maximum).Maximum), $(if ($ss.Count % 2) { $ss[($ss.Count - 1) / 2] } else { ($ss[$ss.Count / 2 - 1] + $ss[$ss.Count / 2]) / 2 }))
+Write-Output ("Vmax = {0:F4} (SE {1:F4}), Km = {2:F4} (SE {3:F4})" -f $fit[0][0], $fit[1][0], $fit[0][1], $fit[1][1])`, ["curvefit"]],
+  dose_response: [R`$pts = @({df} | ForEach-Object { $a1 = ConvertTo-Number $_.({x}); $b1 = ConvertTo-Number $_.({y}); if ($null -ne $a1 -and $null -ne $b1 -and $a1 -gt 0) { ,@($a1, $b1) } })
+$xv = [double[]]@($pts | ForEach-Object { $_[0] }); $yv = [double[]]@($pts | ForEach-Object { $_[1] }); $xs = @($xv | Sort-Object)
+$med = if ($xs.Count % 2) { $xs[($xs.Count - 1) / 2] } else { ($xs[$xs.Count / 2 - 1] + $xs[$xs.Count / 2]) / 2 }
+$fit = Invoke-CurveFit { param($x, $p) $p[0] + ($p[1] - $p[0]) / (1 + [math]::Pow($x / $p[2], $p[3])) } $xv $yv @((($yv | Measure-Object -Minimum).Minimum), (($yv | Measure-Object -Maximum).Maximum), $med, 1.0)
+$names = 'bottom', 'top', 'IC50/EC50', 'Hill slope'
+for ($j = 0; $j -lt 4; $j++) { Write-Output ("{0,-11} {1,10:F4}  (SE {2:F4})" -f $names[$j], $fit[0][$j], $fit[1][$j]) }
+Write-Output "(switch to Python or R for the plot)"`, ["curvefit"]],
+  growth_rate: [R`$d = @({df} | ForEach-Object { $t = ConvertTo-Number $_.({x}); $v = ConvertTo-Number $_.({y}); if ($null -ne $t -and $null -ne $v -and $v -gt 0) { ,@($t, [math]::Log($v)) } } | Sort-Object { $_[0] })
+$w = [math]::Min(4, $d.Count); $best = [double]::NegativeInfinity; $at = 0
+for ($i = 0; $i + $w -le $d.Count; $i++) { $mx = 0.0; $my = 0.0; for ($j = $i; $j -lt $i + $w; $j++) { $mx += $d[$j][0]; $my += $d[$j][1] }; $mx /= $w; $my /= $w
+  $sxy = 0.0; $sxx = 0.0; for ($j = $i; $j -lt $i + $w; $j++) { $sxy += ($d[$j][0] - $mx) * ($d[$j][1] - $my); $sxx += ($d[$j][0] - $mx) * ($d[$j][0] - $mx) }; if ($sxy / $sxx -gt $best) { $best = $sxy / $sxx; $at = $i } }
+Write-Output "steepest exponential phase: {x:txt} $($d[$at][0]) to $($d[$at + $w - 1][0])"
+Write-Output ("specific growth rate = {0:F4} per unit of {x:txt}; doubling time = {1:F4}" -f $best, ([math]::Log(2) / $best))`],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0
@@ -257,6 +274,36 @@ foreach ($r in {df}) { $sp = Get-Span $r; $mid = [math]::Floor(($sp[0] + $sp[1])
 Write-Output "$within of $(@({df}).Count) rows lie within 1 kb of a TSS (negative = upstream)"`, ["gcols"]],
 };
 
+helper("ps", "curvefit", R`function Invoke-Solve($mat, $rhs) {
+    # Gauss-Jordan with partial pivoting on copies
+    $m = $rhs.Count; $M2 = @(foreach ($row in $mat) { ,([double[]]$row.Clone()) }); $v = [double[]]$rhs.Clone()
+    for ($c = 0; $c -lt $m; $c++) { $piv = $c; for ($r = $c + 1; $r -lt $m; $r++) { if ([math]::Abs($M2[$r][$c]) -gt [math]::Abs($M2[$piv][$c])) { $piv = $r } }
+        $tmp = $M2[$c]; $M2[$c] = $M2[$piv]; $M2[$piv] = $tmp; $tv = $v[$c]; $v[$c] = $v[$piv]; $v[$piv] = $tv
+        for ($r = 0; $r -lt $m; $r++) { if ($r -ne $c) { $fac = $M2[$r][$c] / $M2[$c][$c]; for ($j = $c; $j -lt $m; $j++) { $M2[$r][$j] -= $fac * $M2[$c][$j] }; $v[$r] -= $fac * $v[$c] } } }
+    for ($c = 0; $c -lt $m; $c++) { $v[$c] /= $M2[$c][$c] }; return ,$v
+}
+function Invoke-CurveFit([scriptblock]$model, [double[]]$xs, [double[]]$ys, [double[]]$start) {
+    # Levenberg-Marquardt least squares for y = model(x, p); returns @(parameters, standard errors)
+    $n = $xs.Count; $k = $start.Count; $lam = 1e-3; $par = [double[]]$start.Clone()
+    $sse = { param($q) $tot = 0.0; for ($i = 0; $i -lt $n; $i++) { $res = $ys[$i] - (& $model $xs[$i] $q); $tot += $res * $res }; $tot }
+    $normal = { param($q)
+        $JtJ = @(for ($a1 = 0; $a1 -lt $k; $a1++) { ,(New-Object double[] $k) }); $grad = New-Object double[] $k
+        for ($i = 0; $i -lt $n; $i++) { $f0 = & $model $xs[$i] $q; $res = $ys[$i] - $f0; $jac = New-Object double[] $k
+            for ($j = 0; $j -lt $k; $j++) { $hq = [double[]]$q.Clone(); $dd = 1e-6 * [math]::Max(1.0, [math]::Abs($q[$j])); $hq[$j] += $dd; $jac[$j] = ((& $model $xs[$i] $hq) - $f0) / $dd }
+            for ($a1 = 0; $a1 -lt $k; $a1++) { $grad[$a1] += $jac[$a1] * $res; for ($b1 = 0; $b1 -lt $k; $b1++) { $JtJ[$a1][$b1] += $jac[$a1] * $jac[$b1] } } }
+        return @(,$JtJ) + @(,$grad) }
+    $cur = & $sse $par
+    for ($it = 0; $it -lt 500; $it++) {
+        $ng = & $normal $par; $JtJ = $ng[0]; $grad = $ng[1]
+        for ($j = 0; $j -lt $k; $j++) { $JtJ[$j][$j] *= 1 + $lam }
+        $step = Invoke-Solve $JtJ $grad; $q = [double[]]$par.Clone(); for ($j = 0; $j -lt $k; $j++) { $q[$j] += $step[$j] }
+        $next = & $sse $q
+        if ($next -lt $cur) { $gain = $cur - $next; $par = $q; $cur = $next; $lam /= 10; if ($gain -lt 1e-12 * (1 + $cur)) { break } } else { $lam *= 10 }
+        if ($lam -gt 1e12) { break } }
+    $ng = & $normal $par; $s2 = $cur / ($n - $k); $se = New-Object double[] $k
+    for ($j = 0; $j -lt $k; $j++) { $e = New-Object double[] $k; $e[$j] = 1; $se[$j] = [math]::Sqrt($s2 * (Invoke-Solve $ng[0] $e)[$j]) }
+    return @(,$par) + @(,$se)
+}`);
 helper("ps", "orfps", R`function Get-LongestOrf([string]$seq) {
     # longest ATG...stop open reading frame on either strand: @(strand, protein)
     $best = @('+', '')
