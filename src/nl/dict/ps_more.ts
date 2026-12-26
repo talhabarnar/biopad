@@ -632,6 +632,40 @@ const CPP: Record<string, [string, string[], string[]]> = {
       for (size_t c = 0; c < r.size(); ++c) std::cout << (c ? "\t" : "") << r[c]; std::cout << "\n"; } else r.push_back(""); }
   if (outside) std::cout << outside << " unknowns fall outside the standards' range " << lo << " to " << hi << "\n"; }`, ["table"], ["cstdioinc"]],
   normality_by: [R`{ auto g = groups_of({df}, {y}, {g}); std::sort(g.begin(), g.end(), [](auto& a, auto& b) { return a.first < b.first; }); for (auto& [name, v] : g) { if (v.size() < 3) continue; shapiro_wilk(v, name + ": n = " + std::to_string(v.size()) + ", Shapiro-Wilk"); } }`, ["table", "tests"], []],
+  hwe: [R`{ int fi = {df}.idx("FORMAT"); std::vector<int> samples; std::regex gtre("[:/|]|^\\.$");
+  for (size_t c = fi + 1; c < {df}.cols.size(); ++c) { bool ok = true; for (auto& r : {df}.rows) if (!std::regex_search(r[c], gtre)) { ok = false; break; } if (ok) samples.push_back((int)c); }
+  int ci = {df}.idx("CHROM"), pi = {df}.idx("POS"); size_t total = 0, dev = 0; std::printf("%6s %6s %8s %4s %8s %9s %7s %10s\n", "CHROM", "POS", "hom_ref", "het", "hom_alt", "alt_freq", "chi2", "p_hwe");
+  for (auto& r : {df}.rows) { double rr = 0, ra = 0, aa = 0; for (int c : samples) { std::string gt = r[c].substr(0, r[c].find(':')); for (auto& ch : gt) if (ch == '|') ch = '/'; if (gt.find('.') != std::string::npos) continue;
+      size_t sl = gt.find('/'); std::string a = gt.substr(0, sl), b = sl == std::string::npos ? "" : gt.substr(sl + 1); int alt = (a != "0") + (sl != std::string::npos && b != "0"); if (alt == 0) rr++; else if (alt == 1) ra++; else aa++; }
+    double n = rr + ra + aa; if (n == 0) continue; double q = (ra + 2 * aa) / (2 * n), p = 1 - q, e[3] = {n * p * p, 2 * n * p * q, n * q * q}, o[3] = {rr, ra, aa}, chi = 0; for (int i = 0; i < 3; ++i) if (e[i] > 0) chi += (o[i] - e[i]) * (o[i] - e[i]) / e[i];
+    double pv = chisq_p_upper(chi, 1); if (total < 20) std::printf("%6s %6s %8.0f %4.0f %8.0f %9.4f %7.4f %10.6f\n", r[ci].c_str(), r[pi].c_str(), rr, ra, aa, q, chi, pv); ++total; dev += pv < 0.05; }
+  std::cout << dev << " of " << total << " variants deviate from Hardy-Weinberg at p < 0.05 (chi-square, 1 df)\n"; }`, ["table", "dist"], ["regexinc", "cstdioinc"]],
+  coverage: [R`{ auto sp = row_span({df}); auto ch = {df}.str(chrom_column({df})); bool hasFlag = has_col({df}, "FLAG"); auto flag = hasFlag ? {df}.num("FLAG") : std::vector<double>(sp.size(), 0);
+  std::map<std::string, std::vector<std::pair<double, double>>> by; for (size_t i = 0; i < sp.size(); ++i) if (((long)flag[i] & 0x904) == 0) by[ch[i]].push_back(sp[i]);
+  for (auto& [name, iv] : by) { double lo = INFINITY, hi = -INFINITY, bases = 0; std::vector<std::pair<double, int>> ev; for (auto& [s, e] : iv) { lo = std::min(lo, s); hi = std::max(hi, e); bases += e - s; ev.push_back({s, 1}); ev.push_back({e, -1}); }
+    std::sort(ev.begin(), ev.end()); int depth = 0, mx = 0; double covered = 0, last = lo; for (auto& [x, d] : ev) { if (depth > 0) covered += x - last; depth += d; mx = std::max(mx, depth); last = x; }
+    std::printf("%s: reads %zu, region %.0f-%.0f, mean depth %.2f, max %d, covered %.1f%%\n", name.c_str(), iv.size(), lo + 1, hi, bases / (hi - lo), mx, 100 * covered / (hi - lo)); }
+  std::cout << "(C++ prints the summary; switch to Python or R for the coverage plot)\n"; }`, ["table"], ["mapinc", "fninc", "cstdioinc", "gcols"]],
+  annotate: [R`{ auto genes = read_genomic({gff}, "gff"); { std::vector<std::vector<std::string>> only; int ti = genes.idx("type"); for (auto& r : genes.rows) if (r[ti] == "gene") only.push_back(r); if (!only.empty()) genes.rows = only; }
+  std::vector<std::string> gname; { int ai = genes.idx("attributes"), si = genes.idx("start"); for (auto& r : genes.rows) { std::string nm; for (const char* key : {"Name", "gene_name", "gene_id", "ID"}) { std::smatch m; std::regex re(std::string("(?:^|;)\\s*") + key + "[= ]\"?([^\";]+)"); if (std::regex_search(r[ai], m, re)) { nm = m[1].str(); break; } } gname.push_back(nm.empty() ? r[si] : nm); } }
+  int gs = genes.idx("seqid"), gb = genes.idx("start"), ge = genes.idx("end"), gst = genes.idx("strand");
+  auto sp = row_span({df}); auto ch = {df}.str(chrom_column({df})); {df}.cols.push_back("gene"); size_t hit = 0; std::vector<std::pair<std::string, int>> tally; std::map<std::string, size_t> at;
+  for (size_t i = 0; i < sp.size(); ++i) { std::string names; for (size_t g = 0; g < genes.rows.size(); ++g) { auto& r = genes.rows[g]; if (r[gs] == ch[i] && to_num(r[gb]) - 1 < sp[i].second && to_num(r[ge]) > sp[i].first) {
+        names += (names.empty() ? "" : ",") + gname[g]; auto it = at.find(gname[g]); if (it == at.end()) { at[gname[g]] = tally.size(); tally.push_back({gname[g], 1}); } else tally[it->second].second++; } }
+    {df}.rows[i].push_back(names); hit += !names.empty(); }
+  (void)gst; std::cout << hit << " of " << sp.size() << " rows overlap a gene\n"; std::stable_sort(tally.begin(), tally.end(), [](auto& a, auto& b) { return a.second > b.second; });
+  for (size_t i = 0; i < tally.size() && i < 15; ++i) std::printf("%-16s%6d\n", tally[i].first.c_str(), tally[i].second); }`, ["table", "genomic"], ["regexinc", "mapinc", "fninc", "cstdioinc", "gcols"]],
+  nearest_gene: [R`{ auto genes = read_genomic({gff}, "gff"); { std::vector<std::vector<std::string>> only; int ti = genes.idx("type"); for (auto& r : genes.rows) if (r[ti] == "gene") only.push_back(r); if (!only.empty()) genes.rows = only; }
+  std::vector<std::string> gname; { int ai = genes.idx("attributes"), si = genes.idx("start"); for (auto& r : genes.rows) { std::string nm; for (const char* key : {"Name", "gene_name", "gene_id", "ID"}) { std::smatch m; std::regex re(std::string("(?:^|;)\\s*") + key + "[= ]\"?([^\";]+)"); if (std::regex_search(r[ai], m, re)) { nm = m[1].str(); break; } } gname.push_back(nm.empty() ? r[si] : nm); } }
+  int gs = genes.idx("seqid"), gb = genes.idx("start"), ge = genes.idx("end"), gst = genes.idx("strand");
+  auto sp = row_span({df}); std::string cc = chrom_column({df}); auto ch = {df}.str(cc); {df}.cols.push_back("nearest_gene"); {df}.cols.push_back("distance_to_tss"); size_t within = 0;
+  std::printf("%6s %13s %16s\n", cc.c_str(), "nearest_gene", "distance_to_tss");
+  for (size_t i = 0; i < sp.size(); ++i) { double mid = std::floor((sp[i].first + sp[i].second) / 2); long best = -1; double bd = 0;
+    for (size_t g = 0; g < genes.rows.size(); ++g) { auto& r = genes.rows[g]; if (r[gs] != ch[i]) continue; double tss = r[gst] == "-" ? to_num(r[ge]) : to_num(r[gb]), d = mid - tss; if (best < 0 || std::fabs(d) < std::fabs(bd)) { best = (long)g; bd = d; } }
+    std::string nm = best < 0 ? "" : gname[best]; long dist = best < 0 ? 0 : (long)(genes.rows[best][gst] == "-" ? -bd : bd);
+    {df}.rows[i].push_back(nm); {df}.rows[i].push_back(best < 0 ? "" : std::to_string(dist)); if (best >= 0 && std::labs(dist) <= 1000) ++within;
+    if (i < 15) std::printf("%6s %13s %16ld\n", ch[i].c_str(), nm.c_str(), dist); }
+  std::cout << within << " of " << sp.size() << " rows lie within 1 kb of a TSS (negative = upstream)\n"; }`, ["table", "genomic"], ["regexinc", "mapinc", "fninc", "cstdioinc", "gcols"]],
 };
 
 
