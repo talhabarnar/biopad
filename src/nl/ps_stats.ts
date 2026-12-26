@@ -109,6 +109,22 @@ function Invoke-Logit($rows, [string]$ycol, [string[]]$xcols) {
     $d = Get-Design $rows $ycol $xcols; $fit = Get-LogitFit $d.X $d.Y
     Write-Output ("Logit regression of $ycol   n = $($fit.n)   log-likelihood = {0:F4}   pseudo R-squared = {1:F4}" -f $fit.ll, (1 - $fit.ll / $fit.ll0))
     Show-Coefficients (@('Intercept') + $xcols) $fit.beta $fit.se 0 $true
+}
+function Invoke-Poisson($rows, [string]$ycol, [string[]]$xcols) {
+    # Poisson regression (log link) by Newton-Raphson, starting from the log of the mean count
+    $d = Get-Design $rows $ycol $xcols; $dm = $d.X; $yv = $d.Y; $n = $dm.Count; $k = $dm[0].Count; $beta = New-Object double[] $k
+    $beta[0] = [math]::Log([math]::Max(1e-8, ($yv | Measure-Object -Average).Average))
+    for ($it = 0; $it -lt 100; $it++) {
+        $info = @(for ($a1 = 0; $a1 -lt $k; $a1++) { ,(New-Object double[] $k) }); $grad = New-Object double[] $k
+        for ($i = 0; $i -lt $n; $i++) { $eta = 0.0; for ($a1 = 0; $a1 -lt $k; $a1++) { $eta += $dm[$i][$a1] * $beta[$a1] }; $mu = [math]::Exp($eta)
+            for ($a1 = 0; $a1 -lt $k; $a1++) { $grad[$a1] += $dm[$i][$a1] * ($yv[$i] - $mu); for ($b1 = 0; $b1 -lt $k; $b1++) { $info[$a1][$b1] += $mu * $dm[$i][$a1] * $dm[$i][$b1] } } }
+        $step = Invoke-Solve $info $grad; $mx = 0.0; for ($a1 = 0; $a1 -lt $k; $a1++) { $beta[$a1] += $step[$a1]; $mx = [math]::Max($mx, [math]::Abs($step[$a1])) }
+        if ($mx -lt 1e-10) { break } }
+    $se = New-Object double[] $k; for ($j = 0; $j -lt $k; $j++) { $e = New-Object double[] $k; $e[$j] = 1; $se[$j] = [math]::Sqrt((Invoke-Solve $info $e)[$j]) }
+    $dev = 0.0; for ($i = 0; $i -lt $n; $i++) { $eta = 0.0; for ($a1 = 0; $a1 -lt $k; $a1++) { $eta += $dm[$i][$a1] * $beta[$a1] }; $mu = [math]::Exp($eta); $t1 = 0.0; if ($yv[$i] -gt 0) { $t1 = $yv[$i] * [math]::Log($yv[$i] / $mu) }; $dev += 2 * ($t1 - ($yv[$i] - $mu)) }
+    Write-Output ("Poisson regression (log link) of $ycol   n = $n   residual deviance = {0:F4} on {1} df" -f $dev, ($n - $k))
+    Show-Coefficients (@('Intercept') + $xcols) $beta $se 0 $true
+    Write-Output ('rate ratios: ' + ((0..($k - 1) | ForEach-Object { (@('Intercept') + $xcols)[$_] + ' ' + ('{0:F4}' -f [math]::Exp($beta[$_])) }) -join ', '))
 }`);
 
 helper("ps", "glmps", R`function Get-Dummies([string[]]$v) {

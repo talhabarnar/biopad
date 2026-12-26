@@ -157,10 +157,10 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | rename the file "run1.fastq" to "sample1.fastq" | `rename (the )?(file\|folder) … to …` | Py · R · C++ · PS |
 | delete the file "temp.txt" | `delete (the )?(file\|folder)? …`<br>`remove (the )?(file\|folder) …` | Py · R · C++ · PS |
 | create a folder "results\plots" | `(create\|make) (a \|the )?(new )?(folder\|directory) …`<br>`new folder …` | Py · R · C++ · PS |
-| zip "results" into "results.zip" | `(zip\|compress) … (into\|to\|as) …` | Py · R · PS |
-| unzip "data.zip" into "data" | `(unzip\|extract) … (into\|to) …`<br>`(unzip\|extract) …` | Py · R · PS |
-| decompress "reads.fastq.gz" | `(decompress\|gunzip\|ungzip) …` | Py · R · PS |
-| gzip "reads.fastq" | `(gzip\|compress) (the file )?… (with\|using) gzip`<br>`gzip …` | Py · PS |
+| zip "results" into "results.zip" | `(zip\|compress) … (into\|to\|as) …` | Py · R · C++ · PS |
+| unzip "data.zip" into "data" | `(unzip\|extract) … (into\|to) …`<br>`(unzip\|extract) …` | Py · R · C++ · PS |
+| decompress "reads.fastq.gz" | `(decompress\|gunzip\|ungzip) …` | Py · R · C++ · PS |
+| gzip "reads.fastq" | `(gzip\|compress) (the file )?… (with\|using) gzip`<br>`gzip …` | Py · C++ · PS |
 | size of "D:\data" | `(size\|disk usage) of …`<br>`how (big\|large) is …` | Py · R · C++ · PS |
 | find files named "*.bam" in "D:\runs" | `find (all )?files (named\|called\|matching) … in …`<br>`find (all )?files (named\|called\|matching) …`<br>`search for files (named\|matching) … in …` | Py · R · C++ · PS |
 | find files larger than 500 MB in "D:\" | `(find\|list\|show) files (larger\|bigger) than … ?(gb\|mb\|kb) in …`<br>`(find\|list\|show) files (larger\|bigger) than … ?(gb\|mb\|kb)` | Py · PS |
@@ -176,9 +176,9 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | how many lines in "reads.fastq" | `(how many lines (are )?in\|line count of\|count (the )?lines (in\|of)) …` | Py · R · C++ · PS |
 | first 8 lines of "reads.fastq" | `(show the )?first … lines (of\|in) …`<br>`head of …` | Py · R · C++ · PS |
 | last 5 lines of "run.log" | `(show the )?last … lines (of\|in) …`<br>`tail of …` | Py · R · C++ · PS |
-| watch "run.log" | `(follow\|watch) (the file )?…` | Py · PS |
-| back up "Documents\thesis" to "E:\backups" | `back ?up … to …( with (the )?date)?` | Py · PS |
-| open "report.pdf" with the default app | `open (the )?(file\|folder)? … (in\|with) (the default app\|explorer\|its app)`<br>`show … in explorer` | Py · PS |
+| watch "run.log" | `(follow\|watch) (the file )?…` | Py · C++ · PS |
+| back up "Documents\thesis" to "E:\backups" | `back ?up … to …( with (the )?date)?` | Py · C++ · PS |
+| open "report.pdf" with the default app | `open (the )?(file\|folder)? … (in\|with) (the default app\|explorer\|its app)`<br>`show … in explorer` | Py · C++ · PS |
 | show the current folder | `(show\|print\|what is) the current (folder\|directory)`<br>`where am i` | Py · R · C++ · PS |
 | change folder to "D:\runs" | `(change\|switch) (the current )?(folder\|directory) to …`<br>`cd (to )?…` | Py · R · C++ · PS |
 | download "https://example.org/data.csv" to "data.csv" | `download … (to\|as\|into) …`<br>`download …` | Py · R · PS |
@@ -187,45 +187,45 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| run "fastqc --version" | `run (the command )?…`<br>`execute …` | Py · R · PS |
-| run "samtools flagstat a.bam" and save the output to "flagstat.txt" | `run … and save (the )?(output\|result) (to\|in\|as) …` | Py · PS |
-| time how long "python align.py" takes | `(time\|measure) how long … takes`<br>`how long does … take` | Py · R · PS |
+| run "analysis.py" with python | `run (the script )?… (with\|in\|using) python` | Py · C++ · PS |
+| run "analysis.R" with Rscript | `run (the script )?… (with\|in\|using) (r\|rscript)` | Py · R · C++ · PS |
+| run "fastqc --version" | `run (the command )?…`<br>`execute …` | Py · R · C++ · PS |
+| run "samtools flagstat a.bam" and save the output to "flagstat.txt" | `run … and save (the )?(output\|result) (to\|in\|as) …` | Py · C++ · PS |
+| time how long "python align.py" takes | `(time\|measure) how long … takes`<br>`how long does … take` | Py · R · C++ · PS |
 | run "gzip -k {}" on every *.fastq file with 8 jobs at once | `run … on (each\|every) … file( in …)?( with … (jobs\|workers\|threads) at once\| in parallel with … (jobs\|workers\|threads))?` | Py · PS |
-| run "analysis.py" with python | `run (the script )?… (with\|in\|using) python` | Py · PS |
-| run "analysis.R" with Rscript | `run (the script )?… (with\|in\|using) (r\|rscript)` | Py · R · PS |
-| install the python package biopython | `install (the )?python (package\|library\|module) …`<br>`pip install …` | Py · R · PS |
-| install the R package ggplot2 | `install (the )?r (package\|library) …` | Py · R · PS |
-| install Git.Git with winget | `install … (with\|using) winget`<br>`winget install …` | Py · PS |
-| wait 5 seconds | `wait (for )?… (seconds\|second\|secs\|s)`<br>`sleep (for )?… (seconds\|second\|s)`<br>`pause (for )?… seconds` | Py · R · PS |
-| is samtools installed | `where is … installed`<br>`(find\|locate) the program …`<br>`is … installed` | Py · R · PS |
+| install the python package biopython | `install (the )?python (package\|library\|module) …`<br>`pip install …` | Py · R · C++ · PS |
+| install the R package ggplot2 | `install (the )?r (package\|library) …` | Py · R · C++ · PS |
+| install Git.Git with winget | `install … (with\|using) winget`<br>`winget install …` | Py · C++ · PS |
+| wait 5 seconds | `wait (for )?… (seconds\|second\|secs\|s)`<br>`sleep (for )?… (seconds\|second\|s)`<br>`pause (for )?… seconds` | Py · R · C++ · PS |
+| is samtools installed | `where is … installed`<br>`(find\|locate) the program …`<br>`is … installed` | Py · R · C++ · PS |
 
 ## System & network
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
 | show the running processes by memory | `(list\|show) (the )?(running )?(processes\|programs)( by (memory\|cpu))?`<br>`what is (using\|eating) (the most )?(memory\|cpu\|ram)` | Py · PS |
-| stop the process notepad | `(stop\|kill\|end\|close) (the )?(process\|program) …` | Py · PS |
-| is chrome running | `is … running` | Py · PS |
-| show the free disk space | `(show\|how much) (the )?(free )?disk space( is left)?`<br>`(show\|list) (the )?drives` | Py · PS |
-| show the memory usage | `(show\|how much) (the )?(memory\|ram)( usage\| is used\| is free)?` | Py · PS |
-| show the CPU usage | `(show\|what is) (the )?cpu (usage\|load)`<br>`how busy is the cpu` | Py · PS |
-| show the system information | `(show\|what are) (the )?(system\|computer\|pc) (info\|information\|specs\|specifications)`<br>`(what\|which) (windows\|os\|operating system) version` | Py · R · PS |
-| show the GPU | `(show\|what is\|which) (the )?(gpu\|graphics card\|video card)( info)?` | Py · PS |
-| show the GPU temperature | `(show\|what is) (the )?(cpu \|gpu )?temperature` | Py · PS |
-| show the uptime | `(show\|what is) (the )?uptime`<br>`when did (the )?(pc\|computer) (start\|boot)` | Py · PS |
-| who am I | `who am i`<br>`(show\|what is) (the\|my) user ?name` | Py · R · PS |
-| list the running services | `(list\|show) (the )?(running )?services` | PS |
+| stop the process notepad | `(stop\|kill\|end\|close) (the )?(process\|program) …` | Py · C++ · PS |
+| is chrome running | `is … running` | Py · C++ · PS |
+| show the free disk space | `(show\|how much) (the )?(free )?disk space( is left)?`<br>`(show\|list) (the )?drives` | Py · C++ · PS |
+| show the memory usage | `(show\|how much) (the )?(memory\|ram)( usage\| is used\| is free)?` | Py · C++ · PS |
+| show the CPU usage | `(show\|what is) (the )?cpu (usage\|load)`<br>`how busy is the cpu` | Py · C++ · PS |
+| show the system information | `(show\|what are) (the )?(system\|computer\|pc) (info\|information\|specs\|specifications)`<br>`(what\|which) (windows\|os\|operating system) version` | Py · R · C++ · PS |
+| show the GPU | `(show\|what is\|which) (the )?(gpu\|graphics card\|video card)( info)?` | Py · C++ · PS |
+| show the GPU temperature | `(show\|what is) (the )?(cpu \|gpu )?temperature` | Py · C++ · PS |
+| show the uptime | `(show\|what is) (the )?uptime`<br>`when did (the )?(pc\|computer) (start\|boot)` | Py · C++ · PS |
+| who am I | `who am i`<br>`(show\|what is) (the\|my) user ?name` | Py · R · C++ · PS |
+| list the running services | `(list\|show) (the )?(running )?services` | C++ · PS |
 | restart the service Spooler | `(start\|stop\|restart) (the )?service …` | PS |
-| list the installed programs | `(list\|show) (the )?installed (programs\|apps\|software)` | PS |
-| show the environment variable PATH | `(show\|get\|what is) (the )?environment variable …`<br>`(show\|print) $…` | Py · R · PS |
-| set the environment variable OMP_NUM_THREADS to 30 | `set (the )?environment variable … to …` | Py · R · PS |
-| show the PATH | `(show\|list) (the )?path`<br>`what is on (the\|my) path` | Py · R · PS |
-| add "C:\tools\bin" to the PATH | `add … to (the\|my) path` | PS |
-| show my IP address | `(show\|what is) (the\|my) ip( address)?`<br>`(show\|list) (the )?network adapters` | Py · PS |
-| ping github.com | `ping …( … times)?` | Py · PS |
-| is port 443 open on github.com | `is port … open on …`<br>`(check\|test) port … on …` | Py · PS |
-| is "https://github.com" up | `is … (up\|online\|reachable)`<br>`check if … is (up\|online\|reachable)` | Py · PS |
-| show the open connections | `(list\|show) (the )?(open\|network) connections`<br>`what is (listening\|connected)` | Py · PS |
+| list the installed programs | `(list\|show) (the )?installed (programs\|apps\|software)` | C++ · PS |
+| show the environment variable PATH | `(show\|get\|what is) (the )?environment variable …`<br>`(show\|print) $…` | Py · R · C++ · PS |
+| set the environment variable OMP_NUM_THREADS to 30 | `set (the )?environment variable … to …` | Py · R · C++ · PS |
+| show the PATH | `(show\|list) (the )?path`<br>`what is on (the\|my) path` | Py · R · C++ · PS |
+| add "C:\tools\bin" to the PATH | `add … to (the\|my) path` | C++ · PS |
+| show my IP address | `(show\|what is) (the\|my) ip( address)?`<br>`(show\|list) (the )?network adapters` | Py · C++ · PS |
+| ping github.com | `ping …( … times)?` | Py · C++ · PS |
+| is port 443 open on github.com | `is port … open on …`<br>`(check\|test) port … on …` | Py · C++ · PS |
+| is "https://github.com" up | `is … (up\|online\|reachable)`<br>`check if … is (up\|online\|reachable)` | Py · C++ · PS |
+| show the open connections | `(list\|show) (the )?(open\|network) connections`<br>`what is (listening\|connected)` | Py · C++ · PS |
 
 ## Sequences
 
@@ -241,12 +241,12 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Remove duplicate sequences | `(remove\|drop) duplicate sequences`<br>`keep (only )?unique sequences` | Py · R · C++ · PS |
 | Remove sequences with ambiguous bases | `(remove\|drop) sequences with (any )?(ns\|n bases\|ambiguous bases)` | Py · R · C++ · PS |
 | Trim the reads to 50 bases | `trim (each read\|the reads\|reads\|the sequences\|each sequence\|sequences) to … (bases\|bp\|nt)`<br>`keep (only )?the first … bases( of each (read\|sequence))?` | Py · R · C++ · PS |
-| Mean quality of each read | `(mean\|average) quality (of\|for) (each\|every) read`<br>`read qualities` | Py · R |
-| Remove reads with a mean quality below 20 | `(remove\|drop\|discard) reads with (a )?mean quality (below\|under\|less than) …`<br>`keep reads with (a )?mean quality (of )?(at least\|above) …` | Py · R |
+| Mean quality of each read | `(mean\|average) quality (of\|for) (each\|every) read`<br>`read qualities` | Py · R · C++ · PS |
+| Remove reads with a mean quality below 20 | `(remove\|drop\|discard) reads with (a )?mean quality (below\|under\|less than) …`<br>`keep reads with (a )?mean quality (of )?(at least\|above) …` | Py · R · C++ · PS |
 | Split the sequences into files of 100 sequences | `split (the )?(sequences\|fasta\|records) into files of …( sequences)?( each)?` | Py · R · C++ · PS |
 | Add the prefix "sampleA_" to each sequence name | `add the prefix … to (each\|all\|every) (sequence )?(name\|names\|id\|ids)`<br>`prefix (the )?(sequence )?(names\|ids) with …` | Py · R · C++ · PS |
 | Codon usage of the sequences | `codon usage( of (the\|each\|all) sequences)?` | Py · R · C++ · PS |
-| Quality per position | `(mean )?quality (per\|by\|at each) (position\|base\|cycle)`<br>`per(-\| )base quality( plot)?` | Py · R · C++ |
+| Quality per position | `(mean )?quality (per\|by\|at each) (position\|base\|cycle)`<br>`per(-\| )base quality( plot)?` | Py · R · C++ · PS |
 | Sequence length distribution | `(read\|sequence) length (distribution\|histogram)`<br>`(histogram\|distribution) of (the )?(read\|sequence) lengths` | Py · R · C++ · PS |
 | GC content distribution | `gc (content )?(distribution\|histogram)`<br>`(histogram\|distribution) of (the )?gc( content)?` | Py · R · C++ · PS |
 | Build a tree of the sequences | `(build \|draw \|make )?(a )?(tree\|phylogeny\|dendrogram) of the sequences`<br>`cluster the sequences( by k-?mers)?`<br>`k-?mer distances between (the )?sequences` | Py · R |
@@ -486,7 +486,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Regression of a on b and c with standardized coefficients | `(linear )?regression of … on … with (standardi(s\|z)ed coefficients\|betas)`<br>`standardi(s\|z)ed regression of … on …` | Py · R · C++ · PS |
 | VIF of a, b and c | `(vif\|variance inflation factors?\|collinearity (statistics\|diagnostics)) (of\|for) …` | Py · R · C++ · PS |
 | Stepwise regression of a on b, c and group | `(stepwise\|backward) regression of … on …` | Py · R |
-| Poisson regression of visits on age and dose | `poisson regression of … on …`<br>`(count\|log-linear) regression of … on …` | Py · R · C++ |
+| Poisson regression of visits on age and dose | `poisson regression of … on …`<br>`(count\|log-linear) regression of … on …` | Py · R · C++ · PS |
 | Multinomial regression of species on sepal_length and sepal_width | `multinomial (logistic )?regression of … on …` | Py · R |
 | Ordinal regression of rating on age and dose | `ordinal (logistic )?regression of … on …`<br>`proportional odds (model\|regression) of … on …` | Py · R |
 | Mixed model of a on b with random intercept for group | `(linear )?mixed (effects )?model of … on … with (a )?random (intercept\|effect) (for\|of\|by\|per) …`<br>`multilevel model of … on … (grouped by\|with groups) …` | Py · R |
@@ -499,7 +499,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Principal component analysis of a, b and c | `(principal component analysis\|principal components\|pca) (of\|on\|for) …` | Py · R · C++ · PS |
 | Factor analysis of q1, q2, q3, q4, q5 and q6 with 2 factors | `factor analysis (of\|on\|for) … with … factors?`<br>`extract … factors? from …` | Py · R |
 | Cluster a, b and c into 3 groups | `k(-\| )?means (clustering )?(of\|on\|for) … with … clusters`<br>`cluster … into … (groups\|clusters)` | Py · R · C++ · PS |
-| Hierarchical clustering of a, b and c into 3 clusters | `hierarchical clustering (of\|on\|for) … (into\|with) … (groups\|clusters)` | Py · R · C++ |
+| Hierarchical clustering of a, b and c into 3 clusters | `hierarchical clustering (of\|on\|for) … (into\|with) … (groups\|clusters)` | Py · R · C++ · PS |
 | Discriminant analysis of species from sepal_length, sepal_width and petal_length | `(linear )?discriminant analysis (of\|for) … (from\|using\|with\|on) …` | Py · R · C++ |
 
 ## Planning studies

@@ -414,6 +414,7 @@ foreach ($r in $rowsArr) { $r | Add-Member -NotePropertyName cluster -NoteProper
 $sizes = @{}; $sums = @{}; for ($i = 0; $i -lt $n; $i++) { $cl = $number[$bestLab[$i]]; $rowsArr[$idx[$i]].cluster = $cl; $sizes[$cl] += 1; if (-not $sums.ContainsKey($cl)) { $sums[$cl] = New-Object double[] $d }; for ($j = 0; $j -lt $d; $j++) { $sums[$cl][$j] += $raw[$i][$j] } }
 foreach ($cl in ($sizes.Keys | Sort-Object)) { Write-Output ("cluster $($cl): $($sizes[$cl]) rows, means " + ((0..($d - 1) | ForEach-Object { "$($cn[$_])=" + [math]::Round($sums[$cl][$_] / $sizes[$cl], 4) }) -join ' ')) }
 Write-Output ("within-cluster sum of squares (z-scores): {0:F4}" -f $best)`],
+  poisson_reg: [R`Invoke-Poisson @({df}) {y} {xs}`, ["pdist", "curvefit", "psstat", "glmps"]],
   hclust: [R`$cn = {cols}; $rowsArr = @({df}); $idx = @(); $pts = New-Object System.Collections.Generic.List[object]
 for ($i = 0; $i -lt $rowsArr.Count; $i++) { $v = @($cn | ForEach-Object { ConvertTo-Number $rowsArr[$i].$_ }); if (@($v | Where-Object { $null -eq $_ }).Count -eq 0) { $idx += $i; $pts.Add([double[]]$v) } }
 $n = $pts.Count; $d = $cn.Count; $kk = {k}
