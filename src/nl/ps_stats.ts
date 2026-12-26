@@ -64,31 +64,36 @@ function Show-Coefficients([string[]]$names, [double[]]$b, [double[]]$se, [doubl
     for ($j = 0; $j -lt $b.Count; $j++) { $t = $b[$j] / $se[$j]; $p = if ($useZ) { Get-GammaQ 0.5 ($t * $t / 2) } else { Get-TP $t $df }
         Write-Output ("{0,-16}{1,12:F4}{2,12:F4}{3,10:F3}{4,12:F4}" -f $names[$j], $b[$j], $se[$j], $t, $p) }
 }
-function Invoke-Ols($rows, [string]$ycol, [string[]]$xcols, [int]$degree = 1) {
-    # ordinary least squares with an intercept; a single predictor can be raised to powers 2..degree
-    $dm = New-Object System.Collections.Generic.List[object]; $yv = New-Object System.Collections.Generic.List[double]; $names = @('Intercept')
-    if ($degree -gt 1) { $names += $xcols[0]; for ($p = 2; $p -le $degree; $p++) { $names += "$($xcols[0])^$p" } } else { $names += $xcols }
+function Get-Design($rows, [string]$ycol, [string[]]$xcols, [int]$degree = 1) {
+    # complete rows as a design matrix with an intercept column, and the outcome
+    $dm = New-Object System.Collections.Generic.List[object]; $yv = New-Object System.Collections.Generic.List[double]
     foreach ($r in $rows) { $y = ConvertTo-Number $r.$ycol; if ($null -eq $y) { continue }; $row = @(1.0); $ok = $true
         if ($degree -gt 1) { $x = ConvertTo-Number $r.($xcols[0]); if ($null -eq $x) { continue }; for ($p = 1; $p -le $degree; $p++) { $row += [math]::Pow($x, $p) } }
         else { foreach ($c in $xcols) { $x = ConvertTo-Number $r.$c; if ($null -eq $x) { $ok = $false; break }; $row += $x } }
         if ($ok) { $dm.Add([double[]]$row); $yv.Add($y) } }
-    $n = $dm.Count; $k = $names.Count
+    return @{ X = $dm; Y = $yv }
+}
+function Get-OlsFit($dm, $yv) {
+    $n = $dm.Count; $k = $dm[0].Count
     $xtx = @(for ($a1 = 0; $a1 -lt $k; $a1++) { ,(New-Object double[] $k) }); $xty = New-Object double[] $k
     for ($i = 0; $i -lt $n; $i++) { for ($a1 = 0; $a1 -lt $k; $a1++) { $xty[$a1] += $dm[$i][$a1] * $yv[$i]; for ($b1 = 0; $b1 -lt $k; $b1++) { $xtx[$a1][$b1] += $dm[$i][$a1] * $dm[$i][$b1] } } }
     $beta = Invoke-Solve $xtx $xty; $my = ($yv | Measure-Object -Average).Average; $sse = 0.0; $sst = 0.0
     for ($i = 0; $i -lt $n; $i++) { $fit = 0.0; for ($a1 = 0; $a1 -lt $k; $a1++) { $fit += $dm[$i][$a1] * $beta[$a1] }; $sse += ($yv[$i] - $fit) * ($yv[$i] - $fit); $sst += ($yv[$i] - $my) * ($yv[$i] - $my) }
     $df = $n - $k; $s2 = $sse / $df; $se = New-Object double[] $k
     for ($j = 0; $j -lt $k; $j++) { $e = New-Object double[] $k; $e[$j] = 1; $se[$j] = [math]::Sqrt($s2 * (Invoke-Solve $xtx $e)[$j]) }
-    $r2 = 1 - $sse / $sst; $f = (($sst - $sse) / ($k - 1)) / $s2
-    Write-Output ("OLS regression of $ycol   n = $n   R-squared = {0:F4}   adj. R-squared = {1:F4}" -f $r2, (1 - (1 - $r2) * ($n - 1) / $df))
-    Write-Output ("F = {0:F4} on {1} and {2} df, p = {3:G4}" -f $f, ($k - 1), $df, (Get-FP $f ($k - 1) $df))
-    Show-Coefficients $names $beta $se $df $false
+    return @{ beta = $beta; se = $se; n = $n; k = $k; df = $df; sse = $sse; sst = $sst; r2 = (1 - $sse / $sst) }
 }
-function Invoke-Logit($rows, [string]$ycol, [string[]]$xcols) {
-    # logistic regression by iteratively reweighted least squares (Newton-Raphson)
-    $dm = New-Object System.Collections.Generic.List[object]; $yv = New-Object System.Collections.Generic.List[double]; $names = @('Intercept') + $xcols
-    foreach ($r in $rows) { $y = ConvertTo-Number $r.$ycol; if ($null -eq $y) { continue }; $row = @(1.0); $ok = $true; foreach ($c in $xcols) { $x = ConvertTo-Number $r.$c; if ($null -eq $x) { $ok = $false; break }; $row += $x }; if ($ok) { $dm.Add([double[]]$row); $yv.Add($y) } }
-    $n = $dm.Count; $k = $names.Count; $beta = New-Object double[] $k; $ll = 0.0
+function Invoke-Ols($rows, [string]$ycol, [string[]]$xcols, [int]$degree = 1) {
+    # ordinary least squares with an intercept; a single predictor can be raised to powers 2..degree
+    $names = @('Intercept'); if ($degree -gt 1) { $names += $xcols[0]; for ($p = 2; $p -le $degree; $p++) { $names += "$($xcols[0])^$p" } } else { $names += $xcols }
+    $d = Get-Design $rows $ycol $xcols $degree; $fit = Get-OlsFit $d.X $d.Y; $s2 = $fit.sse / $fit.df; $f = (($fit.sst - $fit.sse) / ($fit.k - 1)) / $s2
+    Write-Output ("OLS regression of $ycol   n = $($fit.n)   R-squared = {0:F4}   adj. R-squared = {1:F4}" -f $fit.r2, (1 - (1 - $fit.r2) * ($fit.n - 1) / $fit.df))
+    Write-Output ("F = {0:F4} on {1} and {2} df, p = {3:G4}" -f $f, ($fit.k - 1), $fit.df, (Get-FP $f ($fit.k - 1) $fit.df))
+    Show-Coefficients $names $fit.beta $fit.se $fit.df $false
+}
+function Get-LogitFit($dm, $yv) {
+    # logistic regression by Newton-Raphson
+    $n = $dm.Count; $k = $dm[0].Count; $beta = New-Object double[] $k; $ll = 0.0
     for ($it = 0; $it -lt 100; $it++) {
         $info = @(for ($a1 = 0; $a1 -lt $k; $a1++) { ,(New-Object double[] $k) }); $grad = New-Object double[] $k; $ll = 0.0
         for ($i = 0; $i -lt $n; $i++) { $eta = 0.0; for ($a1 = 0; $a1 -lt $k; $a1++) { $eta += $dm[$i][$a1] * $beta[$a1] }; $pr = 1 / (1 + [math]::Exp(-$eta)); $w = $pr * (1 - $pr)
@@ -98,8 +103,12 @@ function Invoke-Logit($rows, [string]$ycol, [string[]]$xcols) {
         if ($mx -lt 1e-10) { break } }
     $se = New-Object double[] $k; for ($j = 0; $j -lt $k; $j++) { $e = New-Object double[] $k; $e[$j] = 1; $se[$j] = [math]::Sqrt((Invoke-Solve $info $e)[$j]) }
     $p0 = ($yv | Measure-Object -Average).Average; $ll0 = $n * ($p0 * [math]::Log($p0) + (1 - $p0) * [math]::Log(1 - $p0))
-    Write-Output ("Logit regression of $ycol   n = $n   log-likelihood = {0:F4}   pseudo R-squared = {1:F4}" -f $ll, (1 - $ll / $ll0))
-    Show-Coefficients $names $beta $se 0 $true
+    return @{ beta = $beta; se = $se; n = $n; ll = $ll; ll0 = $ll0 }
+}
+function Invoke-Logit($rows, [string]$ycol, [string[]]$xcols) {
+    $d = Get-Design $rows $ycol $xcols; $fit = Get-LogitFit $d.X $d.Y
+    Write-Output ("Logit regression of $ycol   n = $($fit.n)   log-likelihood = {0:F4}   pseudo R-squared = {1:F4}" -f $fit.ll, (1 - $fit.ll / $fit.ll0))
+    Show-Coefficients (@('Intercept') + $xcols) $fit.beta $fit.se 0 $true
 }`);
 
 const Q = (s: string) => "'" + s.replace(/'/g, "''") + "'";

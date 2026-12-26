@@ -252,6 +252,40 @@ for ($q = 0; $q -lt $K; $q++) { Write-Output ("{0}: events {1}, expected {2:F4},
 $m1 = $K - 1; $Vr = @(for ($a1 = 0; $a1 -lt $m1; $a1++) { ,([double[]]@(for ($b1 = 0; $b1 -lt $m1; $b1++) { $V[$a1][$b1] })) }); $chi = 0.0
 for ($b1 = 0; $b1 -lt $m1; $b1++) { $e1 = New-Object double[] $m1; $e1[$b1] = 1; $col = Invoke-Solve $Vr $e1; for ($a1 = 0; $a1 -lt $m1; $a1++) { $chi += ($O[$a1] - $E[$a1]) * $col[$a1] * ($O[$b1] - $E[$b1]) } }
 Write-Output ("log-rank chi-square = {0:F4}  df = {1}  p = {2:G6}" -f $chi, $m1, (Get-ChiSqP $chi $m1))`, ["pdist", "curvefit"]],
+  spearman_matrix: [R`$cn = {cols}; $data = @({df} | Where-Object { $r = $_; @($cn | Where-Object { $null -eq (ConvertTo-Number $r.$_) }).Count -eq 0 })
+$rk = @{}; foreach ($c in $cn) { $rk[$c] = (Get-AvgRanks ([double[]]@($data | ForEach-Object { ConvertTo-Number $_.$c })))[0] }
+Write-Output (("{0,-12}" -f '') + (($cn | ForEach-Object { "{0,10}" -f $_ }) -join ''))
+foreach ($a1 in $cn) { Write-Output (("{0,-12}" -f $a1) + (($cn | ForEach-Object { "{0,10:F4}" -f (Get-PearsonR $rk[$a1] $rk[$_]) }) -join '')) }`, ["pdist", "curvefit", "psstat"]],
+  partial_corr: [R`$zs = {zs}; $d = Get-Design ({df} | Where-Object { $null -ne (ConvertTo-Number $_.({y})) }) {x} $zs; $d2 = Get-Design ({df} | Where-Object { $null -ne (ConvertTo-Number $_.({x})) }) {y} $zs
+$f1 = Get-OlsFit $d.X $d.Y; $f2 = Get-OlsFit $d2.X $d2.Y; $rx = New-Object double[] $d.X.Count; $ry = New-Object double[] $d2.X.Count
+for ($i = 0; $i -lt $rx.Count; $i++) { $fx = 0.0; $fy = 0.0; for ($j = 0; $j -lt $f1.k; $j++) { $fx += $d.X[$i][$j] * $f1.beta[$j]; $fy += $d2.X[$i][$j] * $f2.beta[$j] }; $rx[$i] = $d.Y[$i] - $fx; $ry[$i] = $d2.Y[$i] - $fy }
+$r = Get-PearsonR $rx $ry; $dof = $rx.Count - 2 - $zs.Count; $t = $r * [math]::Sqrt($dof / (1 - $r * $r))
+Write-Output ("partial r = " + [math]::Round($r, 4) + "  df = $dof  p = " + [math]::Round((Get-TP $t $dof), 6))`, ["pdist", "curvefit", "psstat"]],
+  std_regression: [R`$xs = {xs}; Invoke-Ols {df} {y} $xs
+$d = Get-Design {df} {y} $xs; $k = $xs.Count; $cols = @(,([double[]]$d.Y)); for ($j = 1; $j -le $k; $j++) { $cols += ,([double[]]@($d.X | ForEach-Object { $_[$j] })) }
+$z = @(foreach ($cv in $cols) { $mv = Get-MeanVar $cv; ,([double[]]@($cv | ForEach-Object { ($_ - $mv[0]) / [math]::Sqrt($mv[1]) })) })
+$zx = New-Object System.Collections.Generic.List[object]; for ($i = 0; $i -lt $d.Y.Count; $i++) { $row = @(1.0); for ($j = 1; $j -le $k; $j++) { $row += $z[$j][$i] }; $zx.Add([double[]]$row) }
+$fz = Get-OlsFit $zx ([System.Collections.Generic.List[double]]$z[0])
+Write-Output ''; Write-Output 'standardized coefficients (beta):'
+for ($j = 1; $j -le $k; $j++) { Write-Output ("{0,-12}{1,10:F4}" -f $xs[$j - 1], $fz.beta[$j]) }`, ["pdist", "curvefit", "psstat"]],
+  vif: [R`$xs = {xs}; $data = @({df} | Where-Object { $r = $_; @($xs | Where-Object { $null -eq (ConvertTo-Number $r.$_) }).Count -eq 0 })
+foreach ($c in $xs) { $others = @($xs | Where-Object { $_ -ne $c }); $d = Get-Design $data $c $others; $fit = Get-OlsFit $d.X $d.Y
+  Write-Output ("$c  VIF = " + [math]::Round(1 / (1 - $fit.r2), 4)) }`, ["pdist", "curvefit", "psstat"]],
+  odds_ratios: [R`$xs = {xs}; $d = Get-Design {df} {y} $xs; $fit = Get-LogitFit $d.X $d.Y; $names = @('(intercept)') + $xs
+Write-Output ("{0,-14}{1,12}{2,10}{3,10}{4,10}" -f '', 'odds ratio', '2.5%', '97.5%', 'p')
+for ($j = 0; $j -lt $names.Count; $j++) { $b = $fit.beta[$j]; $se = $fit.se[$j]; $zz = $b / $se
+  Write-Output ("{0,-14}{1,12:F4}{2,10:F4}{3,10:F4}{4,10:F4}" -f $names[$j], [math]::Exp($b), [math]::Exp($b - 1.959963984540054 * $se), [math]::Exp($b + 1.959963984540054 * $se), (Get-GammaQ 0.5 ($zz * $zz / 2))) }`, ["pdist", "curvefit", "psstat"]],
+  meta: [R`$d = @({df} | Where-Object { $null -ne (ConvertTo-Number $_.({es})) -and $null -ne (ConvertTo-Number $_.({se})) })
+$y = [double[]]@($d | ForEach-Object { ConvertTo-Number $_.({es}) }); $sv = [double[]]@($d | ForEach-Object { ConvertTo-Number $_.({se}) }); $k = $y.Count
+$w = [double[]]@($sv | ForEach-Object { 1 / ($_ * $_) }); $sw = ($w | Measure-Object -Sum).Sum; $sw2 = ($w | ForEach-Object { $_ * $_ } | Measure-Object -Sum).Sum
+$fixed = 0.0; for ($i = 0; $i -lt $k; $i++) { $fixed += $w[$i] * $y[$i] }; $fixed /= $sw; $seF = [math]::Sqrt(1 / $sw)
+$Qh = 0.0; for ($i = 0; $i -lt $k; $i++) { $Qh += $w[$i] * ($y[$i] - $fixed) * ($y[$i] - $fixed) }
+$tau2 = [math]::Max(0.0, ($Qh - ($k - 1)) / ($sw - $sw2 / $sw)); $wr = [double[]]@($sv | ForEach-Object { 1 / ($_ * $_ + $tau2) }); $swr = ($wr | Measure-Object -Sum).Sum
+$rand = 0.0; for ($i = 0; $i -lt $k; $i++) { $rand += $wr[$i] * $y[$i] }; $rand /= $swr; $seR = [math]::Sqrt(1 / $swr); $I2 = if ($Qh -gt 0) { [math]::Max(0.0, ($Qh - ($k - 1)) / $Qh) * 100 } else { 0.0 }
+Write-Output ("$k studies; heterogeneity Q = {0:F4} (df {1}, p = {2:G4}), I^2 = {3:F1}%, tau^2 = {4:F4}" -f $Qh, ($k - 1), (Get-ChiSqP $Qh ($k - 1)), $I2, $tau2)
+foreach ($row in @(@('fixed effect (inverse variance)', $fixed, $seF), @('random effects (DerSimonian-Laird)', $rand, $seR))) { $zz = $row[1] / $row[2]
+  Write-Output ("{0,-36} {1:F4}  (95% CI {2:F4} to {3:F4}, p = {4:G4})" -f $row[0], $row[1], ($row[1] - 1.96 * $row[2]), ($row[1] + 1.96 * $row[2]), (Get-GammaQ 0.5 ($zz * $zz / 2))) }
+Write-Output "(switch to Python or R for the forest plot)"`, ["pdist"]],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0
