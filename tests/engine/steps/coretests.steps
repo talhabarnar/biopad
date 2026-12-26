@@ -13,3 +13,4 @@ Chi-square test of tissue and batch
 Chi-square test of treated and response
 Linear regression of a on b and c
 Logistic regression of response on a and b
+Test the normality of gc

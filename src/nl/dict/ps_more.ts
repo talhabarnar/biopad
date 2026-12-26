@@ -341,6 +341,9 @@ $mean = @(for ($i = 0; $i -lt $n; $i++) { $s2 = 0.0; foreach ($c in $nc) { $s2 +
 foreach ($c in $nc) { for ($i = 0; $i -lt $n; $i++) { $rowsArr[$order[$c][$i]].$c = $mean[$i] } }
 Write-Output "every column now has the same distribution; first rows:"
 Show-Head {df}`, ["nummat"]],
+  normality_by: [R`$gv = Get-GroupValues {df} {y} {g}
+foreach ($name in $gv.Keys) { $x = [double[]]$gv[$name].ToArray(); if ($x.Count -lt 3) { continue }; $sw = Test-ShapiroWilk $x
+  Write-Output (("{0}: n = {1}, W = {2:F4}, p = {3:G4}" -f $name, $x.Count, $sw[0], $sw[1]) + $(if ($sw[1] -lt 0.05) { '  (not normal at 0.05)' } else { '' })) }`, ["pdist", "mstat", "swps", "curvefit", "psstat"]],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0

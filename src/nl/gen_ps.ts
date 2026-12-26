@@ -253,7 +253,10 @@ export class PsGen implements Backend {
         this.helpers.add("num"); for (const h of ["pdist", "curvefit", "psstat"]) this.extra.set(h, HELPERS.ps[h]);
         L.push(...lines); break;
       }
-      case "normal": return no("The Shapiro-Wilk test isn't available in PowerShell.");
+      case "normal": {
+        this.helpers.add("num"); for (const h of ["pdist", "mstat", "swps"]) this.extra.set(h, HELPERS.ps[h]);
+        L.push(`$sw = Test-ShapiroWilk ([double[]]@(${this.vec(o.col)}))`, `Write-Output (("Shapiro-Wilk test of ${o.col}: W = {0:F4}, p = {1:G4} " -f $sw[0], $sw[1]) + $(if ($sw[1] -gt 0.05) { '(looks normal)' } else { '(not normal)' }))`); break;
+      }
     }
     return { lines: L };
   }

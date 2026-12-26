@@ -234,3 +234,20 @@ export function psMatrixOp(o: Op): string[] | null {
   }
   return null;
 }
+
+helper("ps", "swps", R`function Test-ShapiroWilk([double[]]$v) {
+    # Royston (1992) approximation, valid for 4 <= n <= 5000; returns @(W, p)
+    $x = @($v | Sort-Object); $n = $x.Count; if ($n -lt 4) { return @([double]::NaN, [double]::NaN) }
+    $mm = New-Object double[] $n; $ms = 0.0; for ($i = 0; $i -lt $n; $i++) { $mm[$i] = Get-NormInv (($i + 1 - 0.375) / ($n + 0.25)); $ms += $mm[$i] * $mm[$i] }
+    $u = 1 / [math]::Sqrt($n); $an = -2.706056 * [math]::Pow($u, 5) + 4.434685 * [math]::Pow($u, 4) - 2.07119 * [math]::Pow($u, 3) - 0.147981 * $u * $u + 0.221157 * $u + $mm[$n - 1] / [math]::Sqrt($ms)
+    $wt = New-Object double[] $n
+    if ($n -gt 5) { $an1 = -3.582633 * [math]::Pow($u, 5) + 5.682633 * [math]::Pow($u, 4) - 1.752461 * [math]::Pow($u, 3) - 0.293762 * $u * $u + 0.042981 * $u + $mm[$n - 2] / [math]::Sqrt($ms)
+        $phi = ($ms - 2 * $mm[$n - 1] * $mm[$n - 1] - 2 * $mm[$n - 2] * $mm[$n - 2]) / (1 - 2 * $an * $an - 2 * $an1 * $an1)
+        for ($i = 0; $i -lt $n; $i++) { $wt[$i] = $mm[$i] / [math]::Sqrt($phi) }; $wt[$n - 1] = $an; $wt[0] = -$an; $wt[$n - 2] = $an1; $wt[1] = -$an1 }
+    else { $phi = ($ms - 2 * $mm[$n - 1] * $mm[$n - 1]) / (1 - 2 * $an * $an); for ($i = 0; $i -lt $n; $i++) { $wt[$i] = $mm[$i] / [math]::Sqrt($phi) }; $wt[$n - 1] = $an; $wt[0] = -$an }
+    $mean = ($x | Measure-Object -Average).Average; $num = 0.0; $den = 0.0; for ($i = 0; $i -lt $n; $i++) { $num += $wt[$i] * $x[$i]; $den += ($x[$i] - $mean) * ($x[$i] - $mean) }
+    $w = $num * $num / $den
+    if ($n -le 11) { $g = 0.459 * $n - 2.273; $mu = 0.544 - 0.39978 * $n + 0.025054 * $n * $n - 0.0006714 * $n * $n * $n; $sg = [math]::Exp(1.3822 - 0.77857 * $n + 0.062767 * $n * $n - 0.0020322 * $n * $n * $n); $z = (-[math]::Log($g - [math]::Log(1 - $w)) - $mu) / $sg }
+    else { $ln = [math]::Log($n); $mu = 0.0038915 * $ln * $ln * $ln - 0.083751 * $ln * $ln - 0.31082 * $ln - 1.5861; $sg = [math]::Exp(0.0030302 * $ln * $ln - 0.082676 * $ln - 0.4803); $z = ([math]::Log(1 - $w) - $mu) / $sg }
+    return @($w, (1 - (Get-NormCdf $z)))
+}`);
