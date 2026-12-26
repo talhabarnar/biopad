@@ -30,6 +30,14 @@ function Get-StdDev([double[]]$v) { return [math]::Sqrt((Get-Variance $v)) }`,
     }
     return $records
 }
+function Read-Fastq($path) {
+    # FASTQ (4 lines per read) -> list of objects with id, desc, seq, qual
+    $records = New-Object System.Collections.Generic.List[object]; $lines = [System.IO.File]::ReadAllLines((Resolve-Path $path))
+    for ($i = 0; $i + 3 -lt $lines.Count; $i += 4) { if (-not $lines[$i].StartsWith('@')) { $i -= 3; continue }
+        $head = $lines[$i].Substring(1); $sp = $head.IndexOf(' ')
+        $records.Add([pscustomobject]@{ id = $(if ($sp -ge 0) { $head.Substring(0, $sp) } else { $head }); desc = $(if ($sp -ge 0) { $head.Substring($sp + 1) } else { '' }); seq = $lines[$i + 1].Trim(); qual = $lines[$i + 3].Trim() }) }
+    return $records
+}
 function Write-Fasta($records, $path) {
     $out = foreach ($r in $records) { '>' + $r.id + $(if ($r.desc) { ' ' + $r.desc } else { '' }); for ($i = 0; $i -lt $r.seq.Length; $i += 70) { $r.seq.Substring($i, [math]::Min(70, $r.seq.Length - $i)) } }
     Set-Content -Path $path -Value $out -Encoding ascii
@@ -128,11 +136,12 @@ export class PsGen implements Backend {
       }
       case "read": {
         if (o.all) return no("Reading many files at once isn't available in PowerShell here.");
-        if (["excel", "sav", "fastq"].includes(o.ftype)) return no(`PowerShell has no built-in ${o.ftype.toUpperCase()} reader.`);
+        if (["excel", "sav"].includes(o.ftype)) return no(`PowerShell has no built-in ${o.ftype.toUpperCase()} reader.`);
         if (o.folder) { L.push(`$folder = ${this.path(o.folder)}`); this.folder = "folder"; }
         const base = this.folder ? "$folder" : "(Get-Location).Path";
         if (o.file) L.push(`$path = ${/[\\/]|^[A-Za-z]:/.test(o.file) ? Q(o.file) : `(Join-Path ${base} ${Q(o.file)})`}`);
         else if (!this.argv) L.push(`$path = Get-ChildItem -Path ${base} -Filter ${Q(o.glob)} -File | Sort-Object Name | Select-Object -First 1 -ExpandProperty FullName`, `if (-not $path) { Write-Error 'No ${o.ftype.toUpperCase()} file found'; exit 1 }`, `Write-Output "Reading $path"`);
+        if (o.ftype === "fastq") { this.helpers.add("fasta"); L.push(`$reads = Read-Fastq $path`, `Write-Output "$($reads.Count) reads"`); this.data = "seqs"; this.v = "reads"; this.unit = "reads"; break; }
         if (o.ftype === "fasta") { this.helpers.add("fasta"); L.push(`$records = Read-Fasta $path`, `Write-Output "$($records.Count) sequences"`); this.data = "seqs"; this.v = "records"; this.unit = "sequences"; break; }
         if (o.ftype === "json") { L.push(`$data = Get-Content -Raw -Path $path | ConvertFrom-Json`, `$data | Format-List | Out-String -Width 200 | Write-Output`); this.data = "json"; this.v = "data"; break; }
         if (o.ftype === "vcf") {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0 (in progress)
+
+- **FASTQ in PowerShell**: reading FASTQ files, mean quality per read, removing low-quality reads, quality per position and trimming reads with their qualities.
+- **C++**: mean quality per read and removing low-quality reads.
+
 ## 0.17.0
 
 - **PowerShell for 66 more math sentences**: number theory, list summaries, percentiles and quartiles, sequences and vectors, binomial/Poisson/normal probabilities, t and chi-square critical values, confidence intervals, complex numbers and sample-size planning. Each was checked against the Python output.

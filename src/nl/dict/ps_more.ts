@@ -414,6 +414,16 @@ foreach ($r in $rowsArr) { $r | Add-Member -NotePropertyName cluster -NoteProper
 $sizes = @{}; $sums = @{}; for ($i = 0; $i -lt $n; $i++) { $cl = $number[$bestLab[$i]]; $rowsArr[$idx[$i]].cluster = $cl; $sizes[$cl] += 1; if (-not $sums.ContainsKey($cl)) { $sums[$cl] = New-Object double[] $d }; for ($j = 0; $j -lt $d; $j++) { $sums[$cl][$j] += $raw[$i][$j] } }
 foreach ($cl in ($sizes.Keys | Sort-Object)) { Write-Output ("cluster $($cl): $($sizes[$cl]) rows, means " + ((0..($d - 1) | ForEach-Object { "$($cn[$_])=" + [math]::Round($sums[$cl][$_] / $sizes[$cl], 4) }) -join ' ')) }
 Write-Output ("within-cluster sum of squares (z-scores): {0:F4}" -f $best)`],
+  mean_qual: [R`$quals = @(foreach ($r in {df}) { $t = 0; foreach ($ch in $r.qual.ToCharArray()) { $t += [int]$ch - 33 }; $(if ($r.qual.Length) { $t / $r.qual.Length } else { 0 }) })
+for ($i = 0; $i -lt [math]::Min(20, $quals.Count); $i++) { Write-Output ("$(@({df})[$i].id) " + [math]::Round($quals[$i], 2)) }
+Write-Output ("mean of the read means: " + [math]::Round(($quals | Measure-Object -Average).Average, 2) + "  reads below 20: " + @($quals | Where-Object { $_ -lt 20 }).Count)`],
+  qual_filter: [R`$n = @({df}).Count
+{df} = @({df} | Where-Object { $t = 0; foreach ($ch in $_.qual.ToCharArray()) { $t += [int]$ch - 33 }; $_.qual.Length -and ($t / $_.qual.Length) -ge {q} })
+Write-Output "$($n - {df}.Count) reads removed, $({df}.Count) left"`],
+  qual_per_pos: [R`$sums = New-Object System.Collections.Generic.List[double]; $counts = New-Object System.Collections.Generic.List[double]
+foreach ($r in {df}) { $qs = $r.qual.ToCharArray(); for ($i = 0; $i -lt $qs.Count; $i++) { if ($i -ge $sums.Count) { $sums.Add(0); $counts.Add(0) }; $sums[$i] += [int]$qs[$i] - 33; $counts[$i] += 1 } }
+$len = $sums.Count; for ($i = 0; $i -lt $len; $i += [math]::Max(1, [math]::Floor($len / 10))) { Write-Output ("position {0,4}: mean quality {1:F1}" -f ($i + 1), ($sums[$i] / $counts[$i])) }
+Write-Output "(switch to Python or R for the plot)"`],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0
@@ -688,6 +698,11 @@ const CPP: Record<string, [string, string[], string[]]> = {
     {df}.rows[i].push_back(nm); {df}.rows[i].push_back(best < 0 ? "" : std::to_string(dist)); if (best >= 0 && std::labs(dist) <= 1000) ++within;
     if (i < 15) std::printf("%6s %13s %16ld\n", ch[i].c_str(), nm.c_str(), dist); }
   std::cout << within << " of " << sp.size() << " rows lie within 1 kb of a TSS (negative = upstream)\n"; }`, ["table", "genomic"], ["regexinc", "mapinc", "fninc", "cstdioinc", "gcols"]],
+  mean_qual: [R`{ std::vector<double> q; for (auto& r : {df}) { double t = 0; for (char c : r.qual) t += c - 33; q.push_back(r.qual.empty() ? 0 : t / r.qual.size()); }
+  for (size_t i = 0; i < q.size() && i < 20; ++i) std::cout << {df}[i].id << " " << std::round(q[i] * 100) / 100 << "\n";
+  double s = 0; size_t low = 0; for (double x : q) { s += x; low += x < 20; } std::cout << "mean of the read means: " << std::round(s / q.size() * 100) / 100 << "  reads below 20: " << low << "\n"; }`, [], []],
+  qual_filter: [R`{ size_t n = {df}.size(); std::vector<Rec> keep; for (auto& r : {df}) { double t = 0; for (char c : r.qual) t += c - 33; if (!r.qual.empty() && t / r.qual.size() >= {q}) keep.push_back(r); }
+  {df} = keep; std::cout << n - keep.size() << " reads removed, " << keep.size() << " left\n"; }`, [], []],
 };
 
 
