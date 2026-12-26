@@ -710,3 +710,27 @@ for (const e of MATH) {
       "$det = $a11 * $a22 - $a12 * $a21",
       "if ([math]::Abs($det) -lt 1e-12) { Write-Output 'no unique solution (the equations are parallel or the same)' } else { $sx = (-$c1 * $a22 + $c2 * $a12) / $det; $sy = (-$a11 * $c2 + $a21 * $c1) / $det; Write-Output \"x = $sx, y = $sy\" }"); } };
 }
+
+// ------------------------------------------------------------------ PowerShell for numeric calculus
+{
+  const byId = (id: string) => MATH.find((e) => e.id === id)!;
+  const ps = (e: Expr) => emit(e, "ps");
+  const sb = (e: Expr, v: string) => `{ param($${v}) ${ps(e)} }`;
+  const add = (id: string, f: (s: Record<string, any>) => string, helpers: string[] = []) => { const e = byId(id); e.fn = { ...e.fn, ps: f }; if (helpers.length) e.psHelpers = [...new Set([...(e.psHelpers || []), ...helpers])]; };
+  add("newton", (s) => { const v = vn(s, "v"); return L(`$f = ${sb(ex(s, "f"), v)}; $df = ${sb(dOf(ex(s, "f"), v), v)}; $${v} = ${ps(ex(s, "a"))}`,
+    `for ($step = 0; $step -lt 50; $step++) { $change = (& $f $${v}) / (& $df $${v}); $${v} -= $change; if ([math]::Abs($change) -lt 1e-12) { break } }`, `{out} = $${v}`, `Write-Output "root: $({out})"`); });
+  add("bisect", (s) => { const v = vn(s, "v"); return L(`$f = ${sb(ex(s, "f"), v)}; $lo = ${ps(ex(s, "a"))}; $hi = ${ps(ex(s, "b"))}`,
+    `if ((& $f $lo) * (& $f $hi) -gt 0) { Write-Output 'the function has the same sign at both ends, so bisection cannot start' } else {`,
+    `  for ($i = 0; $i -lt 200; $i++) { $mid = ($lo + $hi) / 2; if ((& $f $lo) * (& $f $mid) -le 0) { $hi = $mid } else { $lo = $mid } }`, `  {out} = ($lo + $hi) / 2; Write-Output "root: $({out})" }`); });
+  add("area_between", (s) => L(`{out} = Get-Integral { param($x) [math]::Abs((${ps(ex(s, "f"))}) - (${ps(ex(s, "g"))})) } ${ps(ex(s, "a"))} ${ps(ex(s, "b"))}`, `Write-Output "area between the curves: $({out})"`), ["calc"]);
+  add("double_integral", (s) => { const v = vn(s, "v"), w = vn(s, "w", "y");
+    return L(`$inner = { param($${w}) Get-Integral { param($${v}) ${ps(ex(s, "f"))} } ${ps(ex(s, "a"))} ${ps(ex(s, "b"))} 200 }`, `{out} = Get-Integral $inner ${ps(ex(s, "c"))} ${ps(ex(s, "d"))} 200`, `Write-Output "double integral = $({out})"`); }, ["calc"]);
+  add("ode", (s) => L(`$f = { param($x, $y) ${ps(ex(s, "f"))} }; $x = ${ps(ex(s, "a"))}; $y = ${ps(ex(s, "b"))}; $xEnd = ${ps(ex(s, "c"))}; $steps = 1000; $h = ($xEnd - $x) / $steps`,
+    `for ($i = 1; $i -le $steps; $i++) { $k1 = & $f $x $y; $k2 = & $f ($x + $h / 2) ($y + $h * $k1 / 2); $k3 = & $f ($x + $h / 2) ($y + $h * $k2 / 2); $k4 = & $f ($x + $h) ($y + $h * $k3)`,
+    `  $y += $h * ($k1 + 2 * $k2 + 2 * $k3 + $k4) / 6; $x += $h; if ($i % ($steps / 10) -eq 0) { Write-Output ("x = {0:G6}  y = {1:G10}" -f $x, $y) } }`, `{out} = $y`));
+  add("infinite_sum", (s) => { const v = vn(s, "v", "n"); return L(`$total = 0.0; $start = ${ps(ex(s, "a"))}`, `for ($${v} = $start; $${v} -lt $start + 100000; $${v}++) { $total += ${ps(ex(s, "f"))} }`, `Write-Output "sum ≈ $total (first 100000 terms)"`); });
+  add("num_deriv_table", (s) => { const v = vn(s, "v"); return `for ($${v} = ${ps(ex(s, "a"))}; $${v} -le ${ps(ex(s, "b"))} + 1e-9; $${v} += ${ps(ex(s, "h"))}) { Write-Output ("$${v}$([char]9)" + (${ps(ex(s, "f"))})) }`; });
+  add("tangent", (s) => { const v = vn(s, "v"); return L(`$at = ${ps(ex(s, "a"))}; $slope = & ${sb(dOf(ex(s, "f"), v), v)} $at; $y0 = & ${sb(ex(s, "f"), v)} $at`, `Write-Output "tangent: y = $slope * ${v} + $($y0 - $slope * $at)"`); });
+  add("extrema", (s) => { const d = dOf(ex(s, "f"), "x"), d2 = dOf(d, "x");
+    return L(`foreach ($p in (Find-Roots ${sb(d, "x")})) { $k = & ${sb(d2, "x")} $p; $fv = & ${sb(ex(s, "f"), "x")} $p`, `  Write-Output ("x = $p  f(x) = $fv  " + $(if ($k -gt 0) { 'minimum' } elseif ($k -lt 0) { 'maximum' } else { 'flat point' })) }`); }, ["calc"]);
+}
