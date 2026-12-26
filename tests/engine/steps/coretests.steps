@@ -1,0 +1,15 @@
+# Core statistics in every language, including PowerShell.
+Load big.csv
+Pearson correlation between a and b
+Spearman correlation between b and c
+Kendall correlation between a and c
+T-test of a by group
+Paired t-test of before and after
+One-sample t-test of a against 10
+Mann-Whitney test of a by group
+Wilcoxon signed-rank test of before and after
+ANOVA of a by tissue
+Chi-square test of tissue and batch
+Chi-square test of treated and response
+Linear regression of a on b and c
+Logistic regression of response on a and b

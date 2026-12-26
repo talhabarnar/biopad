@@ -4,6 +4,9 @@
 
 - **PowerShell for 66 more math sentences**: number theory, list summaries, percentiles and quartiles, sequences and vectors, binomial/Poisson/normal probabilities, t and chi-square critical values, confidence intervals, complex numbers and sample-size planning. Each was checked against the Python output.
 - **PowerShell for 28 table sentences**: filling missing values (mean, median, forward), converting to numbers, dropping missing rows, ranks, z-scores, keeping/dropping/renaming columns, moving averages, running totals, 0–1 rescaling, removing outliers, sums by group, top/bottom rows, removing duplicates, long and wide formats, random samples, Cohen's d, the Wilcoxon signed-rank test, Cramér's V and the Kolmogorov-Smirnov test.
+- **PowerShell core statistics**: Pearson, Spearman and Kendall correlation, Welch, paired and one-sample t-tests, Mann-Whitney U, Wilcoxon signed-rank, one-way ANOVA, chi-square (with Yates' correction for 2 x 2), linear, polynomial and logistic regression. Same numbers as SciPy and statsmodels.
+- **PowerShell survival**: Kaplan-Meier tables and the log-rank test between groups.
+- A new check stops PowerShell templates that spell one variable two ways (`$d` and `$D` are the same variable in PowerShell).
 - **PowerShell lab curves**: 4-parameter dose-response, Michaelis-Menten and growth-rate fits, with a Levenberg-Marquardt fitter that gives the same estimates and standard errors as Python.
 - **PowerShell genomics**: Hardy-Weinberg test per variant, coverage per chromosome, annotating rows with overlapping genes and the nearest gene/TSS distance from a GFF file.
 - **PowerShell sequence tools**: longest ORF (loaded or typed sequences), duplicate sequences, length and GC summaries, amino-acid composition, codon usage, protein MW/pI/GRAVY and the primer check.

@@ -4,6 +4,7 @@ import { Expr, emit, derive, pretty } from "./expr";
 import { Backend, BlockOut, inlineFuncs } from "./gen_common";
 import { BY_ID } from "./dict";
 import { render, HELPERS, Env, SlotVal } from "./dict/core";
+import { psStatOp } from "./ps_stats";
 
 const Q = (s: string) => "'" + s.replace(/'/g, "''") + "'";       // a literal PowerShell string
 const CMP: Record<string, string> = { ">": "-gt", "<": "-lt", ">=": "-ge", "<=": "-le", "==": "-eq", "!=": "-ne" };
@@ -245,8 +246,13 @@ export class PsGen implements Backend {
         L.push(`Write-Output (($${o.name} | Select-Object -First 10) -join ', ')`); this.vectors.add(o.name); break;
       case "round": L.push(this.vectors.has(o.name) ? `$${o.name} = @($${o.name} | ForEach-Object { [math]::Round($_, ${o.digits}) })` : `$${o.name} = [math]::Round($${o.name}, ${o.digits})`, `Write-Output "${o.name} = $($${o.name} -join ', ')"`); break;
       // statistics: a few, the rest belong to Python/R
-      case "corr": case "regress": case "ttest": case "wilcox": case "anova": case "chisq": case "normal":
-        return no("This statistical test isn't available in PowerShell.");
+      case "corr": case "regress": case "ttest": case "wilcox": case "anova": case "chisq": {
+        const lines = psStatOp(o, this.data === "rows" ? v : null, (c) => this.vec(c));
+        if (!lines) return no("This statistical test needs a table in PowerShell.");
+        this.helpers.add("num"); for (const h of ["pdist", "curvefit", "psstat"]) this.extra.set(h, HELPERS.ps[h]);
+        L.push(...lines); break;
+      }
+      case "normal": return no("The Shapiro-Wilk test isn't available in PowerShell.");
     }
     return { lines: L };
   }

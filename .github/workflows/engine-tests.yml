@@ -31,6 +31,8 @@ jobs:
       - run: Rscript -e "pk <- c('haven', 'Ryacas', 'jsonlite', 'ggplot2', 'tidyr', 'pheatmap', 'glmnet', 'pROC', 'randomForest', 'readxl', 'Rtsne', 'umap', 'psych', 'BiocManager'); miss <- setdiff(pk, rownames(installed.packages())); if (length(miss)) install.packages(miss, repos = 'https://cloud.r-project.org'); bio <- c('DESeq2', 'limma', 'edgeR'); miss <- setdiff(bio, rownames(installed.packages())); if (length(miss)) BiocManager::install(miss, ask = FALSE, update = FALSE)"
       - uses: ilammy/msvc-dev-cmd@v1
       - run: npx tsc --ignoreConfig src/nl/engine.ts src/nl/reverse.ts --outDir build/eng --module commonjs --target es2020 --skipLibCheck
+      - name: PowerShell variable names
+        run: node tests/engine/ps_case.cjs build/eng
       - name: Python
         run: node tests/engine/run.cjs build/eng python
       - name: R

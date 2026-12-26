@@ -231,6 +231,27 @@ for ($i = 0; $i + $w -le $d.Count; $i++) { $mx = 0.0; $my = 0.0; for ($j = $i; $
   $sxy = 0.0; $sxx = 0.0; for ($j = $i; $j -lt $i + $w; $j++) { $sxy += ($d[$j][0] - $mx) * ($d[$j][1] - $my); $sxx += ($d[$j][0] - $mx) * ($d[$j][0] - $mx) }; if ($sxy / $sxx -gt $best) { $best = $sxy / $sxx; $at = $i } }
 Write-Output "steepest exponential phase: {x:txt} $($d[$at][0]) to $($d[$at + $w - 1][0])"
 Write-Output ("specific growth rate = {0:F4} per unit of {x:txt}; doubling time = {1:F4}" -f $best, ([math]::Log(2) / $best))`],
+  km: [R`$d = @({df} | ForEach-Object { $tt = ConvertTo-Number $_.({t}); $ee = ConvertTo-Number $_.({e}); if ($null -ne $tt -and $null -ne $ee) { ,@($tt, $ee) } } | Sort-Object { $_[0] })
+$atrisk = $d.Count; $surv = 1.0; $median = $null; Write-Output "time      at risk  events  survival"; $i = 0
+while ($i -lt $d.Count) { $j = $i; $ev = 0; while ($j -lt $d.Count -and $d[$j][0] -eq $d[$i][0]) { $ev += $d[$j][1]; $j++ }
+  if ($ev -gt 0) { $surv *= 1 - $ev / $atrisk; Write-Output ("{0,-10}{1,8}{2,8}{3,10:F4}" -f $d[$i][0], $atrisk, $ev, $surv); if ($null -eq $median -and $surv -le 0.5) { $median = $d[$i][0] } }
+  $atrisk -= $j - $i; $i = $j }
+Write-Output ("median survival: " + $(if ($null -eq $median) { 'not reached' } else { $median }))`],
+  km_by: [R`$d = @({df} | ForEach-Object { $tt = ConvertTo-Number $_.({t}); $ee = ConvertTo-Number $_.({e}); $gg = [string]$_.({g}); if ($null -ne $tt -and $null -ne $ee -and $gg -ne '') { ,@($tt, $ee, $gg) } } | Sort-Object { $_[0] })
+$lv = @($d | ForEach-Object { $_[2] } | Sort-Object -Unique); $K = $lv.Count; $gi = @{}; for ($q = 0; $q -lt $K; $q++) { $gi[$lv[$q]] = $q }
+$risk = New-Object double[] $K; $O = New-Object double[] $K; $E = New-Object double[] $K; $S = @(for ($q = 0; $q -lt $K; $q++) { 1.0 }); $median = New-Object object[] $K
+$V = @(for ($q = 0; $q -lt $K; $q++) { ,(New-Object double[] $K) }); foreach ($ob in $d) { $risk[$gi[$ob[2]]] += 1 }
+$i = 0
+while ($i -lt $d.Count) { $j = $i; $ev = New-Object double[] $K; $out = New-Object double[] $K
+  while ($j -lt $d.Count -and $d[$j][0] -eq $d[$i][0]) { $ev[$gi[$d[$j][2]]] += $d[$j][1]; $out[$gi[$d[$j][2]]] += 1; $j++ }
+  $Ntot = 0.0; $Dev = 0.0; for ($q = 0; $q -lt $K; $q++) { $Ntot += $risk[$q]; $Dev += $ev[$q] }
+  if ($Dev -gt 0) { for ($q = 0; $q -lt $K; $q++) { $O[$q] += $ev[$q]; $E[$q] += $Dev * $risk[$q] / $Ntot; if ($risk[$q] -gt 0 -and $ev[$q] -gt 0) { $S[$q] *= 1 - $ev[$q] / $risk[$q]; if ($null -eq $median[$q] -and $S[$q] -le 0.5) { $median[$q] = $d[$i][0] } } }
+    if ($Ntot -gt 1) { for ($a1 = 0; $a1 -lt $K; $a1++) { for ($b1 = 0; $b1 -lt $K; $b1++) { $V[$a1][$b1] += $Dev * ($Ntot - $Dev) / ($Ntot - 1) * ($risk[$a1] / $Ntot) * ($(if ($a1 -eq $b1) { 1 } else { 0 }) - $risk[$b1] / $Ntot) } } } }
+  for ($q = 0; $q -lt $K; $q++) { $risk[$q] -= $out[$q] }; $i = $j }
+for ($q = 0; $q -lt $K; $q++) { Write-Output ("{0}: events {1}, expected {2:F4}, median survival {3}" -f $lv[$q], $O[$q], $E[$q], $(if ($null -eq $median[$q]) { 'not reached' } else { $median[$q] })) }
+$m1 = $K - 1; $Vr = @(for ($a1 = 0; $a1 -lt $m1; $a1++) { ,([double[]]@(for ($b1 = 0; $b1 -lt $m1; $b1++) { $V[$a1][$b1] })) }); $chi = 0.0
+for ($b1 = 0; $b1 -lt $m1; $b1++) { $e1 = New-Object double[] $m1; $e1[$b1] = 1; $col = Invoke-Solve $Vr $e1; for ($a1 = 0; $a1 -lt $m1; $a1++) { $chi += ($O[$a1] - $E[$a1]) * $col[$a1] * ($O[$b1] - $E[$b1]) } }
+Write-Output ("log-rank chi-square = {0:F4}  df = {1}  p = {2:G6}" -f $chi, $m1, (Get-ChiSqP $chi $m1))`, ["pdist", "curvefit"]],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0

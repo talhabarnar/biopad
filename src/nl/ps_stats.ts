@@ -1,0 +1,160 @@
+// PowerShell for the core statistics sentences (correlation, t-tests, rank tests, ANOVA, chi-square, regression).
+// The numbers match SciPy / statsmodels; the printed layout is shorter than a statsmodels summary.
+import type { Op } from "./ops";
+import { helper } from "./dict/core";
+
+const R = String.raw;
+helper("ps", "psstat", R`function Get-PairedValues($rows, [string]$a, [string]$b) {
+    # numbers from two columns, keeping only rows where both are present
+    $xs = New-Object System.Collections.Generic.List[double]; $ys = New-Object System.Collections.Generic.List[double]
+    foreach ($r in $rows) { $x = ConvertTo-Number $r.$a; $y = ConvertTo-Number $r.$b; if ($null -ne $x -and $null -ne $y) { $xs.Add($x); $ys.Add($y) } }
+    return @(,$xs.ToArray()) + @(,$ys.ToArray())
+}
+function Get-GroupValues($rows, [string]$col, [string]$grp) {
+    # numbers of one column split by a category column, groups in sorted order
+    $out = [ordered]@{}
+    foreach ($r in ($rows | Sort-Object { [string]$_.$grp })) { $g = [string]$r.$grp; $v = ConvertTo-Number $r.$col; if ($g -eq '' -or $null -eq $v) { continue }; if (-not $out.Contains($g)) { $out[$g] = New-Object System.Collections.Generic.List[double] }; $out[$g].Add($v) }
+    return $out
+}
+function Get-MeanVar([double[]]$v) { $m = ($v | Measure-Object -Average).Average; $s = 0.0; foreach ($x in $v) { $s += ($x - $m) * ($x - $m) }; return @($m, ($s / ($v.Count - 1))) }
+function Get-AvgRanks([double[]]$v) {
+    # ranks 1..n, ties get their average rank; also returns the tie term sum(t^3 - t)
+    $n = $v.Count; $ord = @(0..($n - 1) | Sort-Object { $v[$_] }); $rk = New-Object double[] $n; $tie = 0.0; $i = 0
+    while ($i -lt $n) { $j = $i; while ($j + 1 -lt $n -and $v[$ord[$j + 1]] -eq $v[$ord[$i]]) { $j++ }; $t = $j - $i + 1; $tie += $t * $t * $t - $t; for ($q = $i; $q -le $j; $q++) { $rk[$ord[$q]] = ($i + $j) / 2 + 1 }; $i = $j + 1 }
+    return @(,$rk) + @($tie)
+}
+function Get-PearsonR([double[]]$x, [double[]]$y) {
+    $mx = ($x | Measure-Object -Average).Average; $my = ($y | Measure-Object -Average).Average; $sxy = 0.0; $sxx = 0.0; $syy = 0.0
+    for ($i = 0; $i -lt $x.Count; $i++) { $dx = $x[$i] - $mx; $dy = $y[$i] - $my; $sxy += $dx * $dy; $sxx += $dx * $dx; $syy += $dy * $dy }
+    return $sxy / [math]::Sqrt($sxx * $syy)
+}
+function Get-CorrP([double]$r, [int]$n) { $rr = [math]::Min(0.9999999999999, [math]::Abs($r)); return Get-TP ($rr * [math]::Sqrt(($n - 2) / (1 - $rr * $rr))) ($n - 2) }
+function Get-KendallTau([double[]]$x, [double[]]$y) {
+    # tau-b with the normal approximation SciPy uses
+    $n = $x.Count; $s = 0.0
+    for ($i = 0; $i -lt $n; $i++) { for ($j = $i + 1; $j -lt $n; $j++) { $s += [math]::Sign($x[$j] - $x[$i]) * [math]::Sign($y[$j] - $y[$i]) } }
+    $ties = { param($vals) $a1 = 0.0; $b1 = 0.0; $c1 = 0.0; foreach ($grp in ($vals | Group-Object)) { $t = [double]$grp.Count; if ($t -gt 1) { $a1 += $t * ($t - 1) / 2; $b1 += $t * ($t - 1) * ($t - 2); $c1 += $t * ($t - 1) * (2 * $t + 5) } }; @($a1, $b1, $c1) }
+    $tx = & $ties $x; $ty = & $ties $y; $n0 = $n * ($n - 1) / 2; $mm = $n * ($n - 1)
+    $tau = $s / [math]::Sqrt(($n0 - $tx[0]) * ($n0 - $ty[0]))
+    $var = ($mm * (2 * $n + 5) - $tx[2] - $ty[2]) / 18 + (2 * $tx[0] * $ty[0]) / $mm + $tx[1] * $ty[1] / (9 * $mm * ($n - 2)); $z = $s / [math]::Sqrt($var)
+    return @($tau, (Get-GammaQ 0.5 ($z * $z / 2)))
+}
+function Get-WelchT([double[]]$a, [double[]]$b) {
+    $ma = Get-MeanVar $a; $mb = Get-MeanVar $b; $va = $ma[1] / $a.Count; $vb = $mb[1] / $b.Count
+    $t = ($ma[0] - $mb[0]) / [math]::Sqrt($va + $vb); $df = ($va + $vb) * ($va + $vb) / ($va * $va / ($a.Count - 1) + $vb * $vb / ($b.Count - 1))
+    return @($t, $df, (Get-TP $t $df))
+}
+function Get-OneSampleT([double[]]$v, [double]$mu) { $mv = Get-MeanVar $v; $t = ($mv[0] - $mu) / [math]::Sqrt($mv[1] / $v.Count); return @($t, ($v.Count - 1), (Get-TP $t ($v.Count - 1))) }
+function Get-MannWhitney([double[]]$a, [double[]]$b) {
+    # U of the first sample; two-sided p from the normal approximation with tie and continuity corrections (SciPy's asymptotic method)
+    $n1 = $a.Count; $n2 = $b.Count; $rk = Get-AvgRanks ([double[]]($a + $b)); $r1 = 0.0; for ($i = 0; $i -lt $n1; $i++) { $r1 += $rk[0][$i] }
+    $u1 = $r1 - $n1 * ($n1 + 1) / 2; $u = [math]::Max($u1, $n1 * $n2 - $u1); $n = $n1 + $n2
+    $sd = [math]::Sqrt($n1 * $n2 / 12 * (($n + 1) - $rk[1] / ($n * ($n - 1)))); $z = ($u - $n1 * $n2 / 2 - 0.5) / $sd
+    return @($u1, [math]::Min(1.0, (Get-GammaQ 0.5 ($z * $z / 2))))
+}
+function Get-SignedRank([double[]]$d) {
+    # Wilcoxon signed-rank on differences: W = smaller rank sum; zero differences dropped; normal approximation with tie correction
+    $nz = [double[]]@($d | Where-Object { $_ -ne 0 }); $n = $nz.Count; $rk = Get-AvgRanks ([double[]]@($nz | ForEach-Object { [math]::Abs($_) }))
+    $wp = 0.0; $wm = 0.0; for ($i = 0; $i -lt $n; $i++) { if ($nz[$i] -gt 0) { $wp += $rk[0][$i] } else { $wm += $rk[0][$i] } }
+    $w = [math]::Min($wp, $wm); $sd = [math]::Sqrt($n * ($n + 1) * (2 * $n + 1) / 24 - $rk[1] / 48); $z = ($w - $n * ($n + 1) / 4) / $sd
+    return @($w, (Get-GammaQ 0.5 ($z * $z / 2)))
+}
+function Show-Coefficients([string[]]$names, [double[]]$b, [double[]]$se, [double]$df, [bool]$useZ) {
+    Write-Output ("{0,-16}{1,12}{2,12}{3,10}{4,12}" -f '', 'coef', 'std err', $(if ($useZ) { 'z' } else { 't' }), $(if ($useZ) { 'P>|z|' } else { 'P>|t|' }))
+    for ($j = 0; $j -lt $b.Count; $j++) { $t = $b[$j] / $se[$j]; $p = if ($useZ) { Get-GammaQ 0.5 ($t * $t / 2) } else { Get-TP $t $df }
+        Write-Output ("{0,-16}{1,12:F4}{2,12:F4}{3,10:F3}{4,12:F4}" -f $names[$j], $b[$j], $se[$j], $t, $p) }
+}
+function Invoke-Ols($rows, [string]$ycol, [string[]]$xcols, [int]$degree = 1) {
+    # ordinary least squares with an intercept; a single predictor can be raised to powers 2..degree
+    $dm = New-Object System.Collections.Generic.List[object]; $yv = New-Object System.Collections.Generic.List[double]; $names = @('Intercept')
+    if ($degree -gt 1) { $names += $xcols[0]; for ($p = 2; $p -le $degree; $p++) { $names += "$($xcols[0])^$p" } } else { $names += $xcols }
+    foreach ($r in $rows) { $y = ConvertTo-Number $r.$ycol; if ($null -eq $y) { continue }; $row = @(1.0); $ok = $true
+        if ($degree -gt 1) { $x = ConvertTo-Number $r.($xcols[0]); if ($null -eq $x) { continue }; for ($p = 1; $p -le $degree; $p++) { $row += [math]::Pow($x, $p) } }
+        else { foreach ($c in $xcols) { $x = ConvertTo-Number $r.$c; if ($null -eq $x) { $ok = $false; break }; $row += $x } }
+        if ($ok) { $dm.Add([double[]]$row); $yv.Add($y) } }
+    $n = $dm.Count; $k = $names.Count
+    $xtx = @(for ($a1 = 0; $a1 -lt $k; $a1++) { ,(New-Object double[] $k) }); $xty = New-Object double[] $k
+    for ($i = 0; $i -lt $n; $i++) { for ($a1 = 0; $a1 -lt $k; $a1++) { $xty[$a1] += $dm[$i][$a1] * $yv[$i]; for ($b1 = 0; $b1 -lt $k; $b1++) { $xtx[$a1][$b1] += $dm[$i][$a1] * $dm[$i][$b1] } } }
+    $beta = Invoke-Solve $xtx $xty; $my = ($yv | Measure-Object -Average).Average; $sse = 0.0; $sst = 0.0
+    for ($i = 0; $i -lt $n; $i++) { $fit = 0.0; for ($a1 = 0; $a1 -lt $k; $a1++) { $fit += $dm[$i][$a1] * $beta[$a1] }; $sse += ($yv[$i] - $fit) * ($yv[$i] - $fit); $sst += ($yv[$i] - $my) * ($yv[$i] - $my) }
+    $df = $n - $k; $s2 = $sse / $df; $se = New-Object double[] $k
+    for ($j = 0; $j -lt $k; $j++) { $e = New-Object double[] $k; $e[$j] = 1; $se[$j] = [math]::Sqrt($s2 * (Invoke-Solve $xtx $e)[$j]) }
+    $r2 = 1 - $sse / $sst; $f = (($sst - $sse) / ($k - 1)) / $s2
+    Write-Output ("OLS regression of $ycol   n = $n   R-squared = {0:F4}   adj. R-squared = {1:F4}" -f $r2, (1 - (1 - $r2) * ($n - 1) / $df))
+    Write-Output ("F = {0:F4} on {1} and {2} df, p = {3:G4}" -f $f, ($k - 1), $df, (Get-FP $f ($k - 1) $df))
+    Show-Coefficients $names $beta $se $df $false
+}
+function Invoke-Logit($rows, [string]$ycol, [string[]]$xcols) {
+    # logistic regression by iteratively reweighted least squares (Newton-Raphson)
+    $dm = New-Object System.Collections.Generic.List[object]; $yv = New-Object System.Collections.Generic.List[double]; $names = @('Intercept') + $xcols
+    foreach ($r in $rows) { $y = ConvertTo-Number $r.$ycol; if ($null -eq $y) { continue }; $row = @(1.0); $ok = $true; foreach ($c in $xcols) { $x = ConvertTo-Number $r.$c; if ($null -eq $x) { $ok = $false; break }; $row += $x }; if ($ok) { $dm.Add([double[]]$row); $yv.Add($y) } }
+    $n = $dm.Count; $k = $names.Count; $beta = New-Object double[] $k; $ll = 0.0
+    for ($it = 0; $it -lt 100; $it++) {
+        $info = @(for ($a1 = 0; $a1 -lt $k; $a1++) { ,(New-Object double[] $k) }); $grad = New-Object double[] $k; $ll = 0.0
+        for ($i = 0; $i -lt $n; $i++) { $eta = 0.0; for ($a1 = 0; $a1 -lt $k; $a1++) { $eta += $dm[$i][$a1] * $beta[$a1] }; $pr = 1 / (1 + [math]::Exp(-$eta)); $w = $pr * (1 - $pr)
+            $ll += $yv[$i] * [math]::Log([math]::Max($pr, 1e-300)) + (1 - $yv[$i]) * [math]::Log([math]::Max(1 - $pr, 1e-300))
+            for ($a1 = 0; $a1 -lt $k; $a1++) { $grad[$a1] += $dm[$i][$a1] * ($yv[$i] - $pr); for ($b1 = 0; $b1 -lt $k; $b1++) { $info[$a1][$b1] += $w * $dm[$i][$a1] * $dm[$i][$b1] } } }
+        $step = Invoke-Solve $info $grad; $mx = 0.0; for ($a1 = 0; $a1 -lt $k; $a1++) { $beta[$a1] += $step[$a1]; $mx = [math]::Max($mx, [math]::Abs($step[$a1])) }
+        if ($mx -lt 1e-10) { break } }
+    $se = New-Object double[] $k; for ($j = 0; $j -lt $k; $j++) { $e = New-Object double[] $k; $e[$j] = 1; $se[$j] = [math]::Sqrt((Invoke-Solve $info $e)[$j]) }
+    $p0 = ($yv | Measure-Object -Average).Average; $ll0 = $n * ($p0 * [math]::Log($p0) + (1 - $p0) * [math]::Log(1 - $p0))
+    Write-Output ("Logit regression of $ycol   n = $n   log-likelihood = {0:F4}   pseudo R-squared = {1:F4}" -f $ll, (1 - $ll / $ll0))
+    Show-Coefficients $names $beta $se 0 $true
+}`);
+
+const Q = (s: string) => "'" + s.replace(/'/g, "''") + "'";
+
+/** Lines for one statistics op, or null if this op/kind has no PowerShell version. tbl is the rows variable (e.g. "$rows") or null for loose vectors. */
+export function psStatOp(o: Op, tbl: string | null, vec: (c: string) => string): string[] | null {
+  const vals = (c: string) => `([double[]]@(${vec(c)}))`;
+  switch (o.t) {
+    case "corr": {
+      const pair = tbl ? `$pv = Get-PairedValues ${tbl} ${Q(o.x)} ${Q(o.y)}; $cx = $pv[0]; $cy = $pv[1]` : `$cx = ${vals(o.x)}; $cy = ${vals(o.y)}`;
+      const sym = o.method === "pearson" ? "r" : o.method === "spearman" ? "rho" : "tau";
+      if (o.method === "kendall") return [pair, `$kt = Get-KendallTau $cx $cy`, `Write-Output ("${o.method} correlation between ${o.x} and ${o.y}: ${sym} = {0:F4}, p = {1:G4}" -f $kt[0], $kt[1])`];
+      const r = o.method === "spearman" ? `Get-PearsonR (Get-AvgRanks $cx)[0] (Get-AvgRanks $cy)[0]` : `Get-PearsonR $cx $cy`;
+      return [pair, `$cr = ${r}`, `Write-Output ("${o.method} correlation between ${o.x} and ${o.y}: ${sym} = {0:F4}, p = {1:G4}" -f $cr, (Get-CorrP $cr $cx.Count))`];
+    }
+    case "ttest": {
+      if (o.group && tbl) return [`$gv = Get-GroupValues ${tbl} ${Q(o.a)} ${Q(o.group)}`, `if ($gv.Count -ne 2) { Write-Output "A t-test needs exactly 2 groups; found $($gv.Count)" } else {`,
+        `    $tt = Get-WelchT $gv[0].ToArray() $gv[1].ToArray()`, `    Write-Output ("Welch t-test of ${o.a} by ${o.group}: t = {0:F4}, p = {1:G4}" -f $tt[0], $tt[2]) }`];
+      if (o.b) {
+        if (o.paired) return [tbl ? `$pv = Get-PairedValues ${tbl} ${Q(o.a)} ${Q(o.b)}` : `$pv = @(,${vals(o.a)}) + @(,${vals(o.b)})`, `$dd = [double[]]@(for ($i = 0; $i -lt $pv[0].Count; $i++) { $pv[0][$i] - $pv[1][$i] })`,
+          `$tt = Get-OneSampleT $dd 0`, `Write-Output ("paired t-test ${o.a} vs ${o.b}: t = {0:F4}, p = {1:G4}" -f $tt[0], $tt[2])`];
+        return [`$tt = Get-WelchT ${vals(o.a)} ${vals(o.b)}`, `Write-Output ("Welch t-test ${o.a} vs ${o.b}: t = {0:F4}, p = {1:G4}" -f $tt[0], $tt[2])`];
+      }
+      return [`$tt = Get-OneSampleT ${vals(o.a)} ${o.mu ?? 0}`, `Write-Output ("one-sample t-test of ${o.a} against ${o.mu ?? 0}: t = {0:F4}, p = {1:G4}" -f $tt[0], $tt[2])`];
+    }
+    case "wilcox": {
+      if (o.group && tbl) return [`$gv = Get-GroupValues ${tbl} ${Q(o.a)} ${Q(o.group)}`, `$mw = Get-MannWhitney $gv[0].ToArray() $gv[1].ToArray()`, `Write-Output ("Mann-Whitney U of ${o.a} by ${o.group}: U = {0:F1}, p = {1:G4}" -f $mw[0], $mw[1])`];
+      if (o.paired) return [tbl ? `$pv = Get-PairedValues ${tbl} ${Q(o.a)} ${Q(o.b!)}` : `$pv = @(,${vals(o.a)}) + @(,${vals(o.b!)})`, `$sr = Get-SignedRank ([double[]]@(for ($i = 0; $i -lt $pv[0].Count; $i++) { $pv[0][$i] - $pv[1][$i] }))`,
+        `Write-Output ("Wilcoxon signed-rank ${o.a} vs ${o.b}: W = {0:F1}, p = {1:G4}" -f $sr[0], $sr[1])`];
+      return [`$mw = Get-MannWhitney ${vals(o.a)} ${vals(o.b!)}`, `Write-Output ("Mann-Whitney U ${o.a} vs ${o.b}: U = {0:F1}, p = {1:G4}" -f $mw[0], $mw[1])`];
+    }
+    case "anova": {
+      if (!tbl) return null;
+      return [`$gv = Get-GroupValues ${tbl} ${Q(o.y)} ${Q(o.group)}; $all = @($gv.Values | ForEach-Object { $_ }); $grand = ($all | Measure-Object -Average).Average; $ssb = 0.0; $ssw = 0.0`,
+        `foreach ($g in $gv.Values) { $m = ($g | Measure-Object -Average).Average; $ssb += $g.Count * ($m - $grand) * ($m - $grand); foreach ($x in $g) { $ssw += ($x - $m) * ($x - $m) } }`,
+        `$k = $gv.Count; $f = ($ssb / ($k - 1)) / ($ssw / ($all.Count - $k))`, `Write-Output ("one-way ANOVA of ${o.y} by ${o.group}: F = {0:F4}, p = {1:G4}" -f $f, (Get-FP $f ($k - 1) ($all.Count - $k)))`];
+    }
+    case "chisq": {
+      if (!tbl) return null;
+      return [`$ra = @(${tbl} | ForEach-Object { [string]$_.${psp(o.a)} } | Where-Object { $_ -ne '' } | Sort-Object -Unique); $cb = @(${tbl} | ForEach-Object { [string]$_.${psp(o.b)} } | Where-Object { $_ -ne '' } | Sort-Object -Unique)`,
+        `$ct = @{}; $rowT = @{}; $colT = @{}; $n = 0; foreach ($r in ${tbl}) { $x = [string]$r.${psp(o.a)}; $y = [string]$r.${psp(o.b)}; if ($x -eq '' -or $y -eq '') { continue }; $ct["$x|$y"] += 1; $rowT[$x] += 1; $colT[$y] += 1; $n++ }`,
+        `Write-Output (("{0,-12}" -f '') + (($cb | ForEach-Object { "{0,8}" -f $_ }) -join ''))`,
+        `foreach ($x in $ra) { Write-Output (("{0,-12}" -f $x) + (($cb | ForEach-Object { "{0,8}" -f [int]$ct["$x|$_"] }) -join '')) }`,
+        `$dof = ($ra.Count - 1) * ($cb.Count - 1); $chi = 0.0`,
+        `foreach ($x in $ra) { foreach ($y in $cb) { $e = $rowT[$x] * $colT[$y] / $n; $dv = [int]$ct["$x|$y"] - $e; if ($dof -eq 1) { $dv = [math]::Sign($dv) * [math]::Max(0.0, [math]::Abs($dv) - 0.5) }; $chi += $dv * $dv / $e } }`,
+        `Write-Output ("chi-square = {0:F4}, df = {1}, p = {2:G4}" -f $chi, $dof, (Get-ChiSqP $chi $dof))`];
+    }
+    case "regress": {
+      if (!tbl) return null;
+      const xs = `@(${o.xs.map(Q).join(", ")})`;
+      const lines = o.kind === "logistic" ? [`Invoke-Logit ${tbl} ${Q(o.y)} ${xs}`] : [`Invoke-Ols ${tbl} ${Q(o.y)} ${xs} ${o.kind === "poly" ? o.degree || 2 : 1}`];
+      if (o.guessed) lines.unshift(`# assumed: ${o.y} is the outcome, ${o.xs.join(", ")} are the predictors`);
+      return lines;
+    }
+  }
+  return null;
+}
+const psp = (c: string) => (/^[A-Za-z_]\w*$/.test(c) ? c : Q(c));
