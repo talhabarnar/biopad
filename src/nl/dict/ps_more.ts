@@ -108,6 +108,77 @@ $sd = [math]::Sqrt((($x | ForEach-Object { ($_ - $m) * ($_ - $m) } | Measure-Obj
 $d = 0.0; for ($i = 0; $i -lt $n; $i++) { $f = Get-NormCdf $z[$i]; $d = [math]::Max($d, [math]::Max(($i + 1) / $n - $f, $f - $i / $n)) }
 $p = [math]::Max(0.0, [math]::Min(1.0, 1 - (Get-KsCdf $n $d)))
 Write-Output ("Kolmogorov-Smirnov D = {0}  p = {1} (against a normal with the sample mean and sd)" -f [math]::Round($d, 4), [math]::Round($p, 4))`, ["pdist", "ksexact"]],
+  friedman: [R`$cn = {cols}; $data = @({df} | Where-Object { $r = $_; @($cn | Where-Object { $null -eq (ConvertTo-Number $r.$_) }).Count -eq 0 })
+$n = $data.Count; $k = $cn.Count; $RS = New-Object double[] $k; $tie = 0
+foreach ($r in $data) { $v = @($cn | ForEach-Object { ConvertTo-Number $r.$_ }); $ord = @(0..($k - 1) | Sort-Object { $v[$_] }); $i = 0
+  while ($i -lt $k) { $j = $i; while ($j + 1 -lt $k -and $v[$ord[$j + 1]] -eq $v[$ord[$i]]) { $j++ }; $t = $j - $i + 1; $tie += $t * $t * $t - $t; for ($q = $i; $q -le $j; $q++) { $RS[$ord[$q]] += ($i + $j) / 2 + 1 }; $i = $j + 1 } }
+$chi = (12 / ($n * $k * ($k + 1)) * (($RS | ForEach-Object { $_ * $_ } | Measure-Object -Sum).Sum) - 3 * $n * ($k + 1)) / (1 - $tie / ($n * $k * ($k * $k - 1)))
+Write-Output ("Friedman chi-square = " + [math]::Round($chi, 4) + "  p = " + [math]::Round((Get-ChiSqP $chi ($k - 1)), 6))`, ["pdist"]],
+  fisher: [R`$ra = @({df} | ForEach-Object { [string]$_.({a}) } | Where-Object { $_ -ne '' } | Sort-Object -Unique); $cb = @({df} | ForEach-Object { [string]$_.({b}) } | Where-Object { $_ -ne '' } | Sort-Object -Unique)
+$t = @{}; foreach ($r in {df}) { $t["$([string]$r.({a}))|$([string]$r.({b}))"] += 1 }
+Write-Output (("{0,-12}" -f '') + (($cb | ForEach-Object { "{0,8}" -f $_ }) -join ''))
+foreach ($x in $ra) { Write-Output (("{0,-12}" -f $x) + (($cb | ForEach-Object { "{0,8}" -f [int]$t["$x|$_"] }) -join '')) }
+if ($ra.Count -ne 2 -or $cb.Count -ne 2) { Write-Output "Fisher's exact test for tables larger than 2 x 2: switch to Python or R" } else {
+  $a = [int]$t["$($ra[0])|$($cb[0])"]; $b = [int]$t["$($ra[0])|$($cb[1])"]; $c = [int]$t["$($ra[1])|$($cb[0])"]; $d = [int]$t["$($ra[1])|$($cb[1])"]
+  $r1 = $a + $b; $c1 = $a + $c; $nn = $a + $b + $c + $d
+  function Get-LnC($n, $k) { return (Get-LnGamma ($n + 1)) - (Get-LnGamma ($k + 1)) - (Get-LnGamma ($n - $k + 1)) }
+  function Get-HyperP($x) { return [math]::Exp((Get-LnC $c1 $x) + (Get-LnC ($nn - $c1) ($r1 - $x)) - (Get-LnC $nn $r1)) }
+  $obs = Get-HyperP $a; $pv = 0; for ($x = [math]::Max(0, $r1 + $c1 - $nn); $x -le [math]::Min($r1, $c1); $x++) { $px = Get-HyperP $x; if ($px -le $obs * (1 + 1e-7)) { $pv += $px } }
+  $odds = if ($b * $c -eq 0) { [double]::PositiveInfinity } else { $a * $d / ($b * $c) }
+  Write-Output ("odds ratio = " + [math]::Round($odds, 4) + "  p = " + [math]::Round([math]::Min(1.0, $pv), 6)) }`, ["pdist"]],
+  dunn: [R`$d = @({df} | Where-Object { $null -ne (ConvertTo-Number $_.({y})) -and -not [string]::IsNullOrWhiteSpace([string]$_.({g})) }); $N = $d.Count
+$ord = @(0..($N - 1) | Sort-Object { ConvertTo-Number $d[$_].({y}) }); $rk = New-Object double[] $N; $tie = 0; $i = 0
+while ($i -lt $N) { $j = $i; $v = ConvertTo-Number $d[$ord[$i]].({y}); while ($j + 1 -lt $N -and (ConvertTo-Number $d[$ord[$j + 1]].({y})) -eq $v) { $j++ }; $t = $j - $i + 1; $tie += $t * $t * $t - $t; for ($q = $i; $q -le $j; $q++) { $rk[$ord[$q]] = ($i + $j) / 2 + 1 }; $i = $j + 1 }
+$C = $tie / (12 * ($N - 1)); $info = @{}; for ($q = 0; $q -lt $N; $q++) { $gname = [string]$d[$q].({g}); if (-not $info.ContainsKey($gname)) { $info[$gname] = @(0.0, 0) }; $info[$gname][0] += $rk[$q]; $info[$gname][1] += 1 }
+$names = @($info.Keys | Sort-Object); $res = @()
+for ($x = 0; $x -lt $names.Count; $x++) { for ($y2 = $x + 1; $y2 -lt $names.Count; $y2++) { $A = $info[$names[$x]]; $B = $info[$names[$y2]]
+  $z = ($A[0] / $A[1] - $B[0] / $B[1]) / [math]::Sqrt(($N * ($N + 1) / 12 - $C) * (1 / $A[1] + 1 / $B[1]))
+  $res += [pscustomobject]@{ comparison = "$($names[$x]) - $($names[$y2])"; z = $z; p = (Get-GammaQ 0.5 ($z * $z / 2)) } } }
+$m = $res.Count; $sorted = @(0..($m - 1) | Sort-Object { $res[$_].p }); $run = 0.0
+for ($q = 0; $q -lt $m; $q++) { $run = [math]::Max($run, [math]::Min(1.0, ($m - $q) * $res[$sorted[$q]].p)); $res[$sorted[$q]] | Add-Member -NotePropertyName 'p (Holm)' -NotePropertyValue $run }
+$res | ForEach-Object { [pscustomobject]@{ comparison = $_.comparison; z = $_.z.ToString('F4'); p = $_.p.ToString('F4'); 'p (Holm)' = $_.'p (Holm)'.ToString('F4') } } | Format-Table -AutoSize | Out-String -Width 200 | Write-Output`, ["pdist"]],
+  icc: [R`$cn = {cols}; $data = @({df} | Where-Object { $r = $_; @($cn | Where-Object { $null -eq (ConvertTo-Number $r.$_) }).Count -eq 0 } | ForEach-Object { $r = $_; ,@($cn | ForEach-Object { ConvertTo-Number $r.$_ }) })
+$n = $data.Count; $k = $cn.Count; $grand = 0.0; foreach ($row in $data) { foreach ($v in $row) { $grand += $v } }; $grand /= ($n * $k)
+$ssr = 0.0; foreach ($row in $data) { $m = ($row | Measure-Object -Average).Average; $ssr += $k * ($m - $grand) * ($m - $grand) }
+$ssc = 0.0; for ($j = 0; $j -lt $k; $j++) { $m = 0.0; foreach ($row in $data) { $m += $row[$j] }; $m /= $n; $ssc += $n * ($m - $grand) * ($m - $grand) }
+$sst = 0.0; foreach ($row in $data) { foreach ($v in $row) { $sst += ($v - $grand) * ($v - $grand) } }; $sse = $sst - $ssr - $ssc
+$msr = $ssr / ($n - 1); $msc = $ssc / ($k - 1); $mse = $sse / (($n - 1) * ($k - 1)); $msw = ($ssc + $sse) / ($n * ($k - 1))
+Write-Output "subjects $n, raters $k"
+Write-Output ("ICC(1,1) one-way random, single rater     = {0:F4}" -f (($msr - $msw) / ($msr + ($k - 1) * $msw)))
+Write-Output ("ICC(2,1) two-way random, absolute agreement = {0:F4}" -f (($msr - $mse) / ($msr + ($k - 1) * $mse + $k * ($msc - $mse) / $n)))
+Write-Output ("ICC(3,1) two-way mixed, consistency       = {0:F4}" -f (($msr - $mse) / ($msr + ($k - 1) * $mse)))`],
+  fleiss: [R`$cn = {cols}; $data = @({df} | Where-Object { $r = $_; @($cn | Where-Object { [string]::IsNullOrWhiteSpace([string]$r.$_) -or [string]$r.$_ -eq 'NA' }).Count -eq 0 })
+$cats = @($data | ForEach-Object { $r = $_; $cn | ForEach-Object { [string]$r.$_ } } | Sort-Object -Unique); $n = $data.Count; $m = $cn.Count
+$tot = @{}; $pbar = 0.0
+foreach ($r in $data) { $cnt = @{}; foreach ($c in $cn) { $cnt[[string]$r.$c] += 1; $tot[[string]$r.$c] += 1 }; $sq = 0; foreach ($v in $cnt.Values) { $sq += $v * $v }; $pbar += ($sq - $m) / ($m * ($m - 1)) }
+$pbar /= $n; $pe = 0.0; foreach ($c in $cats) { $pj = $tot[$c] / ($n * $m); $pe += $pj * $pj }
+Write-Output "subjects $n, raters $m, categories $($cats.Count)"
+Write-Output ("Fleiss' kappa = {0:F4}" -f (($pbar - $pe) / (1 - $pe)))`],
+  bland_altman: [R`$diff = @({df} | ForEach-Object { $x = ConvertTo-Number $_.({a}); $y = ConvertTo-Number $_.({b}); if ($null -ne $x -and $null -ne $y) { $x - $y } })
+$bias = ($diff | Measure-Object -Average).Average; $sd = [math]::Sqrt((($diff | ForEach-Object { ($_ - $bias) * ($_ - $bias) } | Measure-Object -Sum).Sum) / ($diff.Count - 1))
+Write-Output ("n = {0}, bias (mean difference) = {1:F4}, sd = {2:F4}" -f $diff.Count, $bias, $sd)
+Write-Output ("95% limits of agreement: {0:F4} to {1:F4}" -f ($bias - 1.96 * $sd), ($bias + 1.96 * $sd))
+Write-Output "(switch to Python or R for the Bland-Altman plot)"`],
+  rm_anova: [R`$cn = {cols}; $data = @({df} | Where-Object { $r = $_; @($cn | Where-Object { $null -eq (ConvertTo-Number $r.$_) }).Count -eq 0 } | ForEach-Object { $r = $_; ,@($cn | ForEach-Object { ConvertTo-Number $r.$_ }) })
+$n = $data.Count; $k = $cn.Count; $grand = 0.0; foreach ($row in $data) { foreach ($v in $row) { $grand += $v } }; $grand /= ($n * $k)
+$means = @(0..($k - 1) | ForEach-Object { $j = $_; ($data | ForEach-Object { $_[$j] } | Measure-Object -Average).Average })
+$ssc = 0.0; foreach ($m in $means) { $ssc += $n * ($m - $grand) * ($m - $grand) }
+$sss = 0.0; foreach ($row in $data) { $m = ($row | Measure-Object -Average).Average; $sss += $k * ($m - $grand) * ($m - $grand) }
+$sst = 0.0; foreach ($row in $data) { foreach ($v in $row) { $sst += ($v - $grand) * ($v - $grand) } }
+$df1 = $k - 1; $df2 = ($n - 1) * ($k - 1); $f = ($ssc / $df1) / (($sst - $ssc - $sss) / $df2)
+Write-Output ("{0,-12}{1,10}{2,10}{3,10}{4,12}" -f '', 'F Value', 'Num DF', 'Den DF', 'Pr > F')
+Write-Output ("{0,-12}{1,10:F4}{2,10:F1}{3,10:F1}{4,12:F4}" -f 'condition', $f, $df1, $df2, (Get-FP $f $df1 $df2))
+for ($j = 0; $j -lt $k; $j++) { Write-Output ("{0,-12}{1,10:F4}" -f $cn[$j], $means[$j]) }`, ["pdist"]],
+  trend: [R`$pairs = @({df} | ForEach-Object { $x = ConvertTo-Number $_.({x}); $y = ConvertTo-Number $_.({y}); if ($null -ne $x -and $null -ne $y) { ,@($x, $y) } })
+$n = $pairs.Count; $s = 0.0; $tx = 0.0; $ty = 0.0; $slopes = New-Object System.Collections.Generic.List[double]
+for ($i = 0; $i -lt $n; $i++) { for ($j = $i + 1; $j -lt $n; $j++) { $dx = $pairs[$j][0] - $pairs[$i][0]; $dy = $pairs[$j][1] - $pairs[$i][1]
+  $s += [math]::Sign($dx) * [math]::Sign($dy); if ($dx -eq 0) { $tx++ }; if ($dy -eq 0) { $ty++ }; if ($dx -ne 0) { $slopes.Add($dy / $dx) } } }
+function Get-TieSums($vals) { $a = 0.0; $b = 0.0; $c = 0.0; foreach ($grp in ($vals | Group-Object)) { $t = [double]$grp.Count; if ($t -gt 1) { $a += $t * ($t - 1) / 2; $b += $t * ($t - 1) * ($t - 2); $c += $t * ($t - 1) * (2 * $t + 5) } }; return @($a, $b, $c) }
+$tiesX = Get-TieSums @($pairs | ForEach-Object { $_[0] }); $tiesY = Get-TieSums @($pairs | ForEach-Object { $_[1] }); $n0 = $n * ($n - 1) / 2
+$tau = $s / [math]::Sqrt(($n0 - $tiesX[0]) * ($n0 - $tiesY[0])); $mm = $n * ($n - 1)
+$var = ($mm * (2 * $n + 5) - $tiesX[2] - $tiesY[2]) / 18 + (2 * $tiesX[0] * $tiesY[0]) / $mm + $tiesX[1] * $tiesY[1] / (9 * $mm * ($n - 2)); $z = $s / [math]::Sqrt($var)
+$sl = @($slopes | Sort-Object); $c = $sl.Count; $sen = if ($c % 2) { $sl[($c - 1) / 2] } else { ($sl[$c / 2 - 1] + $sl[$c / 2]) / 2 }
+Write-Output ("Kendall tau = {0:F4}, p = {1:G4} (n = {2}); Sen's slope = {3:G5} per unit of {x:txt}" -f $tau, (Get-GammaQ 0.5 ($z * $z / 2)), $n, $sen)`, ["pdist"]],
 };
 
 helper("cpp", "cstdioinc", "#include <cstdio>");

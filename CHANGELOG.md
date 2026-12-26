@@ -4,6 +4,7 @@
 
 - **PowerShell for 66 more math sentences**: number theory, list summaries, percentiles and quartiles, sequences and vectors, binomial/Poisson/normal probabilities, t and chi-square critical values, confidence intervals, complex numbers and sample-size planning. Each was checked against the Python output.
 - **PowerShell for 28 table sentences**: filling missing values (mean, median, forward), converting to numbers, dropping missing rows, ranks, z-scores, keeping/dropping/renaming columns, moving averages, running totals, 0–1 rescaling, removing outliers, sums by group, top/bottom rows, removing duplicates, long and wide formats, random samples, Cohen's d, the Wilcoxon signed-rank test, Cramér's V and the Kolmogorov-Smirnov test.
+- **PowerShell group comparisons and agreement**: Friedman, Fisher's exact (2 x 2), Dunn's test with Holm, repeated-measures ANOVA, intraclass correlation, Fleiss' kappa, Bland-Altman limits and the Mann-Kendall trend test with Sen's slope, all matching the Python numbers.
 - **More C++**: t and chi-square critical values, confidence intervals for a mean, removing outliers, the Wilcoxon signed-rank test, the Kolmogorov-Smirnov test, random row samples and values as a percent of control.
 - The Kolmogorov-Smirnov p-value in C++ and PowerShell uses the exact distribution of D (Marsaglia, Tsang & Wang).
 - **Crosstabs in PowerShell** now report the chi-square test and Cramer's V; interval and insert-size summaries add the median and SD.
