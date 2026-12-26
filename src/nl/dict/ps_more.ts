@@ -383,6 +383,15 @@ Write-Output ("{0,-24}{1,12}{2,12}" -f 'comparison', 'difference', 'p (Tukey)')
 for ($a1 = 0; $a1 -lt $k; $a1++) { for ($b1 = $a1 + 1; $b1 -lt $k; $b1++) { $na = $names[$a1]; $nb = $names[$b1]; $d = $means[$nb] - $means[$na]
   $se = [math]::Sqrt($mse / 2 * (1 / $gv[$na].Count + 1 / $gv[$nb].Count)); $pv = 1 - (Get-PTukey ([math]::Abs($d) / $se) $k $dfe)
   Write-Output ("{0,-24}{1,12:F4}{2,12}" -f "$nb - $na", $d, $(if ($pv -lt 1e-10) { '<1e-10' } else { $pv.ToString('G6') })) } }`, ["pdist", "curvefit", "psstat", "tukeyps"]],
+  std_curve: [R`$pts = @({df} | ForEach-Object { $xx = ConvertTo-Number $_.({x}); $yy = ConvertTo-Number $_.({y}); if ($null -ne $xx -and $null -ne $yy) { ,@($xx, $yy) } })
+$mx = ($pts | ForEach-Object { $_[0] } | Measure-Object -Average).Average; $my = ($pts | ForEach-Object { $_[1] } | Measure-Object -Average).Average; $sxy = 0.0; $sxx = 0.0; $syy = 0.0
+foreach ($pt in $pts) { $sxy += ($pt[0] - $mx) * ($pt[1] - $my); $sxx += ($pt[0] - $mx) * ($pt[0] - $mx); $syy += ($pt[1] - $my) * ($pt[1] - $my) }
+$slope = $sxy / $sxx; $icpt = $my - $slope * $mx; $lo = ($pts | ForEach-Object { $_[0] } | Measure-Object -Minimum).Minimum; $hi = ($pts | ForEach-Object { $_[0] } | Measure-Object -Maximum).Maximum
+Write-Output ("standard curve: {y:txt} = {0:F5} * {x:txt} + {1:F5}  (R^2 = {2:F4}, {3} standards)" -f $slope, $icpt, ($sxy * $sxy / ($sxx * $syy)), $pts.Count)
+$unknown = @({df} | Where-Object { $null -eq (ConvertTo-Number $_.({x})) -and $null -ne (ConvertTo-Number $_.({y})) }); $outside = 0
+foreach ($r in $unknown) { $pr = ((ConvertTo-Number $r.({y})) - $icpt) / $slope; $r | Add-Member -NotePropertyName '{x:txt}_predicted' -NotePropertyValue $pr -Force; if ($pr -lt $lo -or $pr -gt $hi) { $outside++ } }
+$unknown | Format-Table -AutoSize | Out-String -Width 200 | Write-Output
+if ($outside) { Write-Output "$outside unknowns fall outside the standards' range $lo to $hi" }`],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0
@@ -603,6 +612,26 @@ const CPP: Record<string, [string, string[], string[]]> = {
   to_date: [R`{ int ci = {df}.idx({y}); double lo = INFINITY, hi = -INFINITY; size_t ok = 0;
   for (auto& r : {df}.rows) { double z = parse_date(r[ci]); if (std::isnan(z)) r[ci] = ""; else { r[ci] = date_text(z); ++ok; lo = std::min(lo, z); hi = std::max(hi, z); } }
   std::cout << ok << " dates read, from " << date_text(lo) << " to " << date_text(hi) << "\n"; }`, ["table"], ["cstdioinc", "dates"]],
+  codon_usage: [R`{ std::map<std::string, long long> c; long long total = 0; for (auto& r : {df}) { std::string s = r.seq; for (auto& ch : s) ch = (char)std::toupper((unsigned char)ch); for (size_t i = 0; i + 2 < s.size(); i += 3) { c[s.substr(i, 3)]++; ++total; } }
+  for (auto& [codon, n] : c) std::printf("%s %s %lld %.1f per 1000\n", codon.c_str(), translate_dna(codon).c_str(), n, 1000.0 * n / total); }`, ["translate"], ["mapinc", "cstdioinc"]],
+  aa_comp: [R`{ std::vector<std::pair<char, long long>> order; std::map<char, size_t> at; long long total = 0;
+  for (auto& r : {df}) { std::string s = r.seq; while (!s.empty() && s.back() == '*') s.pop_back(); for (char ch : s) { ch = (char)std::toupper((unsigned char)ch); auto it = at.find(ch); if (it == at.end()) { at[ch] = order.size(); order.push_back({ch, 1}); } else order[it->second].second++; ++total; } }
+  std::stable_sort(order.begin(), order.end(), [](auto& a, auto& b) { return a.second > b.second; });
+  for (auto& [aa, n] : order) std::printf("%c %8lld %6.2f%%\n", aa, n, 100.0 * n / total); }`, [], ["mapinc", "cstdioinc"]],
+  length_hist: [R`{ std::vector<size_t> len; for (auto& r : {df}) len.push_back(r.seq.size()); std::vector<size_t> s = len; std::sort(s.begin(), s.end());
+  std::cout << "lengths: min " << s.front() << "  median " << s[s.size() / 2] << "  max " << s.back() << "\n(C++ prints the summary; switch to Python or R for the histogram)\n"; }`, [], []],
+  gc_hist: [R`{ double sum = 0, lo = INFINITY, hi = -INFINITY; for (auto& r : {df}) { double g = 100 * gc_content(r.seq); sum += g; lo = std::min(lo, g); hi = std::max(hi, g); }
+  std::printf("GC %%: mean %.2f, min %.2f, max %.2f\n", sum / {df}.size(), lo, hi); std::cout << "(C++ prints the summary; switch to Python or R for the histogram)\n"; }`, ["gc"], ["cstdioinc"]],
+  std_curve: [R`{ auto xv = {df}.num({x}), yv = {df}.num({y}); std::vector<double> sx, sy; for (size_t i = 0; i < xv.size(); ++i) if (!std::isnan(xv[i]) && !std::isnan(yv[i])) { sx.push_back(xv[i]); sy.push_back(yv[i]); }
+  double mx = 0, my = 0; for (size_t i = 0; i < sx.size(); ++i) { mx += sx[i]; my += sy[i]; } mx /= sx.size(); my /= sy.size(); double sxy = 0, sxx = 0, syy = 0;
+  for (size_t i = 0; i < sx.size(); ++i) { sxy += (sx[i] - mx) * (sy[i] - my); sxx += (sx[i] - mx) * (sx[i] - mx); syy += (sy[i] - my) * (sy[i] - my); }
+  double slope = sxy / sxx, icpt = my - slope * mx, r2 = sxy * sxy / (sxx * syy), lo = *std::min_element(sx.begin(), sx.end()), hi = *std::max_element(sx.begin(), sx.end());
+  std::printf("standard curve: {y:txt} = %.5f * {x:txt} + %.5f  (R^2 = %.4f, %zu standards)\n", slope, icpt, r2, sx.size());
+  {df}.cols.push_back("{x:txt}_predicted"); size_t outside = 0; int xi = {df}.idx({x}), yi = {df}.idx({y});
+  for (auto& r : {df}.rows) { double xx = to_num(r[xi]), yy = to_num(r[yi]); if (std::isnan(xx) && !std::isnan(yy)) { double pr = (yy - icpt) / slope; r.push_back(std::to_string(pr)); outside += pr < lo || pr > hi;
+      for (size_t c = 0; c < r.size(); ++c) std::cout << (c ? "\t" : "") << r[c]; std::cout << "\n"; } else r.push_back(""); }
+  if (outside) std::cout << outside << " unknowns fall outside the standards' range " << lo << " to " << hi << "\n"; }`, ["table"], ["cstdioinc"]],
+  normality_by: [R`{ auto g = groups_of({df}, {y}, {g}); std::sort(g.begin(), g.end(), [](auto& a, auto& b) { return a.first < b.first; }); for (auto& [name, v] : g) { if (v.size() < 3) continue; shapiro_wilk(v, name + ": n = " + std::to_string(v.size()) + ", Shapiro-Wilk"); } }`, ["table", "tests"], []],
 };
 
 
