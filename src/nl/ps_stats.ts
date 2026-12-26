@@ -111,6 +111,21 @@ function Invoke-Logit($rows, [string]$ycol, [string[]]$xcols) {
     Show-Coefficients (@('Intercept') + $xcols) $fit.beta $fit.se 0 $true
 }`);
 
+helper("ps", "glmps", R`function Get-Dummies([string[]]$v) {
+    # treatment coding: one 0/1 column per level after the first (levels sorted)
+    $lv = @($v | Sort-Object -Unique | Select-Object -Skip 1)
+    return @(foreach ($x in $v) { ,([double[]]@($lv | ForEach-Object { if ($x -eq $_) { 1.0 } else { 0.0 } })) })
+}
+function Get-Rss($blocks, $yv) {
+    # residual sum of squares of y on an intercept plus the given column blocks (each block: one double[] per row)
+    $n = $yv.Count; $dm = New-Object System.Collections.Generic.List[object]
+    for ($i = 0; $i -lt $n; $i++) { $row = @(1.0); foreach ($bk in $blocks) { $row += $bk[$i] }; $dm.Add([double[]]$row) }
+    return (Get-OlsFit $dm $yv).sse
+}
+function Show-SsRow([string]$term, [double]$ss, [double]$df, [double]$mse, [double]$dfe) {
+    $f = ($ss / $df) / $mse; Write-Output ("{0,-22}{1,6}{2,14:F4}{3,12:F4}{4,14:G6}" -f $term, $df, $ss, $f, (Get-FP $f $df $dfe))
+}`);
+
 const Q = (s: string) => "'" + s.replace(/'/g, "''") + "'";
 
 /** Lines for one statistics op, or null if this op/kind has no PowerShell version. tbl is the rows variable (e.g. "$rows") or null for loose vectors. */

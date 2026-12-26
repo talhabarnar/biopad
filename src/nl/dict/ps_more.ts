@@ -286,6 +286,22 @@ Write-Output ("$k studies; heterogeneity Q = {0:F4} (df {1}, p = {2:G4}), I^2 = 
 foreach ($row in @(@('fixed effect (inverse variance)', $fixed, $seF), @('random effects (DerSimonian-Laird)', $rand, $seR))) { $zz = $row[1] / $row[2]
   Write-Output ("{0,-36} {1:F4}  (95% CI {2:F4} to {3:F4}, p = {4:G4})" -f $row[0], $row[1], ($row[1] - 1.96 * $row[2]), ($row[1] + 1.96 * $row[2]), (Get-GammaQ 0.5 ($zz * $zz / 2))) }
 Write-Output "(switch to Python or R for the forest plot)"`, ["pdist"]],
+  anova2: [R`$yv = New-Object System.Collections.Generic.List[double]; $av = @(); $bv = @()
+foreach ($r in {df}) { $v = ConvertTo-Number $r.({y}); if ($null -ne $v -and [string]$r.({a}) -ne '' -and [string]$r.({b}) -ne '') { $yv.Add($v); $av += [string]$r.({a}); $bv += [string]$r.({b}) } }
+$n = $yv.Count; $da = Get-Dummies $av; $db = Get-Dummies $bv; $dab = @(for ($i = 0; $i -lt $n; $i++) { ,([double[]]@(foreach ($u in $da[$i]) { foreach ($w in $db[$i]) { $u * $w } })) })
+$my = ($yv | Measure-Object -Average).Average; $tss = 0.0; foreach ($v in $yv) { $tss += ($v - $my) * ($v - $my) }
+$r1 = Get-Rss @(,$da) $yv; $r2 = Get-Rss @($da, $db) $yv; $r3 = Get-Rss @($da, $db, $dab) $yv
+$dfa = $da[0].Count; $dfb = $db[0].Count; $dfab = $dab[0].Count; $dfe = $n - 1 - $dfa - $dfb - $dfab; $mse = $r3 / $dfe
+Write-Output ("{0,-22}{1,6}{2,14}{3,12}{4,14}" -f 'term', 'df', 'sum sq', 'F', 'p')
+Show-SsRow '{a:txt}' ($tss - $r1) $dfa $mse $dfe; Show-SsRow '{b:txt}' ($r1 - $r2) $dfb $mse $dfe; Show-SsRow '{a:txt}:{b:txt}' ($r2 - $r3) $dfab $mse $dfe
+Write-Output ("{0,-22}{1,6}{2,14:F4}" -f 'residuals', $dfe, $r3); Write-Output "(sequential sums of squares, like R's aov)"`, ["pdist", "curvefit", "psstat", "glmps"]],
+  ancova: [R`$yv = New-Object System.Collections.Generic.List[double]; $cv = @(); $gv = @()
+foreach ($r in {df}) { $v = ConvertTo-Number $r.({y}); $c = ConvertTo-Number $r.({c}); if ($null -ne $v -and $null -ne $c -and [string]$r.({g}) -ne '') { $yv.Add($v); $cv += ,([double[]]@($c)); $gv += [string]$r.({g}) } }
+$n = $yv.Count; $dg = Get-Dummies $gv; $full = Get-Rss @($cv, $dg) $yv; $noG = Get-Rss @(,$cv) $yv; $noC = Get-Rss @(,$dg) $yv
+$dfg = $dg[0].Count; $dfe = $n - 2 - $dfg; $mse = $full / $dfe
+Write-Output ("{0,-22}{1,6}{2,14}{3,12}{4,14}" -f 'term', 'df', 'sum sq', 'F', 'p')
+Show-SsRow '{c:txt}' ($noC - $full) 1 $mse $dfe; Show-SsRow '{g:txt}' ($noG - $full) $dfg $mse $dfe
+Write-Output ("{0,-22}{1,6}{2,14:F4}" -f 'residuals', $dfe, $full); Write-Output "(each term adjusted for the other)"`, ["pdist", "curvefit", "psstat", "glmps"]],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0
