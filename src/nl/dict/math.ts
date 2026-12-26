@@ -677,3 +677,18 @@ for (const e of MATH) {
   const m = PS_MORE[e.id]; if (!m || e.ps || e.fn?.ps) continue;
   e.ps = m[0]; if (m[1]) e.psHelpers = [...new Set([...(e.psHelpers || []), ...m[1]])];
 }
+
+// ------------------------------------------------------------------ C++ quantiles of t and chi-square (bisection on the p-value functions)
+helper("cpp", "qinv", L(
+  "static double t_inv(double p, double df) { double lo = 0, hi = 1000; for (int i = 0; i < 200; ++i) { double mid = (lo + hi) / 2; if (t_p_two_sided(mid, df) > 2 * (1 - p)) lo = mid; else hi = mid; } return (lo + hi) / 2; }",
+  "static double chisq_inv(double alpha, double df) { double lo = 0, hi = 10000; for (int i = 0; i < 200; ++i) { double mid = (lo + hi) / 2; if (chisq_p_upper(mid, df) > alpha) lo = mid; else hi = mid; } return (lo + hi) / 2; }"));
+const CPP_MORE: Record<string, string> = {
+  t_crit: L("{out} = t_inv(1 - (1 - {c} / 100.0) / 2, {df});", "show(\"t critical:\", {out});"),
+  chi_crit: L("{out} = chisq_inv({a}, {df});", "show(\"critical value:\", {out});"),
+  conf_int: L("{ auto data = {xs}; double m = v_mean(data), se = v_sd(data) / std::sqrt((double)data.size()), t = t_inv(1 - (1 - {c} / 100.0) / 2, data.size() - 1.0);",
+    "  {out} = {m - t * se, m + t * se}; std::cout << \"mean \" << m << \" \"; show_vec(\"confidence interval:\", {out}); }"),
+};
+for (const e of MATH) {
+  const c = CPP_MORE[e.id]; if (!c || e.cpp) continue;
+  e.cpp = c; e.cppNeeds = [...new Set([...(e.cppNeeds || []), "dist", ...(e.id === "conf_int" ? ["stats"] : [])])]; e.cppHelpers = [...new Set([...(e.cppHelpers || []), "qinv"])]; delete e.why;
+}

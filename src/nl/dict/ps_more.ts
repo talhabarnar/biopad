@@ -1,6 +1,6 @@
 // PowerShell versions of table sentences whose first version was written for Python, R and C++ only.
 // Rows are the objects Import-Csv makes (every value is text; an empty cell or NA is missing).
-import { Entry } from "./core";
+import { Entry, helper } from "./core";
 
 const R = String.raw;
 const SHOW = (cols: string, n = "5") => `{df} | Select-Object -First ${n} ${cols} | Format-Table -AutoSize | Out-String -Width 200 | Write-Output`;
@@ -106,12 +106,88 @@ Write-Output ("chi-square = {0:F4}, df = {1}, p = {2:G4}, Cramér's V = {3:F4}" 
   ks: [R`$x = @({df} | ForEach-Object { ConvertTo-Number $_.({y}) } | Where-Object { $null -ne $_ }); $n = $x.Count; $m = ($x | Measure-Object -Average).Average
 $sd = [math]::Sqrt((($x | ForEach-Object { ($_ - $m) * ($_ - $m) } | Measure-Object -Sum).Sum) / ($n - 1)); $z = @($x | ForEach-Object { ($_ - $m) / $sd } | Sort-Object)
 $d = 0.0; for ($i = 0; $i -lt $n; $i++) { $f = Get-NormCdf $z[$i]; $d = [math]::Max($d, [math]::Max(($i + 1) / $n - $f, $f - $i / $n)) }
-# two-sided p from the exact distribution would need Marsaglia's method; the asymptotic Kolmogorov series is close for n > 30
-$lam = ([math]::Sqrt($n) + 0.12 + 0.11 / [math]::Sqrt($n)) * $d; $p = 0.0; for ($k = 1; $k -le 100; $k++) { $p += 2 * [math]::Pow(-1, $k - 1) * [math]::Exp(-2 * $k * $k * $lam * $lam) }; $p = [math]::Max(0.0, [math]::Min(1.0, $p))
-Write-Output ("Kolmogorov-Smirnov D = {0}  p = {1} (asymptotic p; against a normal with the sample mean and sd)" -f [math]::Round($d, 4), [math]::Round($p, 4))`, ["pdist"]],
+$p = [math]::Max(0.0, [math]::Min(1.0, 1 - (Get-KsCdf $n $d)))
+Write-Output ("Kolmogorov-Smirnov D = {0}  p = {1} (against a normal with the sample mean and sd)" -f [math]::Round($d, 4), [math]::Round($p, 4))`, ["pdist", "ksexact"]],
+};
+
+helper("cpp", "cstdioinc", "#include <cstdio>");
+helper("ps", "ksexact", R`function Get-KsCdf([int]$n, [double]$d) {
+    # P(D_n < d), two-sided one-sample Kolmogorov statistic (Marsaglia, Tsang & Wang 2003)
+    $k = [int][math]::Floor($n * $d) + 1; $m = 2 * $k - 1; $h = $k - $n * $d
+    $Hm = New-Object 'double[,]' $m, $m
+    for ($i = 0; $i -lt $m; $i++) { for ($j = 0; $j -lt $m; $j++) { $Hm[$i, $j] = $(if ($i - $j + 1 -lt 0) { 0 } else { 1 }) } }
+    for ($i = 0; $i -lt $m; $i++) { $Hm[$i, 0] -= [math]::Pow($h, $i + 1); $Hm[($m - 1), $i] -= [math]::Pow($h, $m - $i) }
+    if (2 * $h - 1 -gt 0) { $Hm[($m - 1), 0] += [math]::Pow(2 * $h - 1, $m) }
+    for ($i = 0; $i -lt $m; $i++) { for ($j = 0; $j -lt $m; $j++) { if ($i - $j + 1 -gt 0) { for ($g = 1; $g -le $i - $j + 1; $g++) { $Hm[$i, $j] /= $g } } } }
+    function Mul($A, $B, $m) { $C = New-Object 'double[,]' $m, $m; for ($i = 0; $i -lt $m; $i++) { for ($l = 0; $l -lt $m; $l++) { $av = $A[$i, $l]; if ($av -ne 0) { for ($j = 0; $j -lt $m; $j++) { $C[$i, $j] += $av * $B[$l, $j] } } } }; return ,$C }
+    $Q = New-Object 'double[,]' $m, $m; for ($i = 0; $i -lt $m; $i++) { $Q[$i, $i] = 1 }
+    $eQ = 0; $eH = 0; $pw = $n; $P = $Hm
+    while ($pw -gt 0) {
+        if ($pw -band 1) { $Q = Mul $Q $P $m; $eQ += $eH; if ($Q[($k - 1), ($k - 1)] -gt 1e140) { for ($i = 0; $i -lt $m; $i++) { for ($j = 0; $j -lt $m; $j++) { $Q[$i, $j] *= 1e-140 } }; $eQ += 140 } }
+        $pw = $pw -shr 1
+        if ($pw) { $P = Mul $P $P $m; $eH *= 2; if ($P[($k - 1), ($k - 1)] -gt 1e140) { for ($i = 0; $i -lt $m; $i++) { for ($j = 0; $j -lt $m; $j++) { $P[$i, $j] *= 1e-140 } }; $eH += 140 } }
+    }
+    $s = $Q[($k - 1), ($k - 1)]
+    for ($i = 1; $i -le $n; $i++) { $s = $s * $i / $n; if ($s -lt 1e-140) { $s *= 1e140; $eQ -= 140 } }
+    return $s * [math]::Pow(10, $eQ)
+}`);
+helper("cpp", "ksexact", R`static double ks_cdf(int n, double d) {
+    // P(D_n < d), two-sided one-sample Kolmogorov statistic (Marsaglia, Tsang & Wang 2003)
+    int k = (int)(n * d) + 1, m = 2 * k - 1; double h = k - n * d;
+    std::vector<std::vector<double>> H(m, std::vector<double>(m));
+    for (int i = 0; i < m; ++i) for (int j = 0; j < m; ++j) H[i][j] = (i - j + 1 < 0) ? 0 : 1;
+    for (int i = 0; i < m; ++i) { H[i][0] -= std::pow(h, i + 1); H[m - 1][i] -= std::pow(h, m - i); }
+    H[m - 1][0] += (2 * h - 1 > 0) ? std::pow(2 * h - 1, m) : 0;
+    for (int i = 0; i < m; ++i) for (int j = 0; j < m; ++j) if (i - j + 1 > 0) for (int g = 1; g <= i - j + 1; ++g) H[i][j] /= g;
+    auto mul = [m](const std::vector<std::vector<double>>& A, const std::vector<std::vector<double>>& B) { std::vector<std::vector<double>> C(m, std::vector<double>(m)); for (int i = 0; i < m; ++i) for (int l = 0; l < m; ++l) if (A[i][l] != 0) for (int j = 0; j < m; ++j) C[i][j] += A[i][l] * B[l][j]; return C; };
+    std::vector<std::vector<double>> Q(m, std::vector<double>(m)); for (int i = 0; i < m; ++i) Q[i][i] = 1;
+    int eQ = 0, eH = 0, p = n; auto P = H;
+    while (p > 0) { if (p & 1) { Q = mul(Q, P); eQ += eH; if (Q[k - 1][k - 1] > 1e140) { for (auto& r : Q) for (auto& x : r) x *= 1e-140; eQ += 140; } }
+        p >>= 1; if (p) { P = mul(P, P); eH *= 2; if (P[k - 1][k - 1] > 1e140) { for (auto& r : P) for (auto& x : r) x *= 1e-140; eH += 140; } } }
+    double s = Q[k - 1][k - 1];
+    for (int i = 1; i <= n; ++i) { s = s * i / n; if (s < 1e-140) { s *= 1e140; eQ -= 140; } }
+    return s * std::pow(10.0, eQ);
+}`);
+// C++ versions, checked against the Python output
+const CPP: Record<string, [string, string[], string[]]> = {
+  drop_outliers: [R`{ std::vector<double> ok; for (double v : {df}.num({y})) if (!std::isnan(v)) ok.push_back(v);
+  double q1 = quantile(ok, 0.25), q3 = quantile(ok, 0.75), lo = q1 - 1.5 * (q3 - q1), hi = q3 + 1.5 * (q3 - q1);
+  int ci = {df}.idx({y}); size_t n = {df}.rows.size(); std::vector<std::vector<std::string>> keep;
+  for (auto& r : {df}.rows) { double v = to_num(r[ci]); if (std::isnan(v) || (v >= lo && v <= hi)) keep.push_back(r); }
+  {df}.rows = keep; std::cout << n - keep.size() << " outliers removed, " << keep.size() << " rows left\n"; }`, ["table"], ["quantile"]],
+  wilcoxon_paired: [R`{ auto xa = {df}.num({a}), xb = {df}.num({b}); std::vector<double> d;
+  for (size_t i = 0; i < xa.size(); ++i) if (!std::isnan(xa[i]) && !std::isnan(xb[i])) d.push_back(xa[i] - xb[i]);
+  std::cout << "n = " << d.size() << "  median difference = " << std::round(quantile(d, 0.5) * 1e4) / 1e4 << "\n";
+  std::vector<double> nz; for (double x : d) if (x != 0) nz.push_back(x);
+  std::sort(nz.begin(), nz.end(), [](double p, double q) { return std::fabs(p) < std::fabs(q); });
+  size_t n = nz.size(); std::vector<double> rk(n); double tie = 0;
+  for (size_t i = 0; i < n;) { size_t j = i; while (j + 1 < n && std::fabs(nz[j + 1]) == std::fabs(nz[i])) ++j; double t = j - i + 1; tie += t * t * t - t; for (size_t q = i; q <= j; ++q) rk[q] = (i + j) / 2.0 + 1; i = j + 1; }
+  double v = 0; for (size_t q = 0; q < n; ++q) if (nz[q] > 0) v += rk[q];
+  double mu = n * (n + 1) / 4.0, sig = std::sqrt(n * (n + 1) * (2.0 * n + 1) / 24 - tie / 48), z = (v - mu) / sig;
+  std::printf("Wilcoxon signed-rank: V = %.1f, p = %.4g\n", v, gammq(0.5, z * z / 2)); }`, ["table", "dist"], ["quantile", "cstdioinc"]],
+  ks: [R`{ std::vector<double> x; for (double v : {df}.num({y})) if (!std::isnan(v)) x.push_back(v);
+  double n = x.size(), m = 0, ss = 0; for (double v : x) m += v; m /= n; for (double v : x) ss += (v - m) * (v - m); double sd = std::sqrt(ss / (n - 1));
+  for (double& v : x) v = (v - m) / sd; std::sort(x.begin(), x.end());
+  double d = 0; for (size_t i = 0; i < x.size(); ++i) { double f = norm_cdf(x[i]); d = std::max(d, std::max((i + 1) / n - f, f - i / n)); }
+  double p = std::min(1.0, std::max(0.0, 1 - ks_cdf((int)n, d)));
+  std::cout << "Kolmogorov-Smirnov D = " << std::round(d * 1e4) / 1e4 << "  p = " << std::round(p * 1e4) / 1e4 << " (against a normal with the sample mean and sd)\n"; }`, ["table", "dist"], ["ksexact"]],
+  sample_rows: [R`{ std::mt19937 rng(1); auto rows = {df}.rows; std::shuffle(rows.begin(), rows.end(), rng); rows.resize(std::min<size_t>({k}, rows.size())); {df}.rows = rows;
+  print_rows({df}, 0, {df}.rows.size()); }`, ["table"], ["randominc"]],
+  pct_control: [R`{ auto v = {df}.num({y}); auto g = {df}.str({g}); double s = 0; int c = 0;
+  for (size_t i = 0; i < v.size(); ++i) if (g[i] == "{c:txt}" && !std::isnan(v[i])) { s += v[i]; ++c; }
+  double ref = s / c; std::cout << "mean of {c:txt}: " << std::round(ref * 1e4) / 1e4 << "\n";
+  {df}.cols.push_back("{y:txt}_pct_of_{c:txt}"); std::map<std::string, std::vector<double>> by;
+  for (size_t i = 0; i < v.size(); ++i) { double p = 100 * v[i] / ref; {df}.rows[i].push_back(std::isnan(p) ? "" : std::to_string(p)); by[g[i]].push_back(p); }
+  std::printf("%-12s %8s %8s %6s\n", "", "mean", "std", "size");
+  for (auto& [name, xs] : by) { double m = 0, q = 0; int k = 0; for (double x : xs) if (!std::isnan(x)) { m += x; ++k; } m /= k; for (double x : xs) if (!std::isnan(x)) q += (x - m) * (x - m);
+    std::printf("%-12s %8.2f %8.2f %6zu\n", name.c_str(), m, std::sqrt(q / (k - 1)), xs.size()); } }`, ["table"], ["mapinc", "cstdioinc"]],
 };
 
 export function addPowerShell(dict: Entry[]) {
+  for (const e of dict) {
+    const c = CPP[e.id]; if (!c || e.cpp || e.fn?.cpp) continue;
+    e.cpp = c[0]; e.cppNeeds = [...new Set([...(e.cppNeeds || []), ...c[1]])]; e.cppHelpers = [...new Set([...(e.cppHelpers || []), ...c[2]])]; delete e.why;
+  }
   for (const e of dict) {
     const m = PS[e.id]; if (!m || e.ps || e.fn?.ps) continue;
     e.ps = m[0]; e.psHelpers = [...new Set([...(e.psHelpers || []), "num", ...(m[1] || [])])];
