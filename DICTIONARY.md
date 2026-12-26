@@ -235,9 +235,9 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Base composition of the sequences | `base composition( of the sequences)?`<br>`(nucleotide\|base) counts( of the sequences)?`<br>`count the bases` | Py · R · C++ · PS |
 | Count k-mers of length 4 | `count (the )?k-?mers of (length\|size) …`<br>`count …-?mers`<br>`(most common\|top) …-?mers` | Py · R · C++ · PS |
 | Find the motif "GAATTC" | `(find\|search for\|locate) (the )?motif …( in each sequence)?`<br>`where (does\|is) (the motif )?… (appear\|occur)` | Py · R · C++ · PS |
-| Longest ORF of each sequence | `(find the )?longest (orf\|open reading frame) (of\|in) each sequence`<br>`find (the )?(orfs\|open reading frames)` | Py · R · C++ |
+| Longest ORF of each sequence | `(find the )?longest (orf\|open reading frame) (of\|in) each sequence`<br>`find (the )?(orfs\|open reading frames)` | Py · R · C++ · PS |
 | Translate each sequence in all six frames | `translate (each sequence )?in (all )?(6\|six) (reading )?frames` | Py · R · C++ · PS |
-| Find duplicate sequences | `(find\|show) duplicate sequences`<br>`which sequences are identical` | Py · R · C++ |
+| Find duplicate sequences | `(find\|show) duplicate sequences`<br>`which sequences are identical` | Py · R · C++ · PS |
 | Remove duplicate sequences | `(remove\|drop) duplicate sequences`<br>`keep (only )?unique sequences` | Py · R · C++ · PS |
 | Remove sequences with ambiguous bases | `(remove\|drop) sequences with (any )?(ns\|n bases\|ambiguous bases)` | Py · R · C++ · PS |
 | Trim the reads to 50 bases | `trim (each read\|the reads\|reads\|the sequences\|each sequence\|sequences) to … (bases\|bp\|nt)`<br>`keep (only )?the first … bases( of each (read\|sequence))?` | Py · R · C++ · PS |
@@ -245,14 +245,14 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Remove reads with a mean quality below 20 | `(remove\|drop\|discard) reads with (a )?mean quality (below\|under\|less than) …`<br>`keep reads with (a )?mean quality (of )?(at least\|above) …` | Py · R |
 | Split the sequences into files of 100 sequences | `split (the )?(sequences\|fasta\|records) into files of …( sequences)?( each)?` | Py · R · C++ · PS |
 | Add the prefix "sampleA_" to each sequence name | `add the prefix … to (each\|all\|every) (sequence )?(name\|names\|id\|ids)`<br>`prefix (the )?(sequence )?(names\|ids) with …` | Py · R · C++ · PS |
-| Codon usage of the sequences | `codon usage( of (the\|each\|all) sequences)?` | Py · R · PS |
+| Codon usage of the sequences | `codon usage( of (the\|each\|all) sequences)?` | Py · R · C++ · PS |
 | Quality per position | `(mean )?quality (per\|by\|at each) (position\|base\|cycle)`<br>`per(-\| )base quality( plot)?` | Py · R · C++ |
-| Sequence length distribution | `(read\|sequence) length (distribution\|histogram)`<br>`(histogram\|distribution) of (the )?(read\|sequence) lengths` | Py · R |
-| GC content distribution | `gc (content )?(distribution\|histogram)`<br>`(histogram\|distribution) of (the )?gc( content)?` | Py · R |
+| Sequence length distribution | `(read\|sequence) length (distribution\|histogram)`<br>`(histogram\|distribution) of (the )?(read\|sequence) lengths` | Py · R · C++ · PS |
+| GC content distribution | `gc (content )?(distribution\|histogram)`<br>`(histogram\|distribution) of (the )?gc( content)?` | Py · R · C++ · PS |
 | Build a tree of the sequences | `(build \|draw \|make )?(a )?(tree\|phylogeny\|dendrogram) of the sequences`<br>`cluster the sequences( by k-?mers)?`<br>`k-?mer distances between (the )?sequences` | Py · R |
 | Digest the sequences with EcoRI and BamHI | `(digest\|cut) (the \|each )?sequences? with …`<br>`restriction (digest\|map\|sites) (of the sequences )?(with\|for) …` | Py · R · C++ · PS |
-| Protein statistics of each sequence | `(protein (statistics\|properties\|parameters)\|molecular weight and (isoelectric point\|pi)) (of\|for) (each\|every\|the) (protein\|sequence)s?`<br>`isoelectric points? (of\|for) (each\|every\|the) (protein\|sequence)s?` | Py · R · C++ |
-| Amino acid composition of the proteins | `amino acid (composition\|counts\|frequencies)( of (the\|each) (proteins?\|sequences?))?` | Py · R |
+| Protein statistics of each sequence | `(protein (statistics\|properties\|parameters)\|molecular weight and (isoelectric point\|pi)) (of\|for) (each\|every\|the) (protein\|sequence)s?`<br>`isoelectric points? (of\|for) (each\|every\|the) (protein\|sequence)s?` | Py · R · C++ · PS |
+| Amino acid composition of the proteins | `amino acid (composition\|counts\|frequencies)( of (the\|each) (proteins?\|sequences?))?` | Py · R · C++ · PS |
 | Position frequency matrix of the sequences | `(position frequency matrix\|pfm\|position weight matrix\|pwm\|consensus( sequence)?\|sequence logo\|motif profile) (of\|for) the sequences` | Py · R · C++ |
 
 ## A single sequence
@@ -269,9 +269,9 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Hamming distance between GATTACA and GACTATA | `hamming distance (between\|of) … and …` | Py · R · C++ · PS |
 | Edit distance between GATTACA and GCATGCA | `(edit\|levenshtein) distance (between\|of) … and …` | Py · R · C++ · PS |
 | Transcribe ATGCGTTA | `transcribe …`<br>`(rna\|mrna) (of\|from) …` | Py · R · C++ · PS |
-| Check the primer AGCTTAGCTAGGCTAGCAGT | `check (the )?primer …`<br>`primer (check\|stats\|statistics\|properties) (of\|for) …` | Py · R · C++ |
+| Check the primer AGCTTAGCTAGGCTAGCAGT | `check (the )?primer …`<br>`primer (check\|stats\|statistics\|properties) (of\|for) …` | Py · R · C++ · PS |
 | Complement of ATGCGTTA | `complement of …` | Py · R · C++ · PS |
-| Longest ORF in ATGAAATGCCCTAAGGATGTTTTAG | `(find the )?(open reading frames\|orfs) in …`<br>`longest (orf\|open reading frame) (in\|of) …` | Py · R · C++ |
+| Longest ORF in ATGAAATGCCCTAAGGATGTTTTAG | `(find the )?(open reading frames\|orfs) in …`<br>`longest (orf\|open reading frame) (in\|of) …` | Py · R · C++ · PS |
 | Count the bases in ATGCGTTAGG | `count (the )?(bases\|nucleotides\|letters) (in\|of) …`<br>`(base\|nucleotide) (counts\|composition) of …` | Py · R · C++ · PS |
 
 ## Genomic files (VCF, BED, GFF, SAM)
@@ -284,39 +284,39 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Count the variant types | `(count )?(the )?variant types`<br>`count (the )?snps? and indels?`<br>`how many snps? and indels?` | Py · R · C++ · PS |
 | Keep only the PASS variants | `keep (only )?(the )?(pass\|passing\|passed) variants`<br>`keep (only )?(the )?variants that pass(ed)?( the\| all)?( filters?)?`<br>`remove (the )?filtered variants` | Py · R · C++ · PS |
 | Keep the variants with a quality of at least 30 | `keep (the )?variants with (a )?(qual\|quality)( score)? (of )?(at least\|above\|over\|greater than\|>=?) …`<br>`(remove\|drop) (the )?variants with (a )?(qual\|quality) (below\|under\|less than) …` | Py · R · C++ · PS |
-| Extract DP from the INFO column | `extract … from (the )?info( column\| field)?`<br>`(get\|add) (the )?… (value\|field) from (the )?info( column\| field)?` | Py · R · PS |
-| Count the genotypes per sample | `count (the )?genotypes( per sample)?`<br>`genotype counts( per sample)?`<br>`(het\|heterozygous) and (hom\|homozygous) (counts\|calls)( per sample)?` | Py · R · PS |
+| Extract DP from the INFO column | `extract … from (the )?info( column\| field)?`<br>`(get\|add) (the )?… (value\|field) from (the )?info( column\| field)?` | Py · R · C++ · PS |
+| Count the genotypes per sample | `count (the )?genotypes( per sample)?`<br>`genotype counts( per sample)?`<br>`(het\|heterozygous) and (hom\|homozygous) (counts\|calls)( per sample)?` | Py · R · C++ · PS |
 | Keep the variants on chr1 between 10000 and 50000 | `(keep )?(the )?(variants\|features\|intervals\|reads\|alignments\|rows) on … between … and …`<br>`(keep )?(the )?(variants\|features\|intervals\|reads\|alignments\|rows) in (the region )?…:…-…` | Py · R · C++ · PS |
 | Total length of the intervals | `(total \|the )?length of (the \|all )?(intervals\|features\|regions\|genes)`<br>`(interval\|feature\|region) lengths`<br>`how many bases (do the\|are in the) (intervals\|regions\|features)( cover)?` | Py · R · C++ · PS |
-| Merge the overlapping intervals | `merge (the )?overlapping (intervals\|features\|regions)`<br>`merge (the )?(intervals\|regions)` | Py · R · PS |
+| Merge the overlapping intervals | `merge (the )?overlapping (intervals\|features\|regions)`<br>`merge (the )?(intervals\|regions)` | Py · R · C++ · PS |
 | Count the features by type | `count (the )?features (by\|per) type`<br>`(feature\|annotation) types`<br>`how many (genes\|exons\|features) of each type` | Py · R · C++ · PS |
 | Keep only the gene features | `keep (only )?(the )?… features`<br>`keep (only )?(the )?features of type …` | Py · R · C++ · PS |
-| Extract gene_id from the attributes | `extract … from (the )?attributes( column)?`<br>`(get\|add) (the )?… (attribute\|from the attributes)` | Py · R · PS |
+| Extract gene_id from the attributes | `extract … from (the )?attributes( column)?`<br>`(get\|add) (the )?… (attribute\|from the attributes)` | Py · R · C++ · PS |
 | Save the features as a BED file "genes.bed" | `(save\|write\|export) (the )?(variants\|features\|intervals\|regions\|reads\|alignments\|rows) (as\|to) (a )?bed( file)? …` | Py · R · PS |
 | Mapping statistics | `(mapping\|alignment) (statistics\|summary\|stats)`<br>`flag (summary\|statistics\|stats)`<br>`flagstat`<br>`how many reads (are\|were) mapped` | Py · R · C++ · PS |
 | Keep only the mapped reads | `keep (only )?(the )?mapped reads`<br>`remove (the )?unmapped reads` | Py · R · C++ · PS |
 | Keep only the primary alignments | `keep (only )?(the )?primary (alignments\|reads)`<br>`remove (the )?(secondary\|supplementary)( and (secondary\|supplementary))? alignments` | Py · R · C++ · PS |
 | Keep the reads with a mapping quality of at least 30 | `keep (the )?(reads\|alignments) with (a )?mapping quality (of )?(at least\|above\|over\|>=?) …`<br>`(remove\|drop) (the )?(reads\|alignments) with (a )?mapping quality (below\|under\|less than) …` | Py · R · C++ · PS |
-| Mapping quality distribution | `mapping quality (distribution\|histogram\|summary)`<br>`(distribution\|histogram\|summary) of (the )?mapping qualit(y\|ies)` | Py · R · PS |
-| Insert size statistics | `insert size (statistics\|distribution\|summary)`<br>`(fragment\|insert) sizes?` | Py · R · PS |
-| Coverage per chromosome | `(read )?(coverage\|depth)( per (chromosome\|reference))?`<br>`(coverage\|depth) (along\|across\|on) …`<br>`how (well\|deeply) (is\|are) (the )?(genome\|reference) covered` | Py · R |
-| Hardy-Weinberg test for each variant | `hardy(-\| )weinberg( equilibrium)?( test)?( for each variant\| of (the )?(variants\|genotypes))?`<br>`(allele\|alt allele) frequenc(y\|ies)( of each variant\| per variant)?` | Py · R |
-| Annotate the variants with the genes from "genes.gff3" | `annotate (the )?(variants\|intervals\|peaks\|reads\|rows) with (the )?(genes\|features) (from\|in) …`<br>`(which\|what) genes? (do\|are) (the )?(variants\|intervals\|peaks) (fall )?in(side)? (from\|using) …`<br>`overlap (the )?(variants\|intervals\|peaks) with …` | Py · R |
-| Nearest gene to each peak from "genes.gff3" | `(nearest\|closest) genes? (to\|for) (each\|every\|the) (peaks?\|intervals?\|variants?\|rows?) (from\|in\|using) …`<br>`distance (of\|from) (each\|every\|the) (peaks?\|intervals?\|variants?) to the (nearest\|closest) (gene\|tss) (from\|in\|using) …` | Py · R |
+| Mapping quality distribution | `mapping quality (distribution\|histogram\|summary)`<br>`(distribution\|histogram\|summary) of (the )?mapping qualit(y\|ies)` | Py · R · C++ · PS |
+| Insert size statistics | `insert size (statistics\|distribution\|summary)`<br>`(fragment\|insert) sizes?` | Py · R · C++ · PS |
+| Coverage per chromosome | `(read )?(coverage\|depth)( per (chromosome\|reference))?`<br>`(coverage\|depth) (along\|across\|on) …`<br>`how (well\|deeply) (is\|are) (the )?(genome\|reference) covered` | Py · R · C++ · PS |
+| Hardy-Weinberg test for each variant | `hardy(-\| )weinberg( equilibrium)?( test)?( for each variant\| of (the )?(variants\|genotypes))?`<br>`(allele\|alt allele) frequenc(y\|ies)( of each variant\| per variant)?` | Py · R · C++ · PS |
+| Annotate the variants with the genes from "genes.gff3" | `annotate (the )?(variants\|intervals\|peaks\|reads\|rows) with (the )?(genes\|features) (from\|in) …`<br>`(which\|what) genes? (do\|are) (the )?(variants\|intervals\|peaks) (fall )?in(side)? (from\|using) …`<br>`overlap (the )?(variants\|intervals\|peaks) with …` | Py · R · C++ · PS |
+| Nearest gene to each peak from "genes.gff3" | `(nearest\|closest) genes? (to\|for) (each\|every\|the) (peaks?\|intervals?\|variants?\|rows?) (from\|in\|using) …`<br>`distance (of\|from) (each\|every\|the) (peaks?\|intervals?\|variants?) to the (nearest\|closest) (gene\|tss) (from\|in\|using) …` | Py · R · C++ · PS |
 
 ## Omics & ecology tables
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Convert the counts to CPM | `(convert\|normali(s\|z)e) (the )?counts to (cpm\|counts per million)`<br>`counts per million`<br>`cpm normali(s\|z)(e\|ation)` | Py · R · C++ |
-| Log2 transform the counts | `log2(-\| )transform (the )?(counts\|values\|data\|matrix\|table)`<br>`take (the )?log2 of (the )?(counts\|values\|data)` | Py · R · C++ |
-| Quantile normalize the values | `quantile(-\| )normali(s\|z)e (the )?(counts\|values\|data\|samples\|matrix\|table)`<br>`quantile normali(s\|z)ation` | Py · R · C++ |
-| Z-score each gene | `z-?score (each\|every\|the) (gene\|row\|feature\|taxon)s?`<br>`scale (each\|every\|the) (gene\|row\|feature)s?( to z-?scores)?`<br>`standardi(s\|z)e (each\|every\|the) (gene\|row\|feature)s?` | Py · R · C++ |
-| Keep the genes with at least 10 counts in 3 samples | `keep (the )?(genes\|rows\|features\|taxa\|peaks) with at least … (counts\|reads) in (at least )?… samples`<br>`(remove\|drop) (the )?low(-\| )count (genes\|rows\|features\|taxa)` | Py · R · C++ |
-| Keep the 50 most variable genes | `keep (the \|only the )?… most variable (genes\|rows\|features\|taxa)`<br>`top … most variable (genes\|rows\|features)` | Py · R · C++ |
-| Alpha diversity of each sample | `alpha diversity( of (each\|every\|the) samples?)?`<br>`shannon (diversity\|index)( of (each\|every\|the) samples?)?`<br>`(simpson\|species) (diversity\|richness)( of (each\|every\|the) samples?)?`<br>`diversity of (each\|every\|the) samples?` | Py · R · C++ |
-| Bray-Curtis distances between the samples | `bray(-\| )curtis( distances?\| dissimilarit(y\|ies))?( between (the )?samples)?`<br>`beta diversity( between (the )?samples)?` | Py · R · C++ |
-| Correlation between the samples | `correlation (between\|of\|among) (the )?samples`<br>`sample(-\| )(to(-\| )sample )?correlations?` | Py · R · C++ |
+| Convert the counts to CPM | `(convert\|normali(s\|z)e) (the )?counts to (cpm\|counts per million)`<br>`counts per million`<br>`cpm normali(s\|z)(e\|ation)` | Py · R · C++ · PS |
+| Log2 transform the counts | `log2(-\| )transform (the )?(counts\|values\|data\|matrix\|table)`<br>`take (the )?log2 of (the )?(counts\|values\|data)` | Py · R · C++ · PS |
+| Quantile normalize the values | `quantile(-\| )normali(s\|z)e (the )?(counts\|values\|data\|samples\|matrix\|table)`<br>`quantile normali(s\|z)ation` | Py · R · C++ · PS |
+| Z-score each gene | `z-?score (each\|every\|the) (gene\|row\|feature\|taxon)s?`<br>`scale (each\|every\|the) (gene\|row\|feature)s?( to z-?scores)?`<br>`standardi(s\|z)e (each\|every\|the) (gene\|row\|feature)s?` | Py · R · C++ · PS |
+| Keep the genes with at least 10 counts in 3 samples | `keep (the )?(genes\|rows\|features\|taxa\|peaks) with at least … (counts\|reads) in (at least )?… samples`<br>`(remove\|drop) (the )?low(-\| )count (genes\|rows\|features\|taxa)` | Py · R · C++ · PS |
+| Keep the 50 most variable genes | `keep (the \|only the )?… most variable (genes\|rows\|features\|taxa)`<br>`top … most variable (genes\|rows\|features)` | Py · R · C++ · PS |
+| Alpha diversity of each sample | `alpha diversity( of (each\|every\|the) samples?)?`<br>`shannon (diversity\|index)( of (each\|every\|the) samples?)?`<br>`(simpson\|species) (diversity\|richness)( of (each\|every\|the) samples?)?`<br>`diversity of (each\|every\|the) samples?` | Py · R · C++ · PS |
+| Bray-Curtis distances between the samples | `bray(-\| )curtis( distances?\| dissimilarit(y\|ies))?( between (the )?samples)?`<br>`beta diversity( between (the )?samples)?` | Py · R · C++ · PS |
+| Correlation between the samples | `correlation (between\|of\|among) (the )?samples`<br>`sample(-\| )(to(-\| )sample )?correlations?` | Py · R · C++ · PS |
 | Cluster the samples | `cluster (the )?samples`<br>`(dendrogram\|hierarchical clustering) of (the )?samples`<br>`sample (dendrogram\|tree)` | Py · R |
 | t-SNE plot of a, b and c colored by group | `t-?sne (plot )?of …( colou?red by …)?`<br>`t-?sne (plot )?of … by …` | Py · R |
 | UMAP plot of a, b and c colored by group | `umap (plot )?of …( colou?red by …)?`<br>`umap (plot )?of … by …` | Py · R |
@@ -333,8 +333,8 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | MA plot of log2fc and baseMean | `ma plot (of\|for\|with) … (and\|against\|over) …` | Py · R |
 | Enrichment of gene in "sets.gmt" | `(gene set \|pathway )?enrichment (of\|for) (the genes in )?… (in\|against\|using) (the gene sets (in\|from) )?…`<br>`over(-\| )representation (analysis )?(of\|for) … (in\|against\|using) …` | Py · R |
 | Limma of "counts.csv" with groups from "design.csv" column condition | `limma (differential expression )?(of\|for\|from) … with (the )?(groups\|conditions\|samples) (from\|in) … (column\|by\|using) …` | R |
-| Adjust the p-values in pvalue with fdr | `(adjust\|correct) (the )?p(-\| )?values (in\|of) …( (with\|using) (bonferroni\|holm\|fdr\|bh\|benjamini(-\| )hochberg))?`<br>`multiple testing correction (of\|for) …` | Py · R · C++ |
-| Hypergeometric test with 12 genes in common, 150 in the set, 300 in my list and 20000 in total | `hypergeometric test with … (genes )?in common,? … (genes )?in the (set\|pathway),? … (genes )?in (my\|the) list,? (and\|out of) … (genes )?(in total\|total)`<br>`enrichment of … overlapping genes with a set of …, a list of … and … genes in total` | Py · R · C++ |
+| Adjust the p-values in pvalue with fdr | `(adjust\|correct) (the )?p(-\| )?values (in\|of) …( (with\|using) (bonferroni\|holm\|fdr\|bh\|benjamini(-\| )hochberg))?`<br>`multiple testing correction (of\|for) …` | Py · R · C++ · PS |
+| Hypergeometric test with 12 genes in common, 150 in the set, 300 in my list and 20000 in total | `hypergeometric test with … (genes )?in common,? … (genes )?in the (set\|pathway),? … (genes )?in (my\|the) list,? (and\|out of) … (genes )?(in total\|total)`<br>`enrichment of … overlapping genes with a set of …, a list of … and … genes in total` | Py · R · C++ · PS |
 | Differential expression of "counts.csv" with groups from "design.csv" column condition | `differential expression (of\|for\|from) … with (the )?(groups\|conditions\|samples) (from\|in) … (column\|by\|using) …` | Py · R |
 
 ## Comparing groups
@@ -342,23 +342,23 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Example | Other ways to say it | Languages |
 |---|---|---|
 | Welch ANOVA of yield by fertilizer | `welch('s)? anova (of\|for) … by …`<br>`anova (of\|for) … by … (with\|assuming) unequal variances` | Py · R · C++ · PS |
-| Repeated measures ANOVA of q1, q2 and q3 | `repeated(-\| )measures anova (of\|for\|across) …`<br>`within(-\| )subjects? anova (of\|for) …` | Py · R |
-| Dunn's test of a by tissue | `dunn('s)? (post hoc )?test (of\|for) … by …`<br>`post hoc (test )?(after\|for) (the )?kruskal(-\| )wallis (test )?(of\|for) … by …` | Py · R · C++ |
-| Wilcoxon signed-rank test between a and b | `wilcoxon signed(-\| )rank(s)? test (of\|between\|for) … and …`<br>`wilcoxon test (of\|between) … and … paired`<br>`paired wilcoxon test (of\|between) … and …` | Py · R |
+| Repeated measures ANOVA of q1, q2 and q3 | `repeated(-\| )measures anova (of\|for\|across) …`<br>`within(-\| )subjects? anova (of\|for) …` | Py · R · PS |
+| Dunn's test of a by tissue | `dunn('s)? (post hoc )?test (of\|for) … by …`<br>`post hoc (test )?(after\|for) (the )?kruskal(-\| )wallis (test )?(of\|for) … by …` | Py · R · C++ · PS |
+| Wilcoxon signed-rank test between a and b | `wilcoxon signed(-\| )rank(s)? test (of\|between\|for) … and …`<br>`wilcoxon test (of\|between) … and … paired`<br>`paired wilcoxon test (of\|between) … and …` | Py · R · C++ · PS |
 | Eta squared of yield by fertilizer | `eta(-\| )squared (of\|for) … by …`<br>`effect size (of\|for) … by …` | Py · R · C++ · PS |
 | Independent samples t-test of a by group | `independent(-\| )samples t(-\| )?test (of\|for) … by …`<br>`full t(-\| )?test (of\|for) … by …` | Py · R · C++ · PS |
 | Levene's test of a by group | `levene'?s test (of\|for) … by …`<br>`(test )?(equality\|homogeneity) of variances? (of\|for) … by …` | Py · R · C++ · PS |
-| Cohen's d of a by group | `cohen'?s d (of\|for) … by …`<br>`effect size (of\|for) … by …` | Py · R · C++ |
+| Cohen's d of a by group | `cohen'?s d (of\|for) … by …`<br>`effect size (of\|for) … by …` | Py · R · C++ · PS |
 | One-way ANOVA of yield by fertilizer with post hoc tests | `one(-\| )way anova (of\|for) … by … with post(-\| )?hoc( tests)?`<br>`anova (of\|for) … by … with (tukey\|post(-\| )?hoc)( tests)?` | Py · R · C++ · PS |
-| Tukey test of a by group | `(tukey\|post(-\| )?hoc\|pairwise) (test\|tests\|comparisons) (of\|for) … by …`<br>`tukey hsd (of\|for) … by …` | Py · R · C++ |
-| Two-way ANOVA of yield by fertilizer and water | `two(-\| )way anova (of\|for) … by … and …`<br>`factorial anova (of\|for) … by … and …` | Py · R · C++ |
-| ANCOVA of a by group controlling for b | `ancova (of\|for) … by … (controlling for\|adjusting for\|with (the )?covariate) …`<br>`analysis of covariance (of\|for) … by … (controlling for\|with covariate) …` | Py · R · C++ |
+| Tukey test of a by group | `(tukey\|post(-\| )?hoc\|pairwise) (test\|tests\|comparisons) (of\|for) … by …`<br>`tukey hsd (of\|for) … by …` | Py · R · C++ · PS |
+| Two-way ANOVA of yield by fertilizer and water | `two(-\| )way anova (of\|for) … by … and …`<br>`factorial anova (of\|for) … by … and …` | Py · R · C++ · PS |
+| ANCOVA of a by group controlling for b | `ancova (of\|for) … by … (controlling for\|adjusting for\|with (the )?covariate) …`<br>`analysis of covariance (of\|for) … by … (controlling for\|with covariate) …` | Py · R · C++ · PS |
 | Kruskal-Wallis test of a by group | `kruskal(-\| )wallis (test )?(of\|for) … by …` | Py · R · C++ · PS |
-| Friedman test of a, b and c | `friedman (test )?(of\|on\|for) …` | Py · R · C++ |
+| Friedman test of a, b and c | `friedman (test )?(of\|on\|for) …` | Py · R · C++ · PS |
 | McNemar test of before and after | `mcnemar'?s? test (of\|for) … and …` | Py · R · C++ · PS |
-| Fisher's exact test of treated and response | `fisher'?s? exact test (of\|for\|on) … (and\|by) …` | Py · R · C++ |
+| Fisher's exact test of treated and response | `fisher'?s? exact test (of\|for\|on) … (and\|by) …` | Py · R · C++ · PS |
 | Chi-square goodness of fit test of tissue | `chi(-\| )?square goodness(-\| )of(-\| )fit (test )?(of\|for) …`<br>`are the categories of … equally common` | Py · R · C++ · PS |
-| Kolmogorov-Smirnov test of gc | `kolmogorov(-\| )smirnov (test )?(of\|for) …`<br>`ks test (of\|for) …` | Py · R |
+| Kolmogorov-Smirnov test of gc | `kolmogorov(-\| )smirnov (test )?(of\|for) …`<br>`ks test (of\|for) …` | Py · R · C++ · PS |
 | Binomial test of 7 successes out of 20 against p = 0.5 | `binomial test (of\|for) … (successes )?(in\|out of) … (trials )?(against\|with) (p\|probability)( =)? …` | Py · R · C++ · PS |
 
 ## Agreement
@@ -366,9 +366,9 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Example | Other ways to say it | Languages |
 |---|---|---|
 | Cohen's kappa between q1 and q2 | `cohen('s)? kappa (between\|of\|for) … and …`<br>`(inter(-\| )rater )?agreement (between\|of) … and …` | Py · R · C++ · PS |
-| Bland-Altman plot of sepal_length and petal_length | `bland(-\| )altman( plot\| analysis)? (of\|for\|between) … and …`<br>`limits of agreement (of\|for\|between) … and …` | Py · R · C++ |
-| Intraclass correlation of q1, q2 and q3 | `(intraclass correlation\|icc) (of\|for\|between) …` | Py · R · C++ |
-| Fleiss' kappa of q1, q2 and q3 | `fleiss('s\|'\|s)? kappa (of\|for\|between) …` | Py · R · C++ |
+| Bland-Altman plot of sepal_length and petal_length | `bland(-\| )altman( plot\| analysis)? (of\|for\|between) … and …`<br>`limits of agreement (of\|for\|between) … and …` | Py · R · C++ · PS |
+| Intraclass correlation of q1, q2 and q3 | `(intraclass correlation\|icc) (of\|for\|between) …` | Py · R · C++ · PS |
+| Fleiss' kappa of q1, q2 and q3 | `fleiss('s\|'\|s)? kappa (of\|for\|between) …` | Py · R · C++ · PS |
 
 ## 2x2 tables
 
@@ -381,39 +381,39 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Odds ratios of response on age and dose | `odds ratios (of\|for) … (on\|by\|from) …`<br>`logistic regression odds ratios (of\|for) … (on\|by) …` | Py · R |
+| Odds ratios of response on age and dose | `odds ratios (of\|for) … (on\|by\|from) …`<br>`logistic regression odds ratios (of\|for) … (on\|by) …` | Py · R · PS |
 | Diagnostic plots of a on b and c | `(regression )?diagnostic plots (of\|for) … on …`<br>`residual plots (of\|for) … on …`<br>`check the regression of … on …` | Py · R |
-| Meta-analysis of logor with standard errors se labelled by study | `meta(-\| )analysis of … with (standard errors?\|se) …( (labelled\|labeled\|named) by …)?`<br>`(pool\|combine) … with (standard errors?\|se) …( (labelled\|labeled\|named) by …)?` | Py · R · C++ |
+| Meta-analysis of logor with standard errors se labelled by study | `meta(-\| )analysis of … with (standard errors?\|se) …( (labelled\|labeled\|named) by …)?`<br>`(pool\|combine) … with (standard errors?\|se) …( (labelled\|labeled\|named) by …)?` | Py · R · C++ · PS |
 
 ## Describing
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
 | Find the outliers in a | `(find\|show\|list) (the )?outliers (in\|of) …`<br>`outliers (in\|of) …` | Py · R · C++ · PS |
-| Test the normality of a by group | `(test\|check) (the )?normality of … (by\|in each\|for each\|within each) …`<br>`shapiro(-\| )wilk test of … by …` | Py · R |
-| Bootstrap confidence interval for the median of a | `bootstrap (95% )?confidence interval (for\|of) the … of …`<br>`bootstrap (the )?… of …` | Py · R |
-| Cramér's V of tissue and batch | `cram(e\|é)r('s)? v (of\|for\|between) … and …`<br>`(strength of )?association between … and …` | Py · R · C++ |
-| Trend test of yield over age | `(mann(-\| )kendall )?trend test (of\|for) … (over\|by\|against\|across) …`<br>`is there a trend in … (over\|by\|across) …`<br>`sen('s)? slope (of\|for) … (over\|by\|against) …` | Py · R |
+| Test the normality of a by group | `(test\|check) (the )?normality of … (by\|in each\|for each\|within each) …`<br>`shapiro(-\| )wilk test of … by …` | Py · R · C++ · PS |
+| Bootstrap confidence interval for the median of a | `bootstrap (95% )?confidence interval (for\|of) the … of …`<br>`bootstrap (the )?… of …` | Py · R · PS |
+| Cramér's V of tissue and batch | `cram(e\|é)r('s)? v (of\|for\|between) … and …`<br>`(strength of )?association between … and …` | Py · R · C++ · PS |
+| Trend test of yield over age | `(mann(-\| )kendall )?trend test (of\|for) … (over\|by\|against\|across) …`<br>`is there a trend in … (over\|by\|across) …`<br>`sen('s)? slope (of\|for) … (over\|by\|against) …` | Py · R · PS |
 
 ## Preparing data
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Remove the outliers from a | `(remove\|drop\|exclude) (the )?outliers (from\|in\|of) …` | Py · R |
-| 5-point moving average of a | `…(-\| )(point\|row\|value\|day) moving average of …`<br>`moving average of … over … (points\|rows\|values\|days)`<br>`rolling mean of … over … (points\|rows\|values\|days)` | Py · R · C++ |
-| Cumulative sum of reads | `cumulative (sum\|total) of …`<br>`running (sum\|total) of …` | Py · R · C++ |
-| Rescale a to 0 to 1 | `(rescale\|normali(s\|z)e\|scale) … to (0\|zero)( to \|-\| and )(1\|one)`<br>`min(-\| )max (scale\|normali(s\|z)e) …` | Py · R · C++ |
-| Remove rows with missing values | `(remove\|drop\|delete\|exclude) (rows\|cases\|observations) with (any )?missing (values\|data)`<br>`listwise deletion`<br>`(remove\|drop) missing (values\|data)` | Py · R · C++ |
-| Remove rows with missing gc | `(remove\|drop\|delete\|exclude) (rows\|cases) with (a )?missing …`<br>`(remove\|drop\|delete\|exclude) (rows\|cases) where … is missing` | Py · R · C++ |
-| Compute ratio = reads / 1000000 | `compute … = …`<br>`(create\|make\|add) (a )?(new )?(column\|variable) … = …`<br>`(create\|make\|add) (a )?(new )?(column\|variable) (called\|named) … (as\|=) …` | Py · R · C++ |
-| Recode tissue into organ_system with liver = digestive, brain = nervous | `recode … (into\|as) … (with\|using) …`<br>`recode … (with\|using) …` | Py · R · C++ |
+| Remove the outliers from a | `(remove\|drop\|exclude) (the )?outliers (from\|in\|of) …` | Py · R · C++ · PS |
+| 5-point moving average of a | `…(-\| )(point\|row\|value\|day) moving average of …`<br>`moving average of … over … (points\|rows\|values\|days)`<br>`rolling mean of … over … (points\|rows\|values\|days)` | Py · R · C++ · PS |
+| Cumulative sum of reads | `cumulative (sum\|total) of …`<br>`running (sum\|total) of …` | Py · R · C++ · PS |
+| Rescale a to 0 to 1 | `(rescale\|normali(s\|z)e\|scale) … to (0\|zero)( to \|-\| and )(1\|one)`<br>`min(-\| )max (scale\|normali(s\|z)e) …` | Py · R · C++ · PS |
+| Remove rows with missing values | `(remove\|drop\|delete\|exclude) (rows\|cases\|observations) with (any )?missing (values\|data)`<br>`listwise deletion`<br>`(remove\|drop) missing (values\|data)` | Py · R · C++ · PS |
+| Remove rows with missing gc | `(remove\|drop\|delete\|exclude) (rows\|cases) with (a )?missing …`<br>`(remove\|drop\|delete\|exclude) (rows\|cases) where … is missing` | Py · R · C++ · PS |
+| Compute ratio = reads / 1000000 | `compute … = …`<br>`(create\|make\|add) (a )?(new )?(column\|variable) … = …`<br>`(create\|make\|add) (a )?(new )?(column\|variable) (called\|named) … (as\|=) …` | Py · R · C++ · PS |
+| Recode tissue into organ_system with liver = digestive, brain = nervous | `recode … (into\|as) … (with\|using) …`<br>`recode … (with\|using) …` | Py · R · C++ · PS |
 | Split age into 4 groups | `(split\|cut\|bin\|categori(s\|z)e\|divide) … into … (equal )?(groups\|bins\|categories\|quantiles)` | Py · R · C++ · PS |
-| Rank reads | `rank …`<br>`(add\|compute) ranks (of\|for) …` | Py · R · C++ |
-| Standardize reads | `standardi(s\|z)e (the column )?…`<br>`(add\|save) z(-\| )?scores (of\|for) …( as a (new )?column)?` | Py · R · C++ |
-| Keep only the columns sample, tissue and reads | `keep (only )?(the )?columns …`<br>`select (the )?(columns\|variables) …` | Py · R · C++ |
-| Drop the column batch | `(drop\|remove\|delete) (the )?columns? …` | Py · R · C++ |
-| Rename gc to gc_content | `rename (the column )?… (to\|as) …` | Py · R · C++ |
-| Merge with "clinical.csv" by sample | `merge (it )?with … (by\|on\|using) …`<br>`join (it )?with … (by\|on\|using) …` | Py · R · C++ |
+| Rank reads | `rank …`<br>`(add\|compute) ranks (of\|for) …` | Py · R · C++ · PS |
+| Standardize reads | `standardi(s\|z)e (the column )?…`<br>`(add\|save) z(-\| )?scores (of\|for) …( as a (new )?column)?` | Py · R · C++ · PS |
+| Keep only the columns sample, tissue and reads | `keep (only )?(the )?columns …`<br>`select (the )?(columns\|variables) …` | Py · R · C++ · PS |
+| Drop the column batch | `(drop\|remove\|delete) (the )?columns? …` | Py · R · C++ · PS |
+| Rename gc to gc_content | `rename (the column )?… (to\|as) …` | Py · R · C++ · PS |
+| Merge with "clinical.csv" by sample | `merge (it )?with … (by\|on\|using) …`<br>`join (it )?with … (by\|on\|using) …` | Py · R · C++ · PS |
 | Save the data to "cleaned.sav" as a sav file | `save (the result \|the data \|it )?(to\|as) … as a sav file`<br>`save (the result \|the data \|it )?(to\|as) ….sav` | Py · R |
 
 ## Survival
@@ -421,9 +421,9 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Example | Other ways to say it | Languages |
 |---|---|---|
 | Survival at 12 for time with event status by group | `survival (probability )?at … (for\|of) … (with\|and) (event\|status) …( by …)?`<br>`(probability of )?surviving (past\|to\|beyond) … (for\|of) … (with\|and) (event\|status) …( by …)?` | Py · R |
-| Kaplan-Meier of time with event status | `(kaplan(-\| )meier\|survival curve\|survival analysis) (of\|for) … (with\|and) (event\|status\|death\|censoring) …` | Py · R · C++ |
-| Kaplan-Meier of time with event status by group | `(kaplan(-\| )meier\|survival curves?\|survival analysis) (of\|for) … (with\|and) (event\|status\|death\|censoring) … by …`<br>`log(-\| )rank test (of\|for) … (with\|and) (event\|status) … by …` | Py · R · C++ |
-| Cox regression of time with event status on age and dose | `cox (regression\|model\|proportional hazards( model)?) (of\|for) … (with\|and) (event\|status) … on …` | Py · R · C++ |
+| Kaplan-Meier of time with event status | `(kaplan(-\| )meier\|survival curve\|survival analysis) (of\|for) … (with\|and) (event\|status\|death\|censoring) …` | Py · R · C++ · PS |
+| Kaplan-Meier of time with event status by group | `(kaplan(-\| )meier\|survival curves?\|survival analysis) (of\|for) … (with\|and) (event\|status\|death\|censoring) … by …`<br>`log(-\| )rank test (of\|for) … (with\|and) (event\|status) … by …` | Py · R · C++ · PS |
+| Cox regression of time with event status on age and dose | `cox (regression\|model\|proportional hazards( model)?) (of\|for) … (with\|and) (event\|status) … on …` | Py · R · C++ · PS |
 
 ## Any R or Python function
 
@@ -437,19 +437,19 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Example | Other ways to say it | Languages |
 |---|---|---|
 | Count the missing values per column | `count (the )?missing values( (per\|in each\|for each\|by) column)?`<br>`how many (values are )?missing (values )?(per\|in each) column`<br>`missing values (per\|in each\|by) column` | Py · R · C++ · PS |
-| Fill the missing values in a with the mean | `fill (the )?missing values (in\|of) … with (the \|its )?(mean\|average)`<br>`replace (the )?missing values (in\|of) … with (the \|its )?(mean\|average)`<br>`impute … with (the )?(mean\|average)` | Py · R · C++ |
-| Fill the missing values in a with the median | `fill (the )?missing values (in\|of) … with (the \|its )?median`<br>`replace (the )?missing values (in\|of) … with (the \|its )?median`<br>`impute … with (the )?median` | Py · R · C++ |
+| Fill the missing values in a with the mean | `fill (the )?missing values (in\|of) … with (the \|its )?(mean\|average)`<br>`replace (the )?missing values (in\|of) … with (the \|its )?(mean\|average)`<br>`impute … with (the )?(mean\|average)` | Py · R · C++ · PS |
+| Fill the missing values in a with the median | `fill (the )?missing values (in\|of) … with (the \|its )?median`<br>`replace (the )?missing values (in\|of) … with (the \|its )?median`<br>`impute … with (the )?median` | Py · R · C++ · PS |
 | Fill the missing values in a with 0 | `fill (the )?missing values (in\|of) … with …`<br>`replace (the )?missing values (in\|of) … with …` | Py · R · C++ · PS |
-| Fill the missing values in a forward | `fill (the )?missing values (in\|of) … (forward\|downward\|from the (row\|value) above)`<br>`carry … forward( into (the )?missing values)?` | Py · R · C++ |
+| Fill the missing values in a forward | `fill (the )?missing values (in\|of) … (forward\|downward\|from the (row\|value) above)`<br>`carry … forward( into (the )?missing values)?` | Py · R · C++ · PS |
 | Make tissue lowercase | `(make\|convert\|change) … (to )?lower(-\| )?case`<br>`lower(-\| )?case …` | Py · R · C++ · PS |
 | Make tissue uppercase | `(make\|convert\|change) … (to )?upper(-\| )?case`<br>`upper(-\| )?case …` | Py · R · C++ · PS |
 | Trim the spaces in tissue | `trim (the )?(spaces\|whitespace\|blanks) (in\|from\|of) …`<br>`strip (the )?(spaces\|whitespace) (in\|from) …` | Py · R · C++ · PS |
 | Replace "lung" with "lungs" in the column tissue | `replace … with … in (the )?column …`<br>`in (the )?column …(,)? replace … with …` | Py · R · C++ · PS |
 | Extract the numbers from sample | `extract (the )?numbers? (from\|in\|out of) …`<br>`(get\|pull) (the )?numbers? out of …` | Py · R · C++ · PS |
-| Convert reads to a number | `(convert\|change\|make) … (to\|into) (a )?numbers?`<br>`make … numeric`<br>`convert … to numeric` | Py · R · C++ |
-| Convert visit_date to a date | `(convert\|change\|make) … (to\|into) (a )?dates?`<br>`read … as (a )?dates?`<br>`parse … as (a )?dates?` | Py · R |
-| Keep the rows where visit_date is after 2024-01-01 | `keep (the )?rows (where\|with) … (is )?(after\|before\|on or after\|on or before\|from\|until) …` | Py · R |
-| Add the year from visit_date | `(add\|extract\|get) (the )?(year\|month\|weekday\|day of the week) (from\|of) …` | Py · R |
+| Convert reads to a number | `(convert\|change\|make) … (to\|into) (a )?numbers?`<br>`make … numeric`<br>`convert … to numeric` | Py · R · C++ · PS |
+| Convert visit_date to a date | `(convert\|change\|make) … (to\|into) (a )?dates?`<br>`read … as (a )?dates?`<br>`parse … as (a )?dates?` | Py · R · C++ · PS |
+| Keep the rows where visit_date is after 2024-01-01 | `keep (the )?rows (where\|with) … (is )?(after\|before\|on or after\|on or before\|from\|until) …` | Py · R · C++ · PS |
+| Add the year from visit_date | `(add\|extract\|get) (the )?(year\|month\|weekday\|day of the week) (from\|of) …` | Py · R · C++ · PS |
 | Unique values of tissue | `(show \|list )?(the )?(unique\|distinct\|different) values (of\|in) …`<br>`how many (unique\|distinct\|different) values (are )?(in\|of) …` | Py · R · C++ · PS |
 | Add row numbers | `add (a column of )?row numbers`<br>`number the rows`<br>`add an id column` | Py · R · C++ · PS |
 
@@ -459,11 +459,11 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 |---|---|---|
 | Delta delta Ct of target_ct normalized to gapdh_ct by group with control as the control | `(delta(-\| )delta ct\|ddct\|δδct\|2^-ddct\|relative expression) (of\|for) … (normali(s\|z)ed to\|against\|relative to\|with reference) … by … (with\|using) … as (the )?(control\|reference\|calibrator)( group)?` | Py · R · C++ · PS |
 | PCR efficiency from ct and conc | `(pcr \|amplification )?efficiency (from\|of) … (and\|against\|vs.?\|by) …`<br>`standard curve (of\|for) … (on\|against\|by) …` | Py · R · C++ · PS |
-| Dose-response curve of response by dose | `dose(-\| )response (curve\|fit) (of\|for) … (by\|on\|against\|vs.?) …`<br>`(ic50\|ec50\|4pl\|four(-\| )parameter logistic)( fit\| curve)? (of\|for) … (by\|on\|against\|vs.?) …` | Py · R · C++ |
-| Standard curve of absorbance on conc and predict the unknowns | `(fit a \|use a )?standard curve (of\|for) … (on\|against\|by) … and predict (the )?unknowns?`<br>`predict (the )?unknowns? from a standard curve of … (on\|against\|by) …` | Py · R |
-| Growth rate of od over time | `(growth rate\|doubling time) (of\|from) … (over\|by\|against) …`<br>`exponential growth (rate )?of … (over\|by) …` | Py · R · C++ |
-| Michaelis-Menten fit of rate by substrate | `(fit )?michaelis(-\| )menten (kinetics \|curve \|fit )?(of\|for) … (by\|on\|against\|vs.?) …`<br>`(vmax and km\|km and vmax) (of\|for\|from) … (by\|on\|against) …` | Py · R · C++ |
-| Normalize a to group control as percent | `(normali(s\|z)e\|express) … (to\|as (a )?percent(age)? of) (the )?(mean of )?… …( as (a )?percent(age)?)?` | Py · R · PS |
+| Dose-response curve of response by dose | `dose(-\| )response (curve\|fit) (of\|for) … (by\|on\|against\|vs.?) …`<br>`(ic50\|ec50\|4pl\|four(-\| )parameter logistic)( fit\| curve)? (of\|for) … (by\|on\|against\|vs.?) …` | Py · R · C++ · PS |
+| Standard curve of absorbance on conc and predict the unknowns | `(fit a \|use a )?standard curve (of\|for) … (on\|against\|by) … and predict (the )?unknowns?`<br>`predict (the )?unknowns? from a standard curve of … (on\|against\|by) …` | Py · R · C++ · PS |
+| Growth rate of od over time | `(growth rate\|doubling time) (of\|from) … (over\|by\|against) …`<br>`exponential growth (rate )?of … (over\|by) …` | Py · R · C++ · PS |
+| Michaelis-Menten fit of rate by substrate | `(fit )?michaelis(-\| )menten (kinetics \|curve \|fit )?(of\|for) … (by\|on\|against\|vs.?) …`<br>`(vmax and km\|km and vmax) (of\|for\|from) … (by\|on\|against) …` | Py · R · C++ · PS |
+| Normalize a to group control as percent | `(normali(s\|z)e\|express) … (to\|as (a )?percent(age)? of) (the )?(mean of )?… …( as (a )?percent(age)?)?` | Py · R · C++ · PS |
 
 ## Describing data
 
@@ -481,10 +481,10 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Example | Other ways to say it | Languages |
 |---|---|---|
 | Correlation matrix of a, b and c | `(pearson )?correlation matrix (of\|for) …`<br>`correlations (between\|of\|among) …` | Py · R · C++ · PS |
-| Spearman correlation matrix of a, b and c | `spearman correlation matrix (of\|for) …`<br>`rank correlations (between\|of\|among) …` | Py · R · C++ |
-| Partial correlation between a and b controlling for c | `partial correlation (of\|between) … and … (controlling for\|adjusting for\|removing) …` | Py · R · C++ |
-| Regression of a on b and c with standardized coefficients | `(linear )?regression of … on … with (standardi(s\|z)ed coefficients\|betas)`<br>`standardi(s\|z)ed regression of … on …` | Py · R · C++ |
-| VIF of a, b and c | `(vif\|variance inflation factors?\|collinearity (statistics\|diagnostics)) (of\|for) …` | Py · R · C++ |
+| Spearman correlation matrix of a, b and c | `spearman correlation matrix (of\|for) …`<br>`rank correlations (between\|of\|among) …` | Py · R · C++ · PS |
+| Partial correlation between a and b controlling for c | `partial correlation (of\|between) … and … (controlling for\|adjusting for\|removing) …` | Py · R · C++ · PS |
+| Regression of a on b and c with standardized coefficients | `(linear )?regression of … on … with (standardi(s\|z)ed coefficients\|betas)`<br>`standardi(s\|z)ed regression of … on …` | Py · R · C++ · PS |
+| VIF of a, b and c | `(vif\|variance inflation factors?\|collinearity (statistics\|diagnostics)) (of\|for) …` | Py · R · C++ · PS |
 | Stepwise regression of a on b, c and group | `(stepwise\|backward) regression of … on …` | Py · R |
 | Poisson regression of visits on age and dose | `poisson regression of … on …`<br>`(count\|log-linear) regression of … on …` | Py · R · C++ |
 | Multinomial regression of species on sepal_length and sepal_width | `multinomial (logistic )?regression of … on …` | Py · R |
@@ -496,9 +496,9 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | Example | Other ways to say it | Languages |
 |---|---|---|
 | Cronbach's alpha of q1, q2, q3 and q4 | `(cronbach('?s)? )?alpha (of\|for) …`<br>`reliability (analysis )?(of\|for) …`<br>`internal consistency (of\|for) …` | Py · R · C++ · PS |
-| Principal component analysis of a, b and c | `(principal component analysis\|principal components\|pca) (of\|on\|for) …` | Py · R · C++ |
+| Principal component analysis of a, b and c | `(principal component analysis\|principal components\|pca) (of\|on\|for) …` | Py · R · C++ · PS |
 | Factor analysis of q1, q2, q3, q4, q5 and q6 with 2 factors | `factor analysis (of\|on\|for) … with … factors?`<br>`extract … factors? from …` | Py · R |
-| Cluster a, b and c into 3 groups | `k(-\| )?means (clustering )?(of\|on\|for) … with … clusters`<br>`cluster … into … (groups\|clusters)` | Py · R · C++ |
+| Cluster a, b and c into 3 groups | `k(-\| )?means (clustering )?(of\|on\|for) … with … clusters`<br>`cluster … into … (groups\|clusters)` | Py · R · C++ · PS |
 | Hierarchical clustering of a, b and c into 3 clusters | `hierarchical clustering (of\|on\|for) … (into\|with) … (groups\|clusters)` | Py · R · C++ |
 | Discriminant analysis of species from sepal_length, sepal_width and petal_length | `(linear )?discriminant analysis (of\|for) … (from\|using\|with\|on) …` | Py · R · C++ |
 
@@ -542,14 +542,14 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| Convert to long format keeping sample | `(make\|convert\|reshape\|turn) (it \|the table )?(in)?to long format (keeping\|with) …`<br>`long format (keeping\|with) …`<br>`melt (the table )?(keeping\|by) …` | Py · R · C++ |
-| Convert to wide format with variable as columns and value as values | `(make\|convert\|reshape\|turn) (it \|the table )?(in)?to wide format with … as columns and … as values`<br>`pivot … by …` | Py · R · C++ |
-| Sum of reads by tissue | `(sum\|total\|totals) of … (by\|per\|for each) …` | Py · R · C++ |
-| Top 10 rows by reads | `top … rows by …`<br>`(the )?… (rows\|samples\|genes) with the (highest\|largest\|biggest) …` | Py · R · C++ |
-| Bottom 5 rows by reads | `bottom … rows by …`<br>`(the )?… (rows\|samples\|genes) with the (lowest\|smallest) …` | Py · R · C++ |
-| Random sample of 10 rows | `(take a )?random sample of … rows`<br>`(pick\|choose) … random rows` | Py · R |
-| Remove duplicate rows | `(remove\|drop\|delete) duplicate (rows\|records\|entries)` | Py · R · C++ |
-| Remove duplicates by sample | `(remove\|drop\|delete) duplicates (by\|of\|in) …`<br>`keep one row (per\|for each) …` | Py · R · C++ |
+| Convert to long format keeping sample | `(make\|convert\|reshape\|turn) (it \|the table )?(in)?to long format (keeping\|with) …`<br>`long format (keeping\|with) …`<br>`melt (the table )?(keeping\|by) …` | Py · R · C++ · PS |
+| Convert to wide format with variable as columns and value as values | `(make\|convert\|reshape\|turn) (it \|the table )?(in)?to wide format with … as columns and … as values`<br>`pivot … by …` | Py · R · C++ · PS |
+| Sum of reads by tissue | `(sum\|total\|totals) of … (by\|per\|for each) …` | Py · R · C++ · PS |
+| Top 10 rows by reads | `top … rows by …`<br>`(the )?… (rows\|samples\|genes) with the (highest\|largest\|biggest) …` | Py · R · C++ · PS |
+| Bottom 5 rows by reads | `bottom … rows by …`<br>`(the )?… (rows\|samples\|genes) with the (lowest\|smallest) …` | Py · R · C++ · PS |
+| Random sample of 10 rows | `(take a )?random sample of … rows`<br>`(pick\|choose) … random rows` | Py · R · C++ · PS |
+| Remove duplicate rows | `(remove\|drop\|delete) duplicate (rows\|records\|entries)` | Py · R · C++ · PS |
+| Remove duplicates by sample | `(remove\|drop\|delete) duplicates (by\|of\|in) …`<br>`keep one row (per\|for each) …` | Py · R · C++ · PS |
 
 ## Arithmetic
 
@@ -624,7 +624,7 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | normalize 10, 20, 15, 30 | `normali(s\|z)e …`<br>`rescale … to (0 to 1\|0-1\|between 0 and 1)`<br>`min(-\| )max scale …` | Py · R · C++ · PS |
 | weighted average of 80, 90, 70 with weights 0.5, 0.3, 0.2 | `weighted (average\|mean) of … with weights …` | Py · R · C++ · PS |
 | covariance of 1, 2, 3, 4 and 2, 4, 5, 9 | `covariance (of\|between) … and …` | Py · R · C++ · PS |
-| 95% confidence interval for the mean of 5.1, 4.9, 5.6, 5.8, 6.0, 5.4 | `…% confidence interval (for\|of) (the mean of )?…`<br>`confidence interval (for\|of) (the mean of )?…` | Py · R · PS |
+| 95% confidence interval for the mean of 5.1, 4.9, 5.6, 5.8, 6.0, 5.4 | `…% confidence interval (for\|of) (the mean of )?…`<br>`confidence interval (for\|of) (the mean of )?…` | Py · R · C++ · PS |
 
 ## Sequences & vectors
 
@@ -672,12 +672,12 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| quadratic with a = 1, b = -3, c = 2 | `(solve the )?quadratic (equation )?(with )?a = …,? b = …,? (and )?c = …` | Py · R · C++ |
-| vertex of the parabola with a = 2, b = -8, c = 3 | `vertex of (the parabola )?(with )?a = …,? b = …,? (and )?c = …` | Py · R · C++ |
+| quadratic with a = 1, b = -3, c = 2 | `(solve the )?quadratic (equation )?(with )?a = …,? b = …,? (and )?c = …` | Py · R · C++ · PS |
+| vertex of the parabola with a = 2, b = -8, c = 3 | `vertex of (the parabola )?(with )?a = …,? b = …,? (and )?c = …` | Py · R · C++ · PS |
 | roots of the polynomial with coefficients 1, -6, 11, -6 | `roots of (the )?polynomial (with coefficients )?…`<br>`zeros of (the )?polynomial (with coefficients )?…` | Py · R |
-| solve x + y = 10 and x - y = 2 together | `solve … and … (together\|simultaneously)`<br>`solve the (system\|equations) … and …`<br>`(simultaneous\|system of) equations … and …` | Py · R · C++ |
+| solve x + y = 10 and x - y = 2 together | `solve … and … (together\|simultaneously)`<br>`solve the (system\|equations) … and …`<br>`(simultaneous\|system of) equations … and …` | Py · R · C++ · PS |
 | partial fractions of 1/(x^2 - 1) | `partial fractions (of\|for) …`<br>`decompose … into partial fractions` | Py |
-| evaluate x^2 + 3x - 4 at x = 2 | `(evaluate\|value of) … (at\|when\|for) … = …`<br>`(evaluate\|value of) … (when\|for\|with) … (is\|equals) …` | Py · R · C++ |
+| evaluate x^2 + 3x - 4 at x = 2 | `(evaluate\|value of) … (at\|when\|for) … = …`<br>`(evaluate\|value of) … (when\|for\|with) … (is\|equals) …` | Py · R · C++ · PS |
 
 ## Calculus
 
@@ -687,35 +687,35 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | gradient of x^2*y + y^3 | `gradient of …` | Py · R · C++ |
 | hessian of x^3 + x*y^2 | `hessian (matrix )?of …` | Py · R · C++ |
 | taylor series of exp(x) around x = 0 up to order 5 | `(taylor\|power) series (of\|for) … (around\|at\|about\|near) … = … (up to\|to\|of) order …`<br>`(taylor\|power) series (of\|for) … (around\|at\|about\|near) … = …`<br>`maclaurin series (of\|for) … (up to\|to\|of) order …`<br>`maclaurin series (of\|for) …` | Py · R · C++ |
-| tangent line to x^3 - 2x at x = 1 | `tangent line (to\|of) … at … = …`<br>`equation of the tangent (to\|of) … at … = …` | Py · R · C++ |
-| critical points of x^3 - 3x | `(critical points\|stationary points\|extrema\|turning points\|local (maximum\|minimum\|max\|min)s?) of …`<br>`(maximum\|minimum) of …` | Py · R · C++ |
-| area between x^2 and x from 0 to 1 | `area between … and … from … to …` | Py · R · C++ |
-| double integral of x*y for x from 0 to 1 and y from 0 to 2 | `double integral of … (for\|over\|with) … from … to … and … from … to …` | Py · R · C++ |
-| solve dy/dx = x - y with y(0) = 1 to x = 2 | `solve dy/dx = … (with\|from\|starting at\|where) y(…) = … (to\|until\|up to) x = …`<br>`solve the differential equation dy/dx = … (with\|from\|starting at\|where) y(…) = … (to\|until\|up to) x = …` | Py · R · C++ |
-| newton's method for x^3 - 2x - 5 starting at 2 | `newton'?s method (for\|on) … (starting at\|from\|with) … = …`<br>`newton'?s method (for\|on) … (starting at\|from) …` | Py · R · C++ |
-| root of cos(x) - x between 0 and 1 | `root of … between … and …`<br>`zero of … between … and …` | Py · R · C++ |
-| sum of 1/n^2 for n from 1 to infinity | `sum of … for … from … to infinity`<br>`infinite sum of … for … from …` | Py · R · C++ |
-| table of x^2 - 1 from 0 to 2 step 0.5 | `table of (values of )?… (for\|from) … = … to … (step\|in steps of\|every) …`<br>`table of (values of )?… from … to … (step\|in steps of\|every) …` | Py · R · C++ |
+| tangent line to x^3 - 2x at x = 1 | `tangent line (to\|of) … at … = …`<br>`equation of the tangent (to\|of) … at … = …` | Py · R · C++ · PS |
+| critical points of x^3 - 3x | `(critical points\|stationary points\|extrema\|turning points\|local (maximum\|minimum\|max\|min)s?) of …`<br>`(maximum\|minimum) of …` | Py · R · C++ · PS |
+| area between x^2 and x from 0 to 1 | `area between … and … from … to …` | Py · R · C++ · PS |
+| double integral of x*y for x from 0 to 1 and y from 0 to 2 | `double integral of … (for\|over\|with) … from … to … and … from … to …` | Py · R · C++ · PS |
+| solve dy/dx = x - y with y(0) = 1 to x = 2 | `solve dy/dx = … (with\|from\|starting at\|where) y(…) = … (to\|until\|up to) x = …`<br>`solve the differential equation dy/dx = … (with\|from\|starting at\|where) y(…) = … (to\|until\|up to) x = …` | Py · R · C++ · PS |
+| newton's method for x^3 - 2x - 5 starting at 2 | `newton'?s method (for\|on) … (starting at\|from\|with) … = …`<br>`newton'?s method (for\|on) … (starting at\|from) …` | Py · R · C++ · PS |
+| root of cos(x) - x between 0 and 1 | `root of … between … and …`<br>`zero of … between … and …` | Py · R · C++ · PS |
+| sum of 1/n^2 for n from 1 to infinity | `sum of … for … from … to infinity`<br>`infinite sum of … for … from …` | Py · R · C++ · PS |
+| table of x^2 - 1 from 0 to 2 step 0.5 | `table of (values of )?… (for\|from) … = … to … (step\|in steps of\|every) …`<br>`table of (values of )?… from … to … (step\|in steps of\|every) …` | Py · R · C++ · PS |
 
 ## Matrices
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
-| identity matrix of size 3 | `… by … identity matrix`<br>`identity matrix (of size\|with size\|size) …` | Py · R · C++ |
-| 3 by 2 matrix of zeros | `… by … matrix of (zeros\|zeroes)`<br>`(zero\|zeros) matrix of size … by …` | Py · R · C++ |
-| trace of A | `trace of …` | Py · R · C++ |
-| A to the power 3 | `… to the power (of )?…`<br>`raise … to the power (of )?…` | Py · R · C++ |
-| add A and B | `(add\|sum of) (the matrices )?… and …`<br>`… plus …` | Py · R · C++ |
-| A minus B | `subtract … from …`<br>`… minus …` | Py · R · C++ |
-| 3 times the matrix A | `… times (the matrix )?…`<br>`multiply (the matrix )?… by the number …` | Py · R · C++ |
-| singular values of A | `(svd\|singular value decomposition) of …`<br>`singular values of …` | Py · R |
-| qr decomposition of A | `qr decomposition of …` | Py · R |
-| lu decomposition of A | `lu decomposition of …` | Py · R |
-| cholesky of A | `cholesky (decomposition )?of …` | Py · R · C++ |
-| pseudo inverse of A | `(pseudo(-\| )?inverse\|moore(-\| )penrose inverse) of …` | Py · R |
-| condition number of A | `condition number of …` | Py · R |
-| frobenius norm of A | `(frobenius )?norm of (the matrix )?…` | Py · R · C++ |
-| outer product of [1, 2] and [3, 4, 5] | `outer product of … and …` | Py · R · C++ |
+| identity matrix of size 3 | `… by … identity matrix`<br>`identity matrix (of size\|with size\|size) …` | Py · R · C++ · PS |
+| 3 by 2 matrix of zeros | `… by … matrix of (zeros\|zeroes)`<br>`(zero\|zeros) matrix of size … by …` | Py · R · C++ · PS |
+| trace of A | `trace of …` | Py · R · C++ · PS |
+| A to the power 3 | `… to the power (of )?…`<br>`raise … to the power (of )?…` | Py · R · C++ · PS |
+| add A and B | `(add\|sum of) (the matrices )?… and …`<br>`… plus …` | Py · R · C++ · PS |
+| A minus B | `subtract … from …`<br>`… minus …` | Py · R · C++ · PS |
+| 3 times the matrix A | `… times (the matrix )?…`<br>`multiply (the matrix )?… by the number …` | Py · R · C++ · PS |
+| singular values of A | `(svd\|singular value decomposition) of …`<br>`singular values of …` | Py · R · PS |
+| qr decomposition of A | `qr decomposition of …` | Py · R · PS |
+| lu decomposition of A | `lu decomposition of …` | Py · R · PS |
+| cholesky of A | `cholesky (decomposition )?of …` | Py · R · C++ · PS |
+| pseudo inverse of A | `(pseudo(-\| )?inverse\|moore(-\| )penrose inverse) of …` | Py · R · PS |
+| condition number of A | `condition number of …` | Py · R · PS |
+| frobenius norm of A | `(frobenius )?norm of (the matrix )?…` | Py · R · C++ · PS |
+| outer product of [1, 2] and [3, 4, 5] | `outer product of … and …` | Py · R · C++ · PS |
 
 ## Probability
 
@@ -730,11 +730,11 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 | probability between 85 and 115 with mean 100 and sd 15 | `(normal )?probability (of a value )?between … and … (with\|for a normal (distribution )?with) mean … and (sd\|standard deviation) …` | Py · R · C++ · PS |
 | z-score of 130 with mean 100 and sd 15 | `z(-\| )?score (of\|for) … (with\|when the) mean (is )?… and (sd\|standard deviation) (is )?…` | Py · R · C++ · PS |
 | 95th percentile of a normal distribution with mean 100 and sd 15 | `…(th\|st\|nd\|rd) percentile of a normal (distribution )?with mean … and (sd\|standard deviation) …` | Py · R · C++ · PS |
-| t critical value for 95% confidence with 10 degrees of freedom | `t critical value (for\|at) …% (confidence )?(with\|and) … degrees of freedom` | Py · R · PS |
+| t critical value for 95% confidence with 10 degrees of freedom | `t critical value (for\|at) …% (confidence )?(with\|and) … degrees of freedom` | Py · R · C++ · PS |
 | p-value for t = 2.3 with 15 degrees of freedom | `p(-\| )?value (of\|for) t = … with … degrees of freedom` | Py · R · C++ · PS |
 | p-value for z = 1.96 | `p(-\| )?value (of\|for) z = …` | Py · R · C++ · PS |
 | p-value for chi-square = 7.8 with 3 degrees of freedom | `p(-\| )?value (of\|for) (chi(-\| )?square\|chi2) = … with … degrees of freedom` | Py · R · C++ · PS |
-| chi-square critical value at alpha 0.05 with 3 degrees of freedom | `chi(-\| )?square critical value (at\|for) (alpha\|significance) … with … degrees of freedom` | Py · R · PS |
+| chi-square critical value at alpha 0.05 with 3 degrees of freedom | `chi(-\| )?square critical value (at\|for) (alpha\|significance) … with … degrees of freedom` | Py · R · C++ · PS |
 | expected value of 1, 2, 3, 4, 5, 6 with probabilities 0.1, 0.1, 0.1, 0.1, 0.1, 0.5 | `expected value of … with probabilities …` | Py · R · C++ · PS |
 | posterior probability with prior 0.01, true positive rate 0.9 and false positive rate 0.05 | `posterior probability with prior …,? (hit rate\|true positive rate\|likelihood) …,? and false positive rate …` | Py · R · C++ · PS |
 
