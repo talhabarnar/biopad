@@ -149,7 +149,7 @@ for f in recent:
   S("fs_count", "Files & folders", ["count (the )?files in {d}", "how many files (are )?in {d}"], "count the files in \"D:\\runs\"",
     { ps: R`$files = @(Get-ChildItem -Path {d} -Recurse -File -ErrorAction SilentlyContinue)
 Write-Output "$($files.Count) files"
-$files | Group-Object Extension | Sort-Object Count -Descending | Select-Object -First 15 Count, Name | Format-Table -AutoSize | Out-String | Write-Output`,
+$files | Group-Object Extension | Sort-Object Count -Descending | Select-Object -First 15 Count, Name | Format-Table -AutoSize | Out-String -Width 200 | Write-Output`,
       py: R`files = [f for f in ${P("{d}")}.rglob("*") if f.is_file()]
 print(len(files), "files")
 for ext, n in collections.Counter(f.suffix.lower() for f in files).most_common(15):
@@ -158,7 +158,7 @@ cat(length(files), "files\n"); print(head(sort(table(tools::file_ext(files)), de
       cpp: R`{ auto files = files_under({d}); std::map<std::string, size_t> by; for (auto& f : files) by[f.extension().string().empty() ? "(none)" : f.extension().string()]++;
   std::cout << files.size() << " files\n"; for (auto& [e, n] : by) std::cout << "  " << e << "\t" << n << "\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { d: "path" }, pyImports: [...PY_OS, "import collections"] }),
   S("fs_folders", "Files & folders", ["list (the )?(folders|directories|subfolders) in {d}"], "list the folders in \"D:\\projects\"",
-    { ps: R`Get-ChildItem -Path {d} -Directory | Select-Object Name, LastWriteTime | Format-Table -AutoSize | Out-String | Write-Output`, py: R`for d in sorted(p for p in ${P("{d}")}.iterdir() if p.is_dir()):
+    { ps: R`Get-ChildItem -Path {d} -Directory | Select-Object Name, LastWriteTime | Format-Table -AutoSize | Out-String -Width 200 | Write-Output`, py: R`for d in sorted(p for p in ${P("{d}")}.iterdir() if p.is_dir()):
     print(d.name)`, r: R`print(list.dirs({d}, recursive = FALSE, full.names = FALSE))`,
       cpp: R`{ std::vector<std::string> v; for (auto& e : fs::directory_iterator({d})) if (e.is_directory()) v.push_back(e.path().filename().string()); std::sort(v.begin(), v.end()); for (auto& x : v) std::cout << x << "\n"; std::cout << v.size() << " folder(s)\n"; }` }, { cppHelpers: ["fsutil"], cppNeeds: ["files"], slots: { d: "path" }, pyImports: PY_OS }),
   S("fs_grep", "Files & folders", ["search for {text} in (all )?(the )?{glob} files( in {d})?", "find {text} in (all )?(the )?{glob} files( in {d})?"], "search for \"BRCA1\" in all *.txt files",
@@ -327,7 +327,7 @@ print("{name:txt} is installed:", where) if where else print("{name:txt} was not
   // ============================================================ System
   S("sys_procs", "System & network", ["(list|show) (the )?(running )?(processes|programs)( by (memory|cpu))?", "what is (using|eating) (the most )?(memory|cpu|ram)"], "show the running processes by memory",
     {}, { pyPkgs: ["psutil"], pyImports: ["import psutil"], fn: {
-      ps: (_s, _e) => R`Get-Process | Sort-Object ${"WorkingSet64"} -Descending | Select-Object -First 15 Name, Id, @{n = 'MB'; e = { [math]::Round($_.WorkingSet64 / 1MB) } }, @{n = 'CPU s'; e = { [math]::Round($_.CPU, 1) } } | Format-Table -AutoSize | Out-String | Write-Output`,
+      ps: (_s, _e) => R`Get-Process | Sort-Object ${"WorkingSet64"} -Descending | Select-Object -First 15 Name, Id, @{n = 'MB'; e = { [math]::Round($_.WorkingSet64 / 1MB) } }, @{n = 'CPU s'; e = { [math]::Round($_.CPU, 1) } } | Format-Table -AutoSize | Out-String -Width 200 | Write-Output`,
       python: () => R`procs = [p.info for p in psutil.process_iter(["name", "pid", "memory_info", "cpu_times"])]
 for p in sorted(procs, key=lambda p: -(p["memory_info"].rss if p["memory_info"] else 0))[:15]:
     print(f'{p["name"]:<30} {p["pid"]:>7} {p["memory_info"].rss / 1024 ** 2:>9.0f} MB')`,
@@ -343,7 +343,7 @@ Write-Output "Stopped {name:txt}"`, py: R`for p in psutil.process_iter(["name"])
 if ($p) { Write-Output "{name:txt} is running ($($p.Count) process(es))" } else { Write-Output "{name:txt} is not running" }`, py: R`hits = [p for p in psutil.process_iter(["name"]) if p.info["name"] and p.info["name"].lower().removesuffix(".exe") == {name}.lower().removesuffix(".exe")]
 print({name}, "is running" if hits else "is not running")` }, { slots: { name: "path" }, pyPkgs: ["psutil"], pyImports: ["import psutil"] }),
   S("sys_disk", "System & network", ["(show|how much) (the )?(free )?disk space( is left)?", "(show|list) (the )?drives"], "show the free disk space",
-    { ps: R`Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Used -ne $null } | Select-Object Name, @{n = 'Used GB'; e = { [math]::Round($_.Used / 1GB, 1) } }, @{n = 'Free GB'; e = { [math]::Round($_.Free / 1GB, 1) } }, Root | Format-Table -AutoSize | Out-String | Write-Output`,
+    { ps: R`Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Used -ne $null } | Select-Object Name, @{n = 'Used GB'; e = { [math]::Round($_.Used / 1GB, 1) } }, @{n = 'Free GB'; e = { [math]::Round($_.Free / 1GB, 1) } }, Root | Format-Table -AutoSize | Out-String -Width 200 | Write-Output`,
       py: R`for part in psutil.disk_partitions():
     try:
         u = psutil.disk_usage(part.mountpoint)
@@ -373,7 +373,7 @@ print("CPU:     ", platform.processor() or platform.machine(), "-", psutil.cpu_c
 print("RAM:     ", round(psutil.virtual_memory().total / 1024 ** 3, 1), "GB")
 print("Python:  ", platform.python_version())`, r: R`print(Sys.info()); cat("cores:", parallel::detectCores(), "\n")` }, { pyPkgs: ["psutil"], pyImports: ["import platform", "import psutil"] }),
   S("sys_gpu", "System & network", ["(show|what is|which) (the )?(gpu|graphics card|video card)( info)?"], "show the GPU",
-    { ps: R`Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, @{n = 'VRAM GB'; e = { [math]::Round($_.AdapterRAM / 1GB, 1) } } | Format-Table -AutoSize | Out-String | Write-Output
+    { ps: R`Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, @{n = 'VRAM GB'; e = { [math]::Round($_.AdapterRAM / 1GB, 1) } } | Format-Table -AutoSize | Out-String -Width 200 | Write-Output
 if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) { nvidia-smi }`, py: R`res = subprocess.run(["nvidia-smi"], capture_output=True, text=True) if shutil.which("nvidia-smi") else None
 print(res.stdout if res else "nvidia-smi not found (no NVIDIA driver on PATH)")` }, { pyImports: ["import shutil", "import subprocess"] }),
   S("sys_temp", "System & network", ["(show|what is) (the )?(cpu |gpu )?temperature"], "show the GPU temperature",
@@ -418,13 +418,13 @@ if (($user -split ';') -notcontains {p}) { [Environment]::SetEnvironmentVariable
 $env:Path += ';' + {p}
 Write-Output "Added {p:txt} to your PATH (open a new terminal to see it everywhere)"` }, { slots: { p: "path" } }),
   S("net_ip", "System & network", ["(show|what is) (the|my) ip( address)?", "(show|list) (the )?network adapters"], "show my IP address",
-    { ps: R`Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -ne '127.0.0.1' } | Select-Object InterfaceAlias, IPAddress | Format-Table -AutoSize | Out-String | Write-Output`,
+    { ps: R`Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -ne '127.0.0.1' } | Select-Object InterfaceAlias, IPAddress | Format-Table -AutoSize | Out-String -Width 200 | Write-Output`,
       py: R`s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 s.connect(("8.8.8.8", 80))   # no data is sent; this picks the outgoing interface
 print("IP address:", s.getsockname()[0])
 s.close()` }, { pyImports: ["import socket"] }),
   S("net_ping", "System & network", ["ping {host}( {k} times)?"], "ping github.com",
-    { ps: R`Test-Connection -ComputerName {host} -Count {k} | Format-Table -AutoSize | Out-String | Write-Output`, py: R`res = subprocess.run(["ping", "-n" if platform.system() == "Windows" else "-c", "{k}", {host}], capture_output=True, text=True)
+    { ps: R`Test-Connection -ComputerName {host} -Count {k} | Format-Table -AutoSize | Out-String -Width 200 | Write-Output`, py: R`res = subprocess.run(["ping", "-n" if platform.system() == "Windows" else "-c", "{k}", {host}], capture_output=True, text=True)
 print(res.stdout)` }, { slots: { host: "path", k: "int" }, defaults: { k: "4" }, pyImports: ["import platform", "import subprocess"] }),
   S("net_port", "System & network", ["is port {port} open on {host}", "(check|test) port {port} on {host}"], "is port 443 open on github.com",
     { ps: R`$ok = (Test-NetConnection -ComputerName {host} -Port {port} -WarningAction SilentlyContinue).TcpTestSucceeded

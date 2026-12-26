@@ -3,7 +3,7 @@
 ## 0.17.0
 
 - **PowerShell for 66 more math sentences**: number theory, list summaries, percentiles and quartiles, sequences and vectors, binomial/Poisson/normal probabilities, t and chi-square critical values, confidence intervals, complex numbers and sample-size planning. Each was checked against the Python output.
-- **PowerShell for 28 table sentences**: filling missing values (mean, median, forward), converting to numbers, dropping missing rows, ranks, z-scores, keeping/dropping/renaming columns, moving averages, running totals, 0–1 rescaling, removing outliers, sums by group, top/bottom rows, removing duplicates, long and wide formats, random samples, Cohen's d, the Wilcoxon signed-rank test, Cramér's V and the Kolmogorov-Smirnov test.
+- **PowerShell for 31 table sentences**: computed columns (`Compute ratio = reads / 1000000`), recoding values, merging with another CSV by a key, filling missing values (mean, median, forward), converting to numbers, dropping missing rows, ranks, z-scores, keeping/dropping/renaming columns, moving averages, running totals, 0–1 rescaling, removing outliers, sums by group, top/bottom rows, removing duplicates, long and wide formats, random samples, Cohen's d, the Wilcoxon signed-rank test, Cramér's V and the Kolmogorov-Smirnov test.
 - **PowerShell core statistics**: Shapiro-Wilk (also by group), Pearson, Spearman and Kendall correlation, Welch, paired and one-sample t-tests, Mann-Whitney U, Wilcoxon signed-rank, one-way ANOVA, chi-square (with Yates' correction for 2 x 2), linear, polynomial and logistic regression. Same numbers as SciPy and statsmodels.
 - **Matrices in PowerShell**: typing a matrix, multiply, inverse, determinant, transpose, rank, eigenvalues and solving A x = b, plus identity/zero matrices, trace, powers, sums, scaling, Frobenius norm, outer products, Cholesky, QR, LU, singular values, condition number and the pseudo-inverse.
 - **PowerShell algebra, calculus and gene sets**: Newton's method, bisection, area between curves, double integrals, Runge-Kutta for dy/dx, series sums, value tables, tangent lines, critical points, quadratic roots (complex too), parabola vertex, two linear equations, evaluating a formula, Bonferroni/Holm/FDR p-value adjustment and the hypergeometric enrichment test.
@@ -20,6 +20,7 @@
 - The Kolmogorov-Smirnov p-value in C++ and PowerShell uses the exact distribution of D (Marsaglia, Tsang & Wang).
 - **Crosstabs in PowerShell** now report the chi-square test and Cramer's V; interval and insert-size summaries add the median and SD.
 - The C++ studentized range now integrates over the variance up to 100,000 degrees of freedom (it used the infinite-df formula above 5,000), so very large samples match R more closely.
+- PowerShell tables are always printed 200 characters wide, so they don't come out empty when the script runs without a console window.
 - Fixed: the PowerShell binomial test printed p = 0 (integer `Min` overload); PowerShell tables no longer use thousands separators that ran columns together.
 
 ## 0.16.0

@@ -955,3 +955,25 @@ print("power:", round(TTestIndPower().power(effect_size={d}, nobs1={n}, alpha={a
       r: R`cat("power:", round(power.t.test(n = {n}, delta = {d}, sd = 1, sig.level = {a})$power, 4), "\n")` },
     { needsTable: false, defaults: { a: "0.05" }, pyPkgs: SMP }),
 ];
+
+// ------------------------------------------------------------------ PowerShell for computed columns, recoding and merging
+{
+  const byId = (id: string) => STATS.find((e) => e.id === id)!;
+  const q = (s: string) => "'" + s.replace(/'/g, "''") + "'";
+  const comp = byId("compute"); comp.psHelpers = ["num"];
+  comp.fn = { ...comp.fn, ps: (s) => { const e = sv(s, "f").e, name = sv(s, "name").n; const vs = [...vars(e)].filter((v) => v !== "pi" && v !== "e");
+    return `foreach ($__r in {df}) { ${vs.map((v) => `$${v} = ConvertTo-Number $__r.${/^[A-Za-z_]\w*$/.test(v) ? v : q(v)};`).join(" ")} $__v = $(if (${vs.map((v) => `$null -eq $${v}`).join(" -or ") || "$false"}) { $null } else { ${emit(e, "ps")} }); $__r | Add-Member -NotePropertyName ${q(name)} -NotePropertyValue $__v -Force }\n{df} | Select-Object -First 5 ${q(name)} | Format-Table -AutoSize | Out-String -Width 200 | Write-Output`; } };
+  const rec = byId("recode");
+  rec.fn = { ...rec.fn, ps: (s) => { const y = sv(s, "y").n, to = s.name ? sv(s, "name").n : y; const m = mapping(sv(s, "map").s);
+    return `$recMap = New-Object 'System.Collections.Generic.Dictionary[string,string]'; ${m.map(([a, b]) => `$recMap[${q(a)}] = ${q(b)}`).join("; ")}\n` +
+      `foreach ($__r in {df}) { $old = [string]$__r.${/^[A-Za-z_]\w*$/.test(y) ? y : q(y)}; $__r | Add-Member -NotePropertyName ${q(to)} -NotePropertyValue $(if ($recMap.ContainsKey($old)) { $recMap[$old] } else { $old }) -Force }\n` +
+      `{df} | Group-Object -Property ${q(to)} -CaseSensitive | Sort-Object Count -Descending | ForEach-Object { Write-Output ("{0,-16}{1,6}" -f $_.Name, $_.Count) }`; } };
+  const mg = byId("merge");
+  mg.fn = { ...mg.fn, ps: (s) => { const f = sv(s, "file").s.replace(/^["']|["']$/g, ""); if (/\.(xlsx?|sav)$/i.test(f)) return { unsupported: "PowerShell reads CSV and TSV files; switch to Python or R to merge an Excel or .sav file." };
+    const key = sv(s, "key").n;
+    return `$other = @(Import-Csv -Path ${q(f)}${/\.(tsv|tab|txt)$/i.test(f) ? " -Delimiter \"`t\"" : ""}); $byKey = @{}\n` +
+      `foreach ($o in $other) { $kv = [string]$o.${q(key)}; if (-not $byKey.ContainsKey($kv)) { $byKey[$kv] = New-Object System.Collections.Generic.List[object] }; $byKey[$kv].Add($o) }\n` +
+      `$mine = @({df}[0].PSObject.Properties.Name); $theirs = @($other[0].PSObject.Properties.Name | Where-Object { $_ -ne ${q(key)} })\n` +
+      `{df} = @(foreach ($__r in {df}) { $kv = [string]$__r.${q(key)}; if (-not $byKey.ContainsKey($kv)) { continue }; foreach ($o in $byKey[$kv]) { $nr = [ordered]@{}; foreach ($c in $mine) { $nr[$(if ($c -ne ${q(key)} -and $theirs -contains $c) { "$($c)_x" } else { $c })] = $__r.$c }; foreach ($c in $theirs) { $nr[$(if ($mine -contains $c) { "$($c)_y" } else { $c })] = $o.$c }; [pscustomobject]$nr } })\n` +
+      `Write-Output "$({df}.Count) rows, $(@({df}[0].PSObject.Properties).Count) columns after merging"`; } };
+}

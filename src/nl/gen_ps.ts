@@ -158,12 +158,12 @@ export class PsGen implements Backend {
         if (o.name !== "demo") return no(`The ${o.name} data set isn't built into PowerShell; use "use the example data".`);
         this.helpers.add("demo"); L.push(`$rows = @(New-ExampleData)`, `Write-Output "$($rows.Count) rows, columns: id a b c group"`); this.data = "rows"; this.v = "rows"; this.unit = "rows"; break;
       case "showcols": L.push(`${v}[0].PSObject.Properties.Name`); break;
-      case "describe": L.push(`${v} | Measure-Object | Select-Object Count | Format-List | Out-String | Write-Output`); break;
+      case "describe": L.push(`${v} | Measure-Object | Select-Object Count | Format-List | Out-String -Width 200 | Write-Output`); break;
       case "show":
         if (this.data === "seqs") { L.push(`${v} | ${o.n === null ? "" : `Select-Object -${o.last ? "Last" : "First"} ${o.n} | `}ForEach-Object { Write-Output ("{0}\`t{1}\`t{2}" -f $_.id, $_.seq.Length, $_.seq.Substring(0, [math]::Min(60, $_.seq.Length))) }`); break; }
         L.push(`${v} | ${o.n === null ? "" : `Select-Object -${o.last ? "Last" : "First"} ${o.n} | `}Format-Table -AutoSize | Out-String -Width 200 | Write-Output`); break;
       case "count": L.push(`Write-Output "$(${v}.Count) ${this.unit}"`); break;
-      case "countby": L.push(`$counts = ${v} | Group-Object -Property ${psProp(o.col)} | Sort-Object Count -Descending`, `$counts | Format-Table Count, Name -AutoSize | Out-String | Write-Output`); this.counts = true; break;
+      case "countby": L.push(`$counts = ${v} | Group-Object -Property ${psProp(o.col)} | Sort-Object Count -Descending`, `$counts | Format-Table Count, Name -AutoSize | Out-String -Width 200 | Write-Output`); this.counts = true; break;
       case "filterlines": L.push(`${v} = @(${v} | Where-Object { ${o.neg ? "-not " : ""}$_.Contains(${Q(o.text)}) })`, `Write-Output "$(${v}.Count) lines left"`); break;
       case "filter": L.push(`${v} = @(${v} | Where-Object { ${o.neg ? "-not " : ""}(${this.cond(o.cond)}) })`, `Write-Output "$(${v}.Count) ${this.unit} left"`); break;
       case "sort": {

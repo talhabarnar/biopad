@@ -86,7 +86,7 @@ print({df}[[{y}, "{y:txt}_number"]].head().to_string())`,
       r: R`m <- regmatches({df}[[{y}]], regexpr("-?[0-9]+(\\.[0-9]+)?", {df}[[{y}]])); v <- rep(NA_real_, nrow({df}))
 v[grepl("-?[0-9]+", {df}[[{y}]])] <- as.numeric(m); {df}[["{y:txt}_number"]] <- v; print(head({df}[c({y}, "{y:txt}_number")]))`,
       ps: R`foreach ($r in {df}) { $m = [regex]::Match([string]$r.({y}), '-?\d+(\.\d+)?'); $r | Add-Member -NotePropertyName '{y:txt}_number' -NotePropertyValue $(if ($m.Success) { [double]$m.Value } else { $null }) -Force }
-{df} | Select-Object -First 5 ({y}), '{y:txt}_number' | Format-Table -AutoSize | Out-String | Write-Output`,
+{df} | Select-Object -First 5 ({y}), '{y:txt}_number' | Format-Table -AutoSize | Out-String -Width 200 | Write-Output`,
       cpp: R`{ int c = {df}.idx({y}); {df}.cols.push_back("{y:txt}_number"); std::regex re("-?[0-9]+(\\.[0-9]+)?");
   for (auto& r : {df}.rows) { std::smatch m; r.push_back(std::regex_search(r[c], m, re) ? m.str() : ""); } std::cout << "added {y:txt}_number\n"; }` },
     { cppHelpers: ["cleanutil"], cppNeeds: ["table", "files"], slots: { y: "col" } }),
