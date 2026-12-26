@@ -27,6 +27,8 @@ fs.writeFileSync(path.join(work, "results", "r1.txt"), "BRCA1 found\nnothing\n")
 fs.writeFileSync(path.join(work, "notes.txt"), "chr1\tchr2\nBRCA1 line\n");
 fs.writeFileSync(path.join(work, "run.log"), Array.from({ length: 20 }, (_, i) => "line " + i).join("\n") + "\n");
 fs.copyFileSync(path.join(work, "reads.fastq"), path.join(work, "reads_copy.fastq"));
+fs.writeFileSync(path.join(work, "reads_copy.fastq.gz"), require("zlib").gzipSync(fs.readFileSync(path.join(work, "reads.fastq"))));
+fs.writeFileSync(path.join(work, "hello.py"), "print('hi')\n"); fs.writeFileSync(path.join(work, "hello.R"), "cat('hi\\n')\n");
 const win = process.platform === "win32";
 const SAFE_SYSTEM = new Map(Object.entries({
   fs_copy: 'copy "notes.txt" to "results"', fs_mkdir: 'create a folder "out\\plots"', fs_zip: 'zip "results" into "results.zip"',
@@ -38,6 +40,8 @@ const SAFE_SYSTEM = new Map(Object.entries({
   sleep: "wait 1 second", which: "is python installed", sys_disk: "show the free disk space", sys_mem: "show the memory usage", sys_cpu: "show the CPU usage",
   sys_info: "show the system information", sys_uptime: "show the uptime", sys_user: "who am I", sys_procs: "show the running processes by memory",
   env_get: "show the environment variable PATH", path_show: "show the PATH", net_ip: "show my IP address",
+  fs_unzip: 'unzip "results.zip" into "unz"', fs_gunzip: 'decompress "reads_copy.fastq.gz"', env_set: "set the environment variable BIOPAD_T to 5", sys_running: "is pwsh running",
+  run_py: 'run "hello.py" with python', run_r: 'run "hello.R" with Rscript',
 }));
 
 { const { DICT } = require(path.resolve(engineDir, "dict/index.js")); const seen = new Set();

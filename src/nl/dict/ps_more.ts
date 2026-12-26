@@ -414,6 +414,26 @@ foreach ($r in $rowsArr) { $r | Add-Member -NotePropertyName cluster -NoteProper
 $sizes = @{}; $sums = @{}; for ($i = 0; $i -lt $n; $i++) { $cl = $number[$bestLab[$i]]; $rowsArr[$idx[$i]].cluster = $cl; $sizes[$cl] += 1; if (-not $sums.ContainsKey($cl)) { $sums[$cl] = New-Object double[] $d }; for ($j = 0; $j -lt $d; $j++) { $sums[$cl][$j] += $raw[$i][$j] } }
 foreach ($cl in ($sizes.Keys | Sort-Object)) { Write-Output ("cluster $($cl): $($sizes[$cl]) rows, means " + ((0..($d - 1) | ForEach-Object { "$($cn[$_])=" + [math]::Round($sums[$cl][$_] / $sizes[$cl], 4) }) -join ' ')) }
 Write-Output ("within-cluster sum of squares (z-scores): {0:F4}" -f $best)`],
+  hclust: [R`$cn = {cols}; $rowsArr = @({df}); $idx = @(); $pts = New-Object System.Collections.Generic.List[object]
+for ($i = 0; $i -lt $rowsArr.Count; $i++) { $v = @($cn | ForEach-Object { ConvertTo-Number $rowsArr[$i].$_ }); if (@($v | Where-Object { $null -eq $_ }).Count -eq 0) { $idx += $i; $pts.Add([double[]]$v) } }
+$n = $pts.Count; $d = $cn.Count; $kk = {k}
+for ($j = 0; $j -lt $d; $j++) { $col = [double[]]@($pts | ForEach-Object { $_[$j] }); $mv = ($col | Measure-Object -Average).Average; $ss = 0.0; foreach ($x in $col) { $ss += ($x - $mv) * ($x - $mv) }; $sd = [math]::Sqrt($ss / ($n - 1)); $zp = New-Object System.Collections.Generic.List[object]; foreach ($pt in $pts) { $c2 = [double[]]$pt.Clone(); $c2[$j] = ($pt[$j] - $mv) / $sd; $zp.Add($c2) }; $pts = $zp }
+# Ward linkage with the Lance-Williams update on squared distances
+$Dm = New-Object 'object[]' $n
+for ($ia = 0; $ia -lt $n; $ia++) { $Dm[$ia] = New-Object double[] $n; for ($ib = 0; $ib -lt $n; $ib++) { $s2 = 0.0; for ($j = 0; $j -lt $d; $j++) { $s2 += ($pts[$ia][$j] - $pts[$ib][$j]) * ($pts[$ia][$j] - $pts[$ib][$j]) }; $Dm[$ia][$ib] = $s2 } }
+$csize = New-Object int[] $n; $alive = New-Object bool[] $n; $label = New-Object int[] $n
+for ($i = 0; $i -lt $n; $i++) { $csize[$i] = 1; $alive[$i] = $true; $label[$i] = $i }
+for ($cc = $n; $cc -gt $kk; $cc--) {
+  $best = [double]::PositiveInfinity; $pa = 0; $pb = 0
+  for ($ia = 0; $ia -lt $n; $ia++) { if ($alive[$ia]) { for ($ib = $ia + 1; $ib -lt $n; $ib++) { if ($alive[$ib] -and $Dm[$ia][$ib] -lt $best) { $best = $Dm[$ia][$ib]; $pa = $ia; $pb = $ib } } } }
+  for ($x = 0; $x -lt $n; $x++) { if ($alive[$x] -and $x -ne $pa -and $x -ne $pb) { $na = [double]$csize[$pa]; $nb = [double]$csize[$pb]; $nx = [double]$csize[$x]; $nv = (($na + $nx) * $Dm[$pa][$x] + ($nb + $nx) * $Dm[$pb][$x] - $nx * $Dm[$pa][$pb]) / ($na + $nb + $nx); $Dm[$pa][$x] = $nv; $Dm[$x][$pa] = $nv } }
+  $csize[$pa] += $csize[$pb]; $alive[$pb] = $false
+  for ($i = 0; $i -lt $n; $i++) { if ($label[$i] -eq $pb) { $label[$i] = $pa } } }
+$number = @{}; foreach ($l in $label) { if (-not $number.ContainsKey($l)) { $number[$l] = $number.Count + 1 } }
+foreach ($r in $rowsArr) { $r | Add-Member -NotePropertyName cluster -NotePropertyValue $null -Force }
+$sizes = @{}; for ($i = 0; $i -lt $n; $i++) { $cl = $number[$label[$i]]; $rowsArr[$idx[$i]].cluster = $cl; $sizes[$cl] += 1 }
+foreach ($cl in ($sizes.Keys | Sort-Object)) { Write-Output "cluster $($cl): $($sizes[$cl]) rows" }
+Write-Output '(Ward linkage on z-scores; PowerShell prints the clusters, Python or R also draw the dendrogram)'`],
   mean_qual: [R`$quals = @(foreach ($r in {df}) { $t = 0; foreach ($ch in $r.qual.ToCharArray()) { $t += [int]$ch - 33 }; $(if ($r.qual.Length) { $t / $r.qual.Length } else { 0 }) })
 for ($i = 0; $i -lt [math]::Min(20, $quals.Count); $i++) { Write-Output ("$(@({df})[$i].id) " + [math]::Round($quals[$i], 2)) }
 Write-Output ("mean of the read means: " + [math]::Round(($quals | Measure-Object -Average).Average, 2) + "  reads below 20: " + @($quals | Where-Object { $_ -lt 20 }).Count)`],

@@ -183,7 +183,8 @@ export function compile(text: string, preferred: Target = "python"): Result {
   const ctx = newPCtx(); const blocks: Block[] = []; let lang: Target = preferred;
   splitSentences(text).forEach((sen, i) => {
     const whole = langStatement(sen.s);
-    const [s, inLang] = whole ? [sen.s, null] : stripLang(sen.s); if (inLang) lang = inLang;
+    const runsScript = /^run\s+(?:the script\s+)?"?[^"]*\.(?:py|r)"?\s+(?:with|in|using)\s+(?:python|r|rscript)$/i.test(sen.s);   // "run "a.py" with python" runs the script; it is not a language switch
+    const [s, inLang] = whole || runsScript ? [sen.s, null] : stripLang(sen.s); if (inLang) lang = inLang;
     const r = parseSentence(s, ctx);
     const b: Block = { index: i, sentence: sen.s, line: sen.line, from: sen.from, to: sen.to, ok: false };
     if ("op" in r) { b.ok = true; b.op = r.op; applyCtx(r.op, ctx); if (r.op.t === "lang") lang = r.op.lang; }

@@ -266,6 +266,14 @@ print("Downloaded", target, round(target.stat().st_size / 1024 ** 2, 2), "MB")`,
     } }),
 
   // ============================================================ Running programs
+  S("run_py", "Running programs", ["run (the script )?{f} (with|in|using) python"], "run \"analysis.py\" with python",
+    { ps: R`& python {f}
+Write-Output "exit code: $LASTEXITCODE"`, py: R`res = subprocess.run([sys.executable, str(${P("{f}")})])
+print("exit code:", res.returncode)` }, { slots: { f: "path" }, pyImports: [...PY_OS, "import subprocess", "import sys"] }),
+  S("run_r", "Running programs", ["run (the script )?{f} (with|in|using) (r|rscript)"], "run \"analysis.R\" with Rscript",
+    { ps: R`& Rscript {f}
+Write-Output "exit code: $LASTEXITCODE"`, py: R`res = subprocess.run(["Rscript", str(${P("{f}")})])
+print("exit code:", res.returncode)`, r: R`source({f}, echo = TRUE)` }, { slots: { f: "path" }, pyImports: [...PY_OS, "import subprocess"] }),
   S("run_cmd", "Running programs", ["run (the command )?{cmd}", "execute {cmd}"], "run \"fastqc --version\"",
     { ps: R`& $env:ComSpec /c {cmd}
 Write-Output "exit code: $LASTEXITCODE"`, py: R`res = subprocess.run({cmd}, shell=True, text=True, capture_output=True)
@@ -303,14 +311,6 @@ with ThreadPoolExecutor(max_workers={k}) as pool:
     for name, code in pool.map(run_one, files):
         print(name, "exit", code)`,
     } }),
-  S("run_py", "Running programs", ["run (the script )?{f} (with|in|using) python"], "run \"analysis.py\" with python",
-    { ps: R`& python {f}
-Write-Output "exit code: $LASTEXITCODE"`, py: R`res = subprocess.run([sys.executable, str(${P("{f}")})])
-print("exit code:", res.returncode)` }, { slots: { f: "path" }, pyImports: [...PY_OS, "import subprocess", "import sys"] }),
-  S("run_r", "Running programs", ["run (the script )?{f} (with|in|using) (r|rscript)"], "run \"analysis.R\" with Rscript",
-    { ps: R`& Rscript {f}
-Write-Output "exit code: $LASTEXITCODE"`, py: R`res = subprocess.run(["Rscript", str(${P("{f}")})])
-print("exit code:", res.returncode)`, r: R`source({f}, echo = TRUE)` }, { slots: { f: "path" }, pyImports: [...PY_OS, "import subprocess"] }),
   S("pip_install", "Running programs", ["install (the )?python (package|library|module) {name}", "pip install {name}"], "install the python package biopython",
     { ps: R`& python -m pip install --user {name:txt}`, py: R`subprocess.run([sys.executable, "-m", "pip", "install", "--user", "{name:txt}"])`, r: R`system("python -m pip install --user {name:txt}")` }, { slots: { name: "path" }, pyImports: ["import subprocess", "import sys"] }),
   S("r_install", "Running programs", ["install (the )?r (package|library) {name}"], "install the R package ggplot2",

@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.18.0 (in progress)
+- **C++ for the file, program, system and network sentences** (zip, run a program, time it, save its output, PATH search, environment variables, disk space, services, network checks, …). Standard C++ does what it can; steps with no standard API (zip files, services, network tests) run a small PowerShell script.
+- **Hierarchical clustering in PowerShell** (Ward linkage; same clusters as Python, R and C++).
+- Fixed: `run "analysis.py" with python` was read as a language switch instead of running the script.
 
 - **FASTQ in PowerShell**: reading FASTQ files, mean quality per read, removing low-quality reads, quality per position and trimming reads with their qualities.
 - **C++**: mean quality per read and removing low-quality reads.
