@@ -10,7 +10,7 @@
 - **PowerShell count tables**: CPM, log2, row z-scores, quantile normalization, low-count filtering, the most variable genes, alpha diversity, Bray-Curtis distances and sample correlations.
 - **Dates in PowerShell and C++**: converting a column to dates, keeping rows before/after a date and adding the year, month or weekday.
 - **PowerShell models**: principal components (Jacobi eigen-decomposition), bootstrap confidence intervals, two-way ANOVA with interaction, ANCOVA, Spearman correlation matrix, partial correlation, standardized regression coefficients, VIF, odds ratios with confidence intervals and fixed/random-effects meta-analysis.
-- **PowerShell survival**: Kaplan-Meier tables and the log-rank test between groups.
+- **PowerShell survival**: Kaplan-Meier tables, the log-rank test between groups and Cox regression (Efron ties, same estimates as lifelines).
 - A new check stops PowerShell templates that spell one variable two ways (`$d` and `$D` are the same variable in PowerShell).
 - **PowerShell lab curves**: 4-parameter dose-response, Michaelis-Menten and growth-rate fits, with a Levenberg-Marquardt fitter that gives the same estimates and standard errors as Python.
 - **PowerShell genomics**: Hardy-Weinberg test per variant, coverage per chromosome, annotating rows with overlapping genes and the nearest gene/TSS distance from a GFF file.

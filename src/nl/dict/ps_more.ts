@@ -357,6 +357,25 @@ $rng = New-Object System.Random 1; $boots = New-Object double[] 2000; $res = New
 for ($b1 = 0; $b1 -lt 2000; $b1++) { for ($i = 0; $i -lt $n; $i++) { $res[$i] = $x[$rng.Next($n)] }; $boots[$b1] = & $calc $res }
 $sb = @($boots | Sort-Object); function Get-Q7b($p) { $h = ($sb.Count - 1) * $p; $lo = [math]::Floor($h); $hi = [math]::Ceiling($h); return $sb[$lo] + ($h - $lo) * ($sb[$hi] - $sb[$lo]) }
 Write-Output ("$stat = {0:F4}, bootstrap 95% CI {1:F4} to {2:F4} (2000 resamples; the last digits vary with the random numbers)" -f (& $calc $x), (Get-Q7b 0.025), (Get-Q7b 0.975))`],
+  cox: [R`$xs = {xs}; $tim = New-Object System.Collections.Generic.List[double]; $evt = New-Object System.Collections.Generic.List[double]; $xm = New-Object System.Collections.Generic.List[object]
+foreach ($r in {df}) { $tt = ConvertTo-Number $r.({t}); $ee = ConvertTo-Number $r.({e}); if ($null -eq $tt -or $null -eq $ee) { continue }; $row = @(); $ok = $true; foreach ($c in $xs) { $v = ConvertTo-Number $r.$c; if ($null -eq $v) { $ok = $false; break }; $row += $v }; if ($ok) { $tim.Add($tt); $evt.Add($ee); $xm.Add([double[]]$row) } }
+$n = $tim.Count; $np = $xs.Count; $ord = @(0..($n - 1) | Sort-Object { $tim[$_] } -Descending); $beta = New-Object double[] $np; $info = $null
+for ($it = 0; $it -lt 50; $it++) {
+  $grad = New-Object double[] $np; $hess = @(for ($j = 0; $j -lt $np; $j++) { ,(New-Object double[] $np) }); $s0 = 0.0; $s1 = New-Object double[] $np; $s2 = @(for ($j = 0; $j -lt $np; $j++) { ,(New-Object double[] $np) })
+  $qa = 0
+  while ($qa -lt $n) { $qb = $qa; while ($qb -lt $n -and $tim[$ord[$qb]] -eq $tim[$ord[$qa]]) { $qb++ }
+    $d0 = 0.0; $d1 = New-Object double[] $np; $d2 = @(for ($j = 0; $j -lt $np; $j++) { ,(New-Object double[] $np) }); $dcount = 0
+    for ($q = $qa; $q -lt $qb; $q++) { $i = $ord[$q]; $xb = 0.0; for ($j = 0; $j -lt $np; $j++) { $xb += $xm[$i][$j] * $beta[$j] }; $rr = [math]::Exp($xb); $s0 += $rr
+      for ($j = 0; $j -lt $np; $j++) { $s1[$j] += $rr * $xm[$i][$j]; for ($k = 0; $k -lt $np; $k++) { $s2[$j][$k] += $rr * $xm[$i][$j] * $xm[$i][$k] } }
+      if ($evt[$i] -gt 0) { $dcount++; $d0 += $rr; for ($j = 0; $j -lt $np; $j++) { $d1[$j] += $rr * $xm[$i][$j]; $grad[$j] += $xm[$i][$j]; for ($k = 0; $k -lt $np; $k++) { $d2[$j][$k] += $rr * $xm[$i][$j] * $xm[$i][$k] } } } }
+    for ($l = 0; $l -lt $dcount; $l++) { $fr = $l / $dcount; $phi = $s0 - $fr * $d0; $mv = New-Object double[] $np; for ($j = 0; $j -lt $np; $j++) { $mv[$j] = ($s1[$j] - $fr * $d1[$j]) / $phi; $grad[$j] -= $mv[$j] }
+      for ($j = 0; $j -lt $np; $j++) { for ($k = 0; $k -lt $np; $k++) { $hess[$j][$k] += ($s2[$j][$k] - $fr * $d2[$j][$k]) / $phi - $mv[$j] * $mv[$k] } } }
+    $qa = $qb }
+  $step = Invoke-Solve $hess $grad; $ch = 0.0; for ($j = 0; $j -lt $np; $j++) { $beta[$j] += $step[$j]; $ch += [math]::Abs($step[$j]) }; $info = $hess; if ($ch -lt 1e-9) { break } }
+Write-Output "Cox regression (Efron ties), n = $n"
+Write-Output ("{0,-14}{1,12}{2,12}{3,12}{4,10}{5,12}" -f 'term', 'coef', 'HR', 'se', 'z', 'p')
+for ($j = 0; $j -lt $np; $j++) { $e1 = New-Object double[] $np; $e1[$j] = 1; $se = [math]::Sqrt((Invoke-Solve $info $e1)[$j]); $z = $beta[$j] / $se
+  Write-Output ("{0,-14}{1,12:F4}{2,12:F4}{3,12:F4}{4,10:F3}{5,12:G4}" -f $xs[$j], $beta[$j], [math]::Exp($beta[$j]), $se, $z, (Get-GammaQ 0.5 ($z * $z / 2))) }`, ["pdist", "curvefit"]],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0
