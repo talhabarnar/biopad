@@ -7,7 +7,7 @@
 - **PowerShell genomics**: Hardy-Weinberg test per variant, coverage per chromosome, annotating rows with overlapping genes and the nearest gene/TSS distance from a GFF file.
 - **PowerShell sequence tools**: longest ORF (loaded or typed sequences), duplicate sequences, length and GC summaries, amino-acid composition, codon usage, protein MW/pI/GRAVY and the primer check.
 - **PowerShell group comparisons and agreement**: Friedman, Fisher's exact (2 x 2), Dunn's test with Holm, repeated-measures ANOVA, intraclass correlation, Fleiss' kappa, Bland-Altman limits and the Mann-Kendall trend test with Sen's slope, all matching the Python numbers.
-- **More C++**: t and chi-square critical values, confidence intervals for a mean, removing outliers, the Wilcoxon signed-rank test, the Kolmogorov-Smirnov test, random row samples and values as a percent of control.
+- **More C++**: insert sizes, MAPQ distribution, GFF attributes, INFO fields, genotype counts per sample and merging overlapping intervals; t and chi-square critical values, confidence intervals for a mean, removing outliers, the Wilcoxon signed-rank test, the Kolmogorov-Smirnov test, random row samples and values as a percent of control.
 - The Kolmogorov-Smirnov p-value in C++ and PowerShell uses the exact distribution of D (Marsaglia, Tsang & Wang).
 - **Crosstabs in PowerShell** now report the chi-square test and Cramer's V; interval and insert-size summaries add the median and SD.
 - Fixed: the PowerShell binomial test printed p = 0 (integer `Min` overload); PowerShell tables no longer use thousands separators that ran columns together.

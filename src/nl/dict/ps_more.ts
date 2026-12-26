@@ -266,6 +266,8 @@ helper("ps", "orfps", R`function Get-LongestOrf([string]$seq) {
     return ,$best
 }`);
 helper("cpp", "cstdioinc", "#include <cstdio>");
+helper("cpp", "regexinc", "#include <regex>");
+helper("cpp", "tupleinc", "#include <tuple>");
 helper("ps", "ksexact", R`function Get-KsCdf([int]$n, [double]$d) {
     # P(D_n < d), two-sided one-sample Kolmogorov statistic (Marsaglia, Tsang & Wang 2003)
     $k = [int][math]::Floor($n * $d) + 1; $m = 2 * $k - 1; $h = $k - $n * $d
@@ -336,7 +338,44 @@ const CPP: Record<string, [string, string[], string[]]> = {
   std::printf("%-12s %8s %8s %6s\n", "", "mean", "std", "size");
   for (auto& [name, xs] : by) { double m = 0, q = 0; int k = 0; for (double x : xs) if (!std::isnan(x)) { m += x; ++k; } m /= k; for (double x : xs) if (!std::isnan(x)) q += (x - m) * (x - m);
     std::printf("%-12s %8.2f %8.2f %6zu\n", name.c_str(), m, std::sqrt(q / (k - 1)), xs.size()); } }`, ["table"], ["mapinc", "cstdioinc"]],
+  insert_size: [R`{ auto flag = {df}.num("FLAG"), tl = {df}.num("TLEN"); std::vector<double> t;
+  for (size_t i = 0; i < flag.size(); ++i) { long f = (long)flag[i]; if ((f & 2) && !(f & 0x900) && tl[i] > 0) t.push_back(tl[i]); }
+  if (t.empty()) std::cout << "no properly paired reads with an insert size\n"; else {
+    double m = 0; for (double x : t) m += x; m /= t.size(); double ss = 0; for (double x : t) ss += (x - m) * (x - m);
+    std::printf("pairs %zu\nmean %.1f\nmedian %.1f\nsd %.1f\nmin %.0f\nmax %.0f\n", t.size(), m, quantile(t, 0.5), std::sqrt(ss / std::max<size_t>(1, t.size() - 1)), *std::min_element(t.begin(), t.end()), *std::max_element(t.begin(), t.end())); } }`, ["table"], ["quantile", "cstdioinc"]],
+  mapq_dist: [R`{ const char* labels[] = {"0", "1-9", "10-19", "20-29", "30-39", "40+"}; long long c[6] = {0}; double s = 0; auto q = {df}.num("MAPQ");
+  for (double v : q) { int b = v == 0 ? 0 : v < 10 ? 1 : v < 20 ? 2 : v < 30 ? 3 : v < 40 ? 4 : 5; c[b]++; s += v; }
+  for (int i = 0; i < 6; ++i) std::cout << labels[i] << "\t" << c[i] << "\n";
+  std::cout << "mean MAPQ " << std::round(100 * s / q.size()) / 100 << "\n"; }`, ["table"], []],
+  gff_attr: [R`{ std::regex re("(?:^|;)\\s*{k:txt}[= ]\"?([^\";]+)\"?"); int ai = {df}.idx("attributes"); {df}.cols.push_back("{k:txt}");
+  for (auto& r : {df}.rows) { std::smatch m; r.push_back(std::regex_search(r[ai], m, re) ? m[1].str() : ""); }
+  std::cout << "seqid\ttype\tstart\tend\t{k:txt}\n"; int a = {df}.idx("seqid"), b = {df}.idx("type"), c = {df}.idx("start"), d = {df}.idx("end");
+  for (size_t i = 0; i < {df}.rows.size() && i < 10; ++i) { auto& r = {df}.rows[i]; std::cout << r[a] << "\t" << r[b] << "\t" << r[c] << "\t" << r[d] << "\t" << r.back() << "\n"; } }`, ["table"], ["regexinc"]],
+  info_field: [R`{ std::regex re("(?:^|;){k:txt}=([^;]*)"), flagre("(?:^|;){k:txt}(?:;|$)"); int ii = {df}.idx("INFO"); bool any = false; std::vector<std::string> v;
+  for (auto& r : {df}.rows) { std::smatch m; if (std::regex_search(r[ii], m, re)) { v.push_back(m[1].str()); any = true; } else v.push_back(""); }
+  if (!any) for (size_t i = 0; i < v.size(); ++i) v[i] = std::regex_search({df}.rows[i][ii], flagre) ? "True" : "False";
+  {df}.cols.push_back("{k:txt}"); for (size_t i = 0; i < v.size(); ++i) {df}.rows[i].push_back(v[i]);
+  std::string cc = chrom_column({df}); int a = {df}.idx(cc), b = {df}.idx("POS"); std::cout << cc << "\tPOS\t{k:txt}\n";
+  for (size_t i = 0; i < {df}.rows.size() && i < 10; ++i) std::cout << {df}.rows[i][a] << "\t" << {df}.rows[i][b] << "\t" << {df}.rows[i].back() << "\n"; }`, ["table"], ["regexinc", "mapinc", "fninc", "gcols"]],
+  genotypes: [R`{ int fi = {df}.idx("FORMAT"); std::vector<int> samples; std::regex gtre("[:/|]|^\\.$");
+  for (size_t c = fi + 1; c < {df}.cols.size(); ++c) { bool ok = true; for (auto& r : {df}.rows) if (!std::regex_search(r[c], gtre)) { ok = false; break; } if (ok) samples.push_back((int)c); }
+  const char* kinds[] = {"het", "hom alt", "hom ref", "missing"}; std::cout << std::left << std::setw(10) << "";
+  for (int c : samples) std::cout << std::right << std::setw(12) << {df}.cols[c]; std::cout << "\n";
+  std::vector<std::map<std::string, int>> tally(samples.size());
+  for (size_t k = 0; k < samples.size(); ++k) for (auto& r : {df}.rows) { std::string gt = r[samples[k]].substr(0, r[samples[k]].find(':')); for (auto& ch : gt) if (ch == '|') ch = '/';
+    std::string kind; if (gt.find('.') != std::string::npos) kind = "missing"; else { std::string a = gt.substr(0, gt.find('/')), b = gt.find('/') == std::string::npos ? a : gt.substr(gt.find('/') + 1); kind = a != b ? "het" : a == "0" ? "hom ref" : "hom alt"; }
+    tally[k][kind]++; }
+  for (const char* kd : kinds) { bool any = false; for (auto& t : tally) if (t.count(kd)) any = true; if (!any) continue;
+    std::cout << std::left << std::setw(10) << kd; for (auto& t : tally) std::cout << std::right << std::setw(12) << (t.count(kd) ? t[kd] : 0); std::cout << "\n"; } }`, ["table"], ["regexinc", "mapinc"]],
+  merge_iv: [R`{ auto sp = row_span({df}); auto ch = {df}.str(chrom_column({df})); std::vector<std::tuple<std::string, double, double>> iv;
+  for (size_t i = 0; i < sp.size(); ++i) iv.emplace_back(ch[i], sp[i].first, sp[i].second); std::sort(iv.begin(), iv.end());
+  std::vector<std::tuple<std::string, double, double>> m;
+  for (auto& [c, s, e] : iv) { if (!m.empty() && std::get<0>(m.back()) == c && s <= std::get<2>(m.back())) std::get<2>(m.back()) = std::max(std::get<2>(m.back()), e); else m.emplace_back(c, s, e); }
+  double bases = 0; for (auto& [c, s, e] : m) bases += e - s;
+  std::cout << iv.size() << " intervals merged into " << m.size() << " covering " << (long long)bases << " bases\n";
+  {df}.cols = {"chrom", "start", "end"}; {df}.rows.clear(); for (auto& [c, s, e] : m) {df}.rows.push_back({c, std::to_string((long long)s), std::to_string((long long)e)}); }`, ["table"], ["mapinc", "fninc", "tupleinc", "gcols"]],
 };
+
 
 export function addPowerShell(dict: Entry[]) {
   for (const e of dict) {
