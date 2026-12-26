@@ -326,3 +326,24 @@ function meth(s: Record<string, any>): { py: string; r: string; name: string } {
   if (/holm/.test(t)) return { py: "holm", r: "holm", name: "Holm" };
   return { py: "fdr_bh", r: "BH", name: "Benjamini-Hochberg (FDR)" };
 }
+
+// ------------------------------------------------------------------ PowerShell for multiple testing and enrichment
+{
+  const pa = MODELLING.find((e) => e.id === "p_adjust")!;
+  pa.psHelpers = ["num"];
+  pa.fn = { ...pa.fn, ps: (s) => { const m = meth(s); return R`$idx = @(); $rowsArr = @({df}); for ($i = 0; $i -lt $rowsArr.Count; $i++) { if ($null -ne (ConvertTo-Number $rowsArr[$i].({p}))) { $idx += $i } }
+$m = $idx.Count; $pv = @{}; foreach ($i in $idx) { $pv[$i] = ConvertTo-Number $rowsArr[$i].({p}) }; $o = @($idx | Sort-Object { $pv[$_] }, { $_ }); $adj = @{}; $how = '${m.r}'
+if ($how -eq 'bonferroni') { foreach ($i in $idx) { $adj[$i] = [math]::Min(1.0, $pv[$i] * $m) } }
+elseif ($how -eq 'holm') { $run = 0.0; for ($q = 0; $q -lt $m; $q++) { $run = [math]::Max($run, [math]::Min(1.0, ($m - $q) * $pv[$o[$q]])); $adj[$o[$q]] = $run } }
+else { $run = 1.0; for ($q = $m - 1; $q -ge 0; $q--) { $run = [math]::Min($run, [math]::Min(1.0, $pv[$o[$q]] * $m / ($q + 1))); $adj[$o[$q]] = $run } }
+for ($i = 0; $i -lt $rowsArr.Count; $i++) { $rowsArr[$i] | Add-Member -NotePropertyName '{p:txt}_adj' -NotePropertyValue $(if ($adj.ContainsKey($i)) { $adj[$i] } else { $null }) -Force }
+Write-Output "$(@($adj.Values | Where-Object { $_ -lt 0.05 }).Count) of $m below 0.05 after ${m.name} correction"
+$o | Select-Object -First 10 | ForEach-Object { Write-Output ("{0,-14}{1,14:G6}{2,14:G6}" -f $(if ($rowsArr[$_].PSObject.Properties.Name -contains 'gene') { $rowsArr[$_].gene } else { $_ }), $pv[$_], $adj[$_]) }`; } };
+  const hg = MODELLING.find((e) => e.id === "hypergeom")!;
+  hg.psHelpers = ["pdist"];
+  hg.ps = R`$hk = {k}; $hn = {n}; $hm = {m}; $hTot = {N}
+function Get-LnChoose($a1, $b1) { return (Get-LnGamma ($a1 + 1)) - (Get-LnGamma ($b1 + 1)) - (Get-LnGamma ($a1 - $b1 + 1)) }
+$p = 0.0; for ($x = $hk; $x -le [math]::Min($hn, $hm); $x++) { $p += [math]::Exp((Get-LnChoose $hn $x) + (Get-LnChoose ($hTot - $hn) ($hm - $x)) - (Get-LnChoose $hTot $hm)) }
+$ex = $hn * $hm / $hTot; Write-Output ("expected overlap: " + [math]::Round($ex, 2) + "  observed: $hk  fold enrichment: " + [math]::Round($hk / $ex, 2) + "  p = " + $p)`;
+}
+

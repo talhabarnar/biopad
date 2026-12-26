@@ -692,3 +692,21 @@ for (const e of MATH) {
   const c = CPP_MORE[e.id]; if (!c || e.cpp) continue;
   e.cpp = c; e.cppNeeds = [...new Set([...(e.cppNeeds || []), "dist", ...(e.id === "conf_int" ? ["stats"] : [])])]; e.cppHelpers = [...new Set([...(e.cppHelpers || []), "qinv"])]; delete e.why;
 }
+
+// ------------------------------------------------------------------ PowerShell for algebra sentences
+{
+  const byId = (id: string) => MATH.find((e) => e.id === id)!;
+  const ps = (e: Expr) => emit(e, "ps");
+  byId("quadratic").ps = L("$qa = {a}; $qb = {b}; $qc = {c}; $disc = $qb * $qb - 4 * $qa * $qc", `Write-Output "discriminant: $disc"`,
+    "if ($disc -ge 0) { Write-Output (\"roots: \" + ((-$qb + [math]::Sqrt($disc)) / (2 * $qa)) + \" \" + ((-$qb - [math]::Sqrt($disc)) / (2 * $qa))) }",
+    "else { $re = -$qb / (2 * $qa); $im = [math]::Sqrt(-$disc) / (2 * $qa); Write-Output \"roots: $re+$($im)i $re-$($im)i\" }");
+  byId("vertex").ps = L("$x0 = -({b}) / (2 * {a})", "Write-Output (\"vertex: x = $x0, y = \" + ({a} * $x0 * $x0 + {b} * $x0 + {c}))");
+  const ev = byId("evaluate_at"); ev.fn = { ...ev.fn, ps: (s) => L(`$${vn(s, "v")} = ${ps(ex(s, "a"))}`, `{out} = ${ps(ex(s, "f"))}`, `Write-Output (${JSON.stringify(pretty(ex(s, "f")))} + " at ${vn(s, "v")} = $${vn(s, "v")} is " + {out})`) };
+  const sys = byId("system2"); sys.fn = { ...sys.fn, ps: (s) => { const [a, b] = eqs(s);
+    const f = (q: [Expr, Expr]) => `{ param($x, $y) (${ps(q[0])}) - (${ps(q[1])}) }`;
+    return L(`$f1 = ${f(a)}; $f2 = ${f(b)}`,
+      "# both equations are linear: read the coefficients off at three points",
+      "$c1 = & $f1 0 0; $c2 = & $f2 0 0; $a11 = (& $f1 1 0) - $c1; $a12 = (& $f1 0 1) - $c1; $a21 = (& $f2 1 0) - $c2; $a22 = (& $f2 0 1) - $c2",
+      "$det = $a11 * $a22 - $a12 * $a21",
+      "if ([math]::Abs($det) -lt 1e-12) { Write-Output 'no unique solution (the equations are parallel or the same)' } else { $sx = (-$c1 * $a22 + $c2 * $a12) / $det; $sy = (-$a11 * $c2 + $a21 * $c1) / $det; Write-Output \"x = $sx, y = $sy\" }"); } };
+}
