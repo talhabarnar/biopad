@@ -344,6 +344,19 @@ Show-Head {df}`, ["nummat"]],
   normality_by: [R`$gv = Get-GroupValues {df} {y} {g}
 foreach ($name in $gv.Keys) { $x = [double[]]$gv[$name].ToArray(); if ($x.Count -lt 3) { continue }; $sw = Test-ShapiroWilk $x
   Write-Output (("{0}: n = {1}, W = {2:F4}, p = {3:G4}" -f $name, $x.Count, $sw[0], $sw[1]) + $(if ($sw[1] -lt 0.05) { '  (not normal at 0.05)' } else { '' })) }`, ["pdist", "mstat", "swps", "curvefit", "psstat"]],
+  pca: [R`$cn = {cols}; $data = @({df} | Where-Object { $r = $_; @($cn | Where-Object { $null -eq (ConvertTo-Number $r.$_) }).Count -eq 0 }); $k = $cn.Count
+$colv = @{}; foreach ($c in $cn) { $colv[$c] = [double[]]@($data | ForEach-Object { ConvertTo-Number $_.$c }) }
+$corr = @(foreach ($a1 in $cn) { ,([double[]]@($cn | ForEach-Object { Get-PearsonR $colv[$a1] $colv[$_] })) }); $eig = Get-SymEigen $corr; $vals = $eig[0]; $vecs = $eig[1]
+$tot = ($vals | Measure-Object -Sum).Sum; $cum = 0.0; Write-Output ("{0,-6}{1,12}{2,15}{3,14}" -f '', 'eigenvalue', '% of variance', 'cumulative %')
+for ($j = 0; $j -lt $k; $j++) { $cum += $vals[$j]; Write-Output ("{0,-6}{1,12:F3}{2,15:F3}{3,14:F3}" -f "PC$($j + 1)", $vals[$j], (100 * $vals[$j] / $tot), (100 * $cum / $tot)) }
+Write-Output ''; Write-Output 'loadings (signs may be flipped compared with other programs):'
+for ($i = 0; $i -lt $k; $i++) { Write-Output (("{0,-14}" -f $cn[$i]) + ((0..($k - 1) | ForEach-Object { "{0,10:F3}" -f ($vecs[$i][$_] * [math]::Sqrt([math]::Max(0.0, $vals[$_]))) }) -join '')) }`, ["pdist", "curvefit", "psstat", "eigsym"]],
+  bootstrap: [R`$x = [double[]]@({df} | ForEach-Object { ConvertTo-Number $_.({y}) } | Where-Object { $null -ne $_ }); $n = $x.Count; $stat = '{stat:txt}'
+$calc = { param($v) $s2 = @($v | Sort-Object); $c = $s2.Count; switch ($stat) { 'median' { if ($c % 2) { $s2[($c - 1) / 2] } else { ($s2[$c / 2 - 1] + $s2[$c / 2]) / 2 } } 'std' { $m = ($v | Measure-Object -Average).Average; $q = 0.0; foreach ($e in $v) { $q += ($e - $m) * ($e - $m) }; [math]::Sqrt($q / $c) } 'var' { $m = ($v | Measure-Object -Average).Average; $q = 0.0; foreach ($e in $v) { $q += ($e - $m) * ($e - $m) }; $q / $c } default { ($v | Measure-Object -Average).Average } } }
+$rng = New-Object System.Random 1; $boots = New-Object double[] 2000; $res = New-Object double[] $n
+for ($b1 = 0; $b1 -lt 2000; $b1++) { for ($i = 0; $i -lt $n; $i++) { $res[$i] = $x[$rng.Next($n)] }; $boots[$b1] = & $calc $res }
+$sb = @($boots | Sort-Object); function Get-Q7b($p) { $h = ($sb.Count - 1) * $p; $lo = [math]::Floor($h); $hi = [math]::Ceiling($h); return $sb[$lo] + ($h - $lo) * ($sb[$hi] - $sb[$lo]) }
+Write-Output ("$stat = {0:F4}, bootstrap 95% CI {1:F4} to {2:F4} (2000 resamples; the last digits vary with the random numbers)" -f (& $calc $x), (Get-Q7b 0.025), (Get-Q7b 0.975))`],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0

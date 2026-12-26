@@ -251,3 +251,18 @@ helper("ps", "swps", R`function Test-ShapiroWilk([double[]]$v) {
     else { $ln = [math]::Log($n); $mu = 0.0038915 * $ln * $ln * $ln - 0.083751 * $ln * $ln - 0.31082 * $ln - 1.5861; $sg = [math]::Exp(0.0030302 * $ln * $ln - 0.082676 * $ln - 0.4803); $z = ([math]::Log(1 - $w) - $mu) / $sg }
     return @($w, (1 - (Get-NormCdf $z)))
 }`);
+
+helper("ps", "eigsym", R`function Get-SymEigen($Sym) {
+    # Jacobi rotations for a symmetric matrix: @(eigenvalues largest first, eigenvectors as columns)
+    $n = $Sym.Count; $am = @(foreach ($row in $Sym) { ,([double[]]$row.Clone()) }); $vm = @(for ($i = 0; $i -lt $n; $i++) { $row = New-Object double[] $n; $row[$i] = 1; ,$row })
+    for ($sweep = 0; $sweep -lt 100; $sweep++) { $off = 0.0; for ($p = 0; $p -lt $n; $p++) { for ($q = $p + 1; $q -lt $n; $q++) { $off += $am[$p][$q] * $am[$p][$q] } }; if ($off -lt 1e-22) { break }
+        for ($p = 0; $p -lt $n; $p++) { for ($q = $p + 1; $q -lt $n; $q++) { if ([math]::Abs($am[$p][$q]) -lt 1e-300) { continue }
+            $theta = ($am[$q][$q] - $am[$p][$p]) / (2 * $am[$p][$q]); $t = [math]::Sign($theta) / ([math]::Abs($theta) + [math]::Sqrt($theta * $theta + 1)); if ($theta -eq 0) { $t = 1.0 }
+            $c = 1 / [math]::Sqrt($t * $t + 1); $s = $t * $c
+            for ($k = 0; $k -lt $n; $k++) { $akp = $am[$k][$p]; $akq = $am[$k][$q]; $am[$k][$p] = $c * $akp - $s * $akq; $am[$k][$q] = $s * $akp + $c * $akq }
+            for ($k = 0; $k -lt $n; $k++) { $apk = $am[$p][$k]; $aqk = $am[$q][$k]; $am[$p][$k] = $c * $apk - $s * $aqk; $am[$q][$k] = $s * $apk + $c * $aqk }
+            for ($k = 0; $k -lt $n; $k++) { $vkp = $vm[$k][$p]; $vkq = $vm[$k][$q]; $vm[$k][$p] = $c * $vkp - $s * $vkq; $vm[$k][$q] = $s * $vkp + $c * $vkq } } } }
+    $ord = @(0..($n - 1) | Sort-Object { $am[$_][$_] } -Descending); $vals = [double[]]@($ord | ForEach-Object { $am[$_][$_] })
+    $vecs = @(for ($i = 0; $i -lt $n; $i++) { ,([double[]]@($ord | ForEach-Object { $vm[$i][$_] })) })
+    return @(,$vals) + @(,$vecs)
+}`);
