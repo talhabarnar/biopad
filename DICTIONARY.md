@@ -469,6 +469,16 @@ This file is generated from `src/nl/dict/` and the built-in phrases (`node tests
 
 | Example | Other ways to say it | Languages |
 |---|---|---|
+| Coefficient of variation of reads | `(coefficient of variation\|cv) (of\|for) …` | Py · R · C++ · PS |
+| Standard error of reads | `standard error (of the mean )?(of\|for) …`<br>`sem (of\|for) …` | Py · R · C++ · PS |
+| Geometric mean of reads | `geometric mean (of\|for) …` | Py · R · C++ · PS |
+| Harmonic mean of gc | `harmonic mean (of\|for) …` | Py · R · C++ · PS |
+| Interquartile range of gc | `(interquartile range\|iqr) (of\|for) …` | Py · R · C++ · PS |
+| Median absolute deviation of gc | `(median absolute deviation\|mad) (of\|for) …` | Py · R · C++ · PS |
+| Skewness of gc | `skewness (of\|for) …` | Py · R · C++ · PS |
+| Kurtosis of gc | `kurtosis (of\|for) …` | Py · R · C++ · PS |
+| Range of reads | `range (of\|for) …` | Py · R · C++ · PS |
+| Mode of tissue | `mode (of\|for) …`<br>`most common value (of\|in) …` | Py · R · C++ · PS |
 | Frequencies of tissue | `frequenc(y\|ies) (table )?(of\|for) …`<br>`frequency table (of\|for) …`<br>`frequencies …` | Py · R · C++ · PS |
 | Descriptive statistics of reads and gc | `descriptive statistics (of\|for) …`<br>`descriptives (of\|for) …`<br>`describe (the columns )?…` | Py · R · C++ · PS |
 | Means of reads and gc by tissue | `(means\|averages) of … by …`<br>`compare (the )?means of … by …`<br>`(summari(s\|z)e\|describe\|explore) … by …`<br>`aggregate … by …` | Py · R · C++ · PS |

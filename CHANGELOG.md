@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.19.0 (in progress)
+- **Ten one-column summary sentences** in Python, R, C++ and PowerShell: coefficient of variation, standard error, geometric mean, harmonic mean, interquartile range, median absolute deviation, skewness, kurtosis, range and mode (`Skewness of gc`, `Mode of tissue`, …). All four languages give the same numbers.
+
 ## 0.18.0
 - **C++ for the file, program, system and network sentences** (zip, run a program, time it, save its output, PATH search, environment variables, disk space, services, network checks, …). Standard C++ does what it can; steps with no standard API (zip files, services, network tests) run a small PowerShell script.
 - **PowerShell**: hierarchical clustering (Ward linkage; same clusters as Python, R and C++) and Poisson regression (same coefficients and deviance as Python and R).
