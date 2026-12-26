@@ -25,7 +25,7 @@ static double prange_inf(double q, double k) {
     return k * s * h / 3;
 }
 static double ptukey(double q, double k, double df) {
-    if (df > 5000) return prange_inf(q, k);
+    if (df > 100000) return prange_inf(q, k);
     double sd = 1 / std::sqrt(2 * df), lo = std::max(1e-6, 1 - 10 * sd), hi = 1 + 10 * sd; if (df < 30) { lo = 1e-6; hi = 4; }
     const int n = 300; double h = (hi - lo) / n, s = 0, lc = df / 2 * std::log(df) - std::lgamma(df / 2) - (df / 2 - 1) * std::log(2.0);
     for (int i = 0; i <= n; ++i) { double x = lo + i * h, w = (i == 0 || i == n) ? 1 : (i % 2 ? 4 : 2);

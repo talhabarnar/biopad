@@ -376,6 +376,13 @@ Write-Output "Cox regression (Efron ties), n = $n"
 Write-Output ("{0,-14}{1,12}{2,12}{3,12}{4,10}{5,12}" -f 'term', 'coef', 'HR', 'se', 'z', 'p')
 for ($j = 0; $j -lt $np; $j++) { $e1 = New-Object double[] $np; $e1[$j] = 1; $se = [math]::Sqrt((Invoke-Solve $info $e1)[$j]); $z = $beta[$j] / $se
   Write-Output ("{0,-14}{1,12:F4}{2,12:F4}{3,12:F4}{4,10:F3}{5,12:G4}" -f $xs[$j], $beta[$j], [math]::Exp($beta[$j]), $se, $z, (Get-GammaQ 0.5 ($z * $z / 2))) }`, ["pdist", "curvefit"]],
+  tukey: [R`$gv = Get-GroupValues {df} {y} {g}; $names = @($gv.Keys); $nTot = 0; $ssw = 0.0; $means = @{}
+foreach ($nm in $names) { $v = $gv[$nm]; $nTot += $v.Count; $m = ($v | Measure-Object -Average).Average; $means[$nm] = $m; foreach ($x in $v) { $ssw += ($x - $m) * ($x - $m) } }
+$k = $names.Count; $dfe = $nTot - $k; $mse = $ssw / $dfe
+Write-Output ("{0,-24}{1,12}{2,12}" -f 'comparison', 'difference', 'p (Tukey)')
+for ($a1 = 0; $a1 -lt $k; $a1++) { for ($b1 = $a1 + 1; $b1 -lt $k; $b1++) { $na = $names[$a1]; $nb = $names[$b1]; $d = $means[$nb] - $means[$na]
+  $se = [math]::Sqrt($mse / 2 * (1 / $gv[$na].Count + 1 / $gv[$nb].Count)); $pv = 1 - (Get-PTukey ([math]::Abs($d) / $se) $k $dfe)
+  Write-Output ("{0,-24}{1,12:F4}{2,12}" -f "$nb - $na", $d, $(if ($pv -lt 1e-10) { '<1e-10' } else { $pv.ToString('G6') })) } }`, ["pdist", "curvefit", "psstat", "tukeyps"]],
   hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
 $samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
 $res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0

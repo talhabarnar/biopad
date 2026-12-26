@@ -266,3 +266,27 @@ helper("ps", "eigsym", R`function Get-SymEigen($Sym) {
     $vecs = @(for ($i = 0; $i -lt $n; $i++) { ,([double[]]@($ord | ForEach-Object { $vm[$i][$_] })) })
     return @(,$vals) + @(,$vecs)
 }`);
+
+helper("ps", "tukeyps", R`function Get-GaussLegendre([int]$n) {
+    # nodes and weights on [-1, 1]
+    $xs = New-Object double[] $n; $ws = New-Object double[] $n
+    for ($i = 0; $i -lt [math]::Ceiling($n / 2); $i++) { $z = [math]::Cos([math]::PI * ($i + 0.75) / ($n + 0.5))
+        for ($it = 0; $it -lt 100; $it++) { $p1 = 1.0; $p2 = 0.0; for ($j = 1; $j -le $n; $j++) { $p3 = $p2; $p2 = $p1; $p1 = ((2 * $j - 1) * $z * $p2 - ($j - 1) * $p3) / $j }
+            $pp = $n * ($z * $p1 - $p2) / ($z * $z - 1); $z1 = $z; $z = $z1 - $p1 / $pp; if ([math]::Abs($z - $z1) -lt 1e-15) { break } }
+        $xs[$i] = -$z; $xs[$n - 1 - $i] = $z; $ws[$i] = 2 / ((1 - $z * $z) * $pp * $pp); $ws[$n - 1 - $i] = $ws[$i] }
+    return @(,$xs) + @(,$ws)
+}
+$script:GL = Get-GaussLegendre 64
+function Get-PRangeInf([double]$q, [double]$k) {
+    # P(range of k standard normals < q)
+    $s = 0.0; for ($i = 0; $i -lt 64; $i++) { $z = 8 * $script:GL[0][$i]; $inner = (Get-NormCdf $z) - (Get-NormCdf ($z - $q)); if ($inner -gt 0) { $s += $script:GL[1][$i] * [math]::Exp(-$z * $z / 2) / [math]::Sqrt(2 * [math]::PI) * [math]::Pow($inner, $k - 1) } }
+    return $k * $s * 8
+}
+function Get-PTukey([double]$q, [double]$k, [double]$df) {
+    # studentized range distribution P(Q < q) for k means and df degrees of freedom
+    if ($df -gt 100000) { return Get-PRangeInf $q $k }
+    $sd = 1 / [math]::Sqrt(2 * $df); $lo = [math]::Max(1e-6, 1 - 10 * $sd); $hi = 1 + 10 * $sd; if ($df -lt 30) { $lo = 1e-6; $hi = 4 }
+    $lc = $df / 2 * [math]::Log($df) - (Get-LnGamma ($df / 2)) - ($df / 2 - 1) * [math]::Log(2.0); $half = ($hi - $lo) / 2; $mid = ($hi + $lo) / 2; $s = 0.0
+    for ($i = 0; $i -lt 64; $i++) { $x = $mid + $half * $script:GL[0][$i]; $s += $script:GL[1][$i] * [math]::Exp($lc + ($df - 1) * [math]::Log($x) - $df * $x * $x / 2) * (Get-PRangeInf ($q * $x) $k) }
+    return [math]::Min(1.0, $s * $half)
+}`);

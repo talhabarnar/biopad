@@ -15,10 +15,11 @@
 - **PowerShell lab curves**: 4-parameter dose-response, Michaelis-Menten and growth-rate fits, with a Levenberg-Marquardt fitter that gives the same estimates and standard errors as Python.
 - **PowerShell genomics**: Hardy-Weinberg test per variant, coverage per chromosome, annotating rows with overlapping genes and the nearest gene/TSS distance from a GFF file.
 - **PowerShell sequence tools**: longest ORF (loaded or typed sequences), duplicate sequences, length and GC summaries, amino-acid composition, codon usage, protein MW/pI/GRAVY and the primer check.
-- **PowerShell group comparisons and agreement**: Friedman, Fisher's exact (2 x 2), Dunn's test with Holm, repeated-measures ANOVA, intraclass correlation, Fleiss' kappa, Bland-Altman limits and the Mann-Kendall trend test with Sen's slope, all matching the Python numbers.
+- **PowerShell group comparisons and agreement**: Tukey's HSD (studentized range by Gauss-Legendre quadrature, matching R's ptukey), Friedman, Fisher's exact (2 x 2), Dunn's test with Holm, repeated-measures ANOVA, intraclass correlation, Fleiss' kappa, Bland-Altman limits and the Mann-Kendall trend test with Sen's slope, all matching the Python numbers.
 - **More C++**: insert sizes, MAPQ distribution, GFF attributes, INFO fields, genotype counts per sample and merging overlapping intervals; t and chi-square critical values, confidence intervals for a mean, removing outliers, the Wilcoxon signed-rank test, the Kolmogorov-Smirnov test, random row samples and values as a percent of control.
 - The Kolmogorov-Smirnov p-value in C++ and PowerShell uses the exact distribution of D (Marsaglia, Tsang & Wang).
 - **Crosstabs in PowerShell** now report the chi-square test and Cramer's V; interval and insert-size summaries add the median and SD.
+- The C++ studentized range now integrates over the variance up to 100,000 degrees of freedom (it used the infinite-df formula above 5,000), so very large samples match R more closely.
 - Fixed: the PowerShell binomial test printed p = 0 (integer `Min` overload); PowerShell tables no longer use thousands separators that ran columns together.
 
 ## 0.16.0
