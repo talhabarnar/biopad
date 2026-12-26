@@ -214,6 +214,47 @@ $tail = $p.Substring([math]::Max(0, $n - 5)); $clamp = @($tail.ToCharArray() | W
 $checks = @(@('length', $n, ($n -ge 18 -and $n -le 25), '18-25'), @('GC %', [math]::Round($gcp, 1), ($gcp -ge 40 -and $gcp -le 60), '40-60'), @('Tm (C)', [math]::Round($tm, 1), ($tm -ge 52 -and $tm -le 65), '52-65'),
   @('GC clamp (G/C in last 5)', $clamp, ($clamp -ge 1 -and $clamp -le 3), '1-3'), @('longest single-base run', $runs, ($runs -le 4), '4 or less'), @('self-complementary stretch', $longest, ($longest -le 4), '4 or less'))
 foreach ($c in $checks) { Write-Output ("{0,-28}{1,8}   {2} ({3})" -f $c[0], $c[1], $(if ($c[2]) { 'ok' } else { 'check' }), $c[3]) }`, ["revcomp"]],
+  hwe: [R`$names = @({df}[0].PSObject.Properties.Name); $fi = [array]::IndexOf($names, 'FORMAT')
+$samples = @($names[($fi + 1)..($names.Count - 1)] | Where-Object { $c = $_; @({df} | Where-Object { [string]$_.$c -notmatch '[:/|]|^\.$' }).Count -eq 0 })
+$res = foreach ($row in {df}) { $rr = 0; $ra = 0; $aa = 0
+  foreach ($sm in $samples) { $gt = ([string]$row.$sm).Split(':')[0].Replace('|', '/'); if ($gt.Contains('.')) { continue }; $alt = @($gt.Split('/') | Where-Object { $_ -ne '0' }).Count; if ($alt -eq 0) { $rr++ } elseif ($alt -eq 1) { $ra++ } elseif ($alt -eq 2) { $aa++ } }
+  $n = $rr + $ra + $aa; if ($n -eq 0) { continue }; $q = ($ra + 2 * $aa) / (2 * $n); $p = 1 - $q
+  $exp = @(($n * $p * $p), (2 * $n * $p * $q), ($n * $q * $q)); $obs = @($rr, $ra, $aa); $chi = 0.0; for ($i = 0; $i -lt 3; $i++) { if ($exp[$i] -gt 0) { $chi += [math]::Pow($obs[$i] - $exp[$i], 2) / $exp[$i] } }
+  [pscustomobject]@{ CHROM = $row.CHROM; POS = $row.POS; hom_ref = $rr; het = $ra; hom_alt = $aa; alt_freq = $q.ToString('F4'); chi2 = $chi.ToString('F4'); p_hwe = (Get-ChiSqP $chi 1) } }
+$res = @($res); $res | Select-Object -First 20 | ForEach-Object { $_.p_hwe = $_.p_hwe.ToString('G6'); $_ } | Format-Table -AutoSize | Out-String -Width 200 | Write-Output
+Write-Output "$(@($res | Where-Object { [double]$_.p_hwe -lt 0.05 }).Count) of $($res.Count) variants deviate from Hardy-Weinberg at p < 0.05 (chi-square, 1 df)"`, ["pdist"]],
+  coverage: [R`$cc = Get-ChromColumn {df}; $hasFlag = {df}[0].PSObject.Properties.Name -contains 'FLAG'
+$mapped = @({df} | Where-Object { -not $hasFlag -or (([int]$_.FLAG -band 0x904) -eq 0) })
+foreach ($grp in ($mapped | Group-Object -Property $cc | Sort-Object Name)) {
+  $iv = @($grp.Group | ForEach-Object { ,(Get-Span $_) }); $lo = ($iv | ForEach-Object { $_[0] } | Measure-Object -Minimum).Minimum; $hi = ($iv | ForEach-Object { $_[1] } | Measure-Object -Maximum).Maximum
+  $ev = New-Object System.Collections.Generic.List[object]; $bases = 0.0; foreach ($x in $iv) { $ev.Add(@($x[0], 1)); $ev.Add(@($x[1], -1)); $bases += $x[1] - $x[0] }
+  $depth = 0; $max = 0; $covered = 0; $last = $lo
+  foreach ($e in ($ev | Sort-Object { $_[0] }, { $_[1] })) { if ($depth -gt 0) { $covered += $e[0] - $last }; $depth += $e[1]; $max = [math]::Max($max, $depth); $last = $e[0] }
+  $len = $hi - $lo; Write-Output ("{0}: reads {1}, region {2}-{3}, mean depth {4:F2}, max {5}, covered {6:F1}%" -f $grp.Name, $grp.Count, ($lo + 1), $hi, ($bases / $len), $max, (100 * $covered / $len)) }
+Write-Output "(switch to Python or R for the coverage plot)"`, ["gcols"]],
+  annotate: [R`$genes = @(Get-Content -Path {gff} | Where-Object { $_.Trim() -and -not $_.StartsWith('#') } | ConvertFrom-Csv -Delimiter ([char]9) -Header 'seqid', 'source', 'type', 'start', 'end', 'score', 'strand', 'phase', 'attributes')
+if (@($genes | Where-Object { $_.type -eq 'gene' }).Count) { $genes = @($genes | Where-Object { $_.type -eq 'gene' }) }
+foreach ($g in $genes) { $nm = $null; foreach ($key in 'Name', 'gene_name', 'gene_id', 'ID') { $m = [regex]::Match([string]$g.attributes, '(?:^|;)\s*' + $key + '[= ]"?([^";]+)'); if ($m.Success) { $nm = $m.Groups[1].Value; break } }
+  $g | Add-Member -NotePropertyName name -NotePropertyValue $(if ($nm) { $nm } else { [string]$g.start }) -Force }
+$cc = Get-ChromColumn {df}; $tally = [ordered]@{}; $hitRows = 0
+foreach ($r in {df}) { $sp = Get-Span $r; $c = [string]$r.$cc
+  $hit = @($genes | Where-Object { [string]$_.seqid -eq $c -and [long]$_.start - 1 -lt $sp[1] -and [long]$_.end -gt $sp[0] } | ForEach-Object { $_.name })
+  $r | Add-Member -NotePropertyName gene -NotePropertyValue ($hit -join ',') -Force; if ($hit.Count) { $hitRows++; foreach ($h in $hit) { if ($tally.Contains($h)) { $tally[$h] += 1 } else { $tally[$h] = 1 } } } }
+Write-Output "$hitRows of $(@({df}).Count) rows overlap a gene"
+$keys = @($tally.Keys); @(0..($keys.Count - 1)) | Where-Object { $keys.Count } | Sort-Object @{ Expression = { $tally[$keys[$_]] }; Descending = $true }, @{ Expression = { $_ } } | Select-Object -First 15 | ForEach-Object { Write-Output ("{0,-16}{1,6}" -f $keys[$_], $tally[$keys[$_]]) }`, ["gcols"]],
+  nearest_gene: [R`$genes = @(Get-Content -Path {gff} | Where-Object { $_.Trim() -and -not $_.StartsWith('#') } | ConvertFrom-Csv -Delimiter ([char]9) -Header 'seqid', 'source', 'type', 'start', 'end', 'score', 'strand', 'phase', 'attributes')
+if (@($genes | Where-Object { $_.type -eq 'gene' }).Count) { $genes = @($genes | Where-Object { $_.type -eq 'gene' }) }
+foreach ($g in $genes) { $nm = $null; foreach ($key in 'Name', 'gene_name', 'gene_id', 'ID') { $m = [regex]::Match([string]$g.attributes, '(?:^|;)\s*' + $key + '[= ]"?([^";]+)'); if ($m.Success) { $nm = $m.Groups[1].Value; break } }
+  $g | Add-Member -NotePropertyName name -NotePropertyValue $(if ($nm) { $nm } else { [string]$g.start }) -Force
+  $g | Add-Member -NotePropertyName tss -NotePropertyValue $(if ($g.strand -eq '-') { [long]$g.end } else { [long]$g.start }) -Force }
+$cc = Get-ChromColumn {df}; $within = 0
+foreach ($r in {df}) { $sp = Get-Span $r; $mid = [math]::Floor(($sp[0] + $sp[1]) / 2); $best = $null; $bd = 0
+  foreach ($g in ($genes | Where-Object { [string]$_.seqid -eq [string]$r.$cc })) { $d = $mid - $g.tss; if ($null -eq $best -or [math]::Abs($d) -lt [math]::Abs($bd)) { $best = $g; $bd = $d } }
+  $dist = if ($best) { [long]$(if ($best.strand -eq '-') { -$bd } else { $bd }) } else { $null }
+  $r | Add-Member -NotePropertyName nearest_gene -NotePropertyValue $(if ($best) { $best.name } else { '' }) -Force; $r | Add-Member -NotePropertyName distance_to_tss -NotePropertyValue $dist -Force
+  if ($null -ne $dist -and [math]::Abs($dist) -le 1000) { $within++ } }
+{df} | Select-Object -First 15 $cc, nearest_gene, distance_to_tss | Format-Table -AutoSize | Out-String -Width 200 | Write-Output
+Write-Output "$within of $(@({df}).Count) rows lie within 1 kb of a TSS (negative = upstream)"`, ["gcols"]],
 };
 
 helper("ps", "orfps", R`function Get-LongestOrf([string]$seq) {
